@@ -1,0 +1,137 @@
+// Fonction « rappels » : clé publique des notifications, rappels planifiés (toutes les 5 min) et notification de test.
+import webpush from "npm:web-push@3.6.7";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const SB_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const admin = createClient(SB_URL, SERVICE_KEY, { auth: { persistSession: false } });
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+};
+const json = (b: unknown, status = 200) =>
+  new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+
+async function cfg(k: string) {
+  const { data } = await admin.from("private_config").select("v").eq("k", k).maybeSingle();
+  return data?.v as string | undefined;
+}
+
+// Les clés VAPID sont créées au premier appel et restent dans la base (jamais envoyées à l'app, sauf la publique).
+async function vapid() {
+  let pub = await cfg("vapid_public"), priv = await cfg("vapid_private");
+  if (!pub || !priv) {
+    const k = webpush.generateVAPIDKeys();
+    await admin.from("private_config").upsert([{ k: "vapid_public", v: k.publicKey }, { k: "vapid_private", v: k.privateKey }], { onConflict: "k", ignoreDuplicates: true });
+    pub = await cfg("vapid_public"); priv = await cfg("vapid_private");
+  }
+  webpush.setVapidDetails(SB_URL, pub!, priv!);
+  return pub!;
+}
+
+async function send(payload: Record<string, string>, userId?: string) {
+  let q = admin.from("push_subs").select("endpoint, sub");
+  if (userId) q = q.eq("user_id", userId);
+  const { data: subs } = await q;
+  let ok = 0;
+  for (const s of subs ?? []) {
+    try {
+      await webpush.sendNotification(s.sub, JSON.stringify(payload), { TTL: 3600, urgency: "high" });
+      ok++;
+    } catch (e) {
+      const code = (e as { statusCode?: number }).statusCode;
+      if (code === 404 || code === 410) await admin.from("push_subs").delete().eq("endpoint", s.endpoint);
+      else console.error("push error", code, (e as Error).message);
+    }
+  }
+  return ok;
+}
+
+// Vrai si ce rappel n'a pas encore été envoyé (évite les doublons).
+async function claim(key: string) {
+  const { error } = await admin.from("sent_notifs").insert({ key });
+  return !error;
+}
+
+function parts(d: Date, tz: string) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(d).map((x) => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute, hm: `${p.hour}:${p.minute}` };
+}
+
+async function runReminders() {
+  const { data: fam } = await admin.from("family").select("settings").maybeSingle();
+  if (!fam) return { sent: 0 };
+  const st = fam.settings ?? {};
+  const tz = st.tz || "Europe/Brussels";
+  const now = new Date(), np = parts(now, tz);
+  const { data: evs } = await admin.from("events").select("id,type,t,rid,ml")
+    .gte("t", new Date(now.getTime() - 36 * 3600e3).toISOString()).order("t");
+  const list = evs ?? [];
+  let sent = 0;
+
+  for (const r of st.reminders ?? []) {
+    const [h, m] = String(r.time || "").split(":").map(Number);
+    if (Number.isNaN(h)) continue;
+    const due = h * 60 + (m || 0);
+    if (np.min < due) continue;
+    const given = list.some((e) => e.type === "vit" && e.rid === r.id && parts(new Date(e.t), tz).day === np.day);
+    if (given) continue;
+    if (np.min < due + 60) {
+      if (await claim(`vit:${r.id}:${np.day}`)) sent += await send({ title: r.name, body: `À donner (prévue à ${r.time})`, tag: `vit-${r.id}` });
+    } else if (np.min < due + 180) {
+      if (await claim(`vit2:${r.id}:${np.day}`)) sent += await send({ title: `${r.name} — pas encore notée`, body: `Elle était prévue à ${r.time}.`, tag: `vit-${r.id}` });
+    }
+  }
+
+  const iv = Number(st.interval) || 0;
+  const bibs = list.filter((e) => e.type === "bib");
+  const lb = bibs[bibs.length - 1];
+  if (iv && lb) {
+    const ago = now.getTime() - new Date(lb.t).getTime();
+    if (ago > iv * 3600e3 && ago < (iv + 3) * 3600e3 && await claim(`bib:${lb.id}`)) {
+      const mins = Math.round(ago / 60000);
+      sent += await send({
+        title: "Biberon",
+        body: `Dernier biberon il y a ${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, "0")} (${lb.ml} ml à ${parts(new Date(lb.t), tz).hm})`,
+        tag: "bib",
+      });
+    }
+  }
+  await admin.from("sent_notifs").delete().lt("sent_at", new Date(now.getTime() - 3 * 86400e3).toISOString());
+  return { sent };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  try {
+    const url = new URL(req.url);
+    if (req.method === "GET" && url.searchParams.has("vapid")) return json({ publicKey: await vapid() });
+    if (req.method !== "POST") return json({ error: "method" }, 405);
+    await vapid();
+
+    // Appel planifié (pg_cron) : protégé par un secret stocké dans la base.
+    const cron = req.headers.get("x-cron-secret");
+    if (cron) {
+      if (cron !== await cfg("cron_secret")) return json({ error: "forbidden" }, 403);
+      return json(await runReminders());
+    }
+
+    // Notification de test pour l'utilisateur connecté.
+    const body = await req.json().catch(() => ({}));
+    const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+    const { data: { user } } = await admin.auth.getUser(token);
+    if (!user) return json({ error: "unauthorized" }, 401);
+    if (body.action === "test") {
+      const n = await send({ title: "Suivi de bébé", body: "Les notifications fonctionnent sur ce téléphone.", tag: "test" }, user.id);
+      return json({ sent: n });
+    }
+    return json({ error: "unknown action" }, 400);
+  } catch (e) {
+    console.error(e);
+    return json({ error: (e as Error).message }, 500);
+  }
+});

@@ -1,0 +1,86 @@
+/* VOICE: tendre, calme, lisible à 3 h du matin d'une main.
+   IDEA: le carnet de bord de bébé — une page par jour, heures en marge.
+   PICTURE: le tableau de bord du jour (dernier biberon, compteurs) en bandeau, puis le journal.
+   COLOUR and TYPE: beige lin dominant, sauge pastel en soutien, rose poudré et miel en accents doux; Baloo 2 + Nunito.
+   LAYOUT: une colonne de 640px max, gros boutons d'action, journal à heures suspendues. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f1e7,#1b1f19);--ink:light-dark(#3a3b2f,#ece6d8);--soft:light-dark(#6f6e5c,#b3ad9c);
+--teal:light-dark(#c9d4bb,#2d3729);--deep:light-dark(#566a4b,#b9c9a8);--onDeep:light-dark(#ffffff,#1b1f19);--coral:light-dark(#efd3c4,#4a3a33);--sun:light-dark(#efe0b4,#4a4430);--line:light-dark(#e6dccb,#30362c);--card:light-dark(#ede5d6,#252b22);--sage:light-dark(#cdd8c0,#34402f);--vit:light-dark(#e3dcae,#424030);--hd:light-dark(#3a3b2f,#ece6d8);--tmp:light-dark(#d5dfe3,#2f3a3f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+h2{font-size:22px;margin:0 0 12px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+header{background:var(--teal);color:var(--hd);padding:18px 0 22px}
+.top{display:flex;align-items:center;gap:8px;justify-content:space-between}
+h1{font-size:clamp(28px,7vw,40px);text-wrap:balance}
+.nav{display:flex;align-items:center;gap:4px}
+.nav button{background:light-dark(rgba(255,255,255,.45),rgba(255,255,255,.08));color:inherit;border:0;border-radius:12px;width:44px;height:44px;font-size:20px;cursor:pointer}
+.nav span{min-width:108px;text-align:center;font-weight:700}
+.status{margin:18px 0 14px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.big{font-size:clamp(34px,9vw,52px);color:var(--deep);white-space:nowrap}
+.sub{opacity:.85}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.stat{background:light-dark(rgba(255,255,255,.5),rgba(255,255,255,.06));border-radius:14px;padding:10px 8px;text-align:center}
+.stat b{display:block;font:700 24px/1.1 "Baloo 2",sans-serif}.stat small{opacity:.8;font-size:13px}
+.alerts{display:grid;gap:8px;margin-top:16px}.alerts:empty{display:none}
+.alert{background:var(--sun);color:var(--ink);border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:700}
+.alert button{background:var(--deep);color:var(--onDeep);border:0;border-radius:10px;padding:0 14px;min-height:40px;font:inherit;cursor:pointer;white-space:nowrap}
+.actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:-1px 0 0;padding:16px 0}
+.act{border:0;border-radius:18px;min-height:92px;font:700 17px Nunito,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--ink);box-shadow:0 3px 0 light-dark(rgba(90,80,50,.14),rgba(0,0,0,.3))}
+.act:active{transform:translateY(2px);box-shadow:none}
+.act svg{width:34px;height:34px}
+.a-bib{background:var(--coral)}.a-cou{background:var(--sage)}.a-vit{background:var(--vit)}.a-tmp{background:var(--tmp)}
+.temp{margin:-6px 0 14px;font-weight:700}.temp.hot{background:light-dark(#f3d2c6,#5a362c);color:light-dark(#6e2a14,#f6dcd2);border-radius:14px;padding:10px 12px;font-weight:700}
+section{padding:8px 0 24px}
+.log{list-style:none;margin:0;padding:0}
+.log li{display:grid;grid-template-columns:64px 34px minmax(0,1fr) 44px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.log time{font:700 19px "Baloo 2",sans-serif;text-align:right;white-space:nowrap}
+.dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--ink)}.dot svg{width:20px;height:20px}
+.log .d{font-weight:700}.log .n{color:var(--soft);font-size:14px}
+.del{background:none;border:0;color:var(--soft);width:44px;height:44px;border-radius:12px;cursor:pointer;font-size:20px}
+.del:hover{background:var(--card)}
+.empty{color:var(--soft);padding:16px;background:var(--card);border-radius:14px;text-align:center}
+.rem{display:grid;grid-template-columns:64px minmax(0,1fr) auto 44px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.rem time{font:700 19px "Baloo 2",sans-serif;text-align:right}
+.tag{font-size:13px;font-weight:700;border-radius:99px;padding:3px 10px;white-space:nowrap}
+.ok{background:var(--sage);color:var(--ink)}.due{background:var(--sun);color:var(--ink)}.late{background:var(--coral);color:light-dark(#7a3a24,#f3d9cc)}.wait{background:var(--card);color:var(--soft)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+input,select{font:16px Nunito,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px}
+input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+.btn{border:0;border-radius:12px;min-height:44px;padding:0 16px;font:700 16px Nunito,sans-serif;cursor:pointer;background:var(--deep);color:var(--onDeep)}
+.btn.ghost{background:var(--card);color:var(--ink)}
+.note{color:var(--soft);font-size:14px;margin:8px 0 0}
+dialog{border:0;border-radius:22px;padding:0;width:min(440px,94vw);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(40,38,28,.45)}
+form.sheet{padding:20px;display:grid;gap:14px}
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.chip{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;min-height:48px;font:700 16px Nunito,sans-serif;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:var(--onDeep)}
+.qty{display:flex;align-items:center;justify-content:center;gap:16px}
+.qty output{font:700 44px "Baloo 2",sans-serif;min-width:150px;text-align:center}
+.qty button{width:52px;height:52px;border-radius:50%;border:0;background:var(--card);color:var(--ink);font-size:26px;cursor:pointer}
+label.f{display:grid;gap:4px;font-weight:700;font-size:14px}
+.foot{display:flex;gap:8px;justify-content:flex-end}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;font-weight:700;z-index:9}
+.toast[hidden]{display:none}.toast button{background:var(--sun);color:var(--ink);border:0;border-radius:10px;min-height:40px;padding:0 14px;font:inherit;cursor:pointer}
+.sync{font-size:13px;opacity:.75;margin-top:10px}
+@media(max-width:480px){.actions{grid-template-columns:repeat(2,minmax(0,1fr))}.act{min-height:76px;flex-direction:row}}
+@media(max-width:420px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.log li{grid-template-columns:56px 30px minmax(0,1fr) 44px;gap:8px}}
+@media(prefers-reduced-motion:no-preference){.act,.alert{transition:transform .12s}}
+/* App installée sur iPhone : zones sûres et écrans de connexion */
+html{-webkit-text-size-adjust:100%}
+body{padding-bottom:env(safe-area-inset-bottom);-webkit-tap-highlight-color:transparent}
+header{padding-top:calc(18px + env(safe-area-inset-top))}
+.screen[hidden]{display:none}
+.gate{min-height:100svh;display:grid;align-content:center;gap:18px;padding:calc(24px + env(safe-area-inset-top)) 20px 32px;max-width:440px;margin:0 auto}
+.gate .logo{width:84px;height:84px;border-radius:22px;display:block}
+.gate h1{font-size:34px}
+.gate form{display:grid;gap:12px}
+.gate input{width:100%}
+.gate .btn{width:100%;min-height:50px}
+.link{background:none;border:0;color:var(--deep);font:700 15px Nunito,sans-serif;text-decoration:underline;cursor:pointer;padding:8px 0;min-height:44px}
+.msg{border-radius:12px;padding:10px 12px;font-weight:600;font-size:15px}
+.msg:empty{display:none}.msg.err{background:var(--coral)}.msg.info{background:var(--sage)}
+.code{font:700 28px "Baloo 2",sans-serif;letter-spacing:.12em;background:var(--card);border-radius:14px;padding:8px 14px;display:inline-block}
+.split{display:flex;gap:8px;flex-wrap:wrap}.split>*{flex:1 1 140px}
