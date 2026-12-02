@@ -22,6 +22,7 @@
 <symbol id="i-cou" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18v3a9 9 0 0 1-18 0z"/><path d="M7 7v3M17 7v3"/></symbol>
 <symbol id="i-vit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3 4 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-7 6-11z"/></symbol>
 <symbol id="i-slp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+<symbol id="i-rdv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
 <symbol id="i-tmp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v8"/></symbol>
 </svg>
 
@@ -84,7 +85,7 @@
  </div>
 </header>
 <main class="wrap">
- <div class="tabs" role="tablist"><button role="tab" data-tab="day" aria-selected="true">Journal</button><button role="tab" data-tab="week" aria-selected="false">Résumé 7 jours</button></div>
+ <div class="tabs" role="tablist"><button role="tab" data-tab="day" aria-selected="true">Journal</button><button role="tab" data-tab="week" aria-selected="false">7 jours</button><button role="tab" data-tab="rdv" aria-selected="false">Rendez-vous</button></div>
  <div id="viewDay">
  <div class="actions">
   <button class="act a-bib" data-open="bib"><svg><use href="#i-bib"/></svg>Biberon</button>
@@ -111,6 +112,19 @@
   <p class="note" id="who"></p>
   <div class="row"><button class="btn ghost" data-logout>Se déconnecter</button></div>
  </section>
+ </div>
+ <div id="viewRdv" hidden>
+  <section>
+   <div class="wkhead"><h2 style="margin:0">Rendez-vous</h2><button class="btn" id="addRdv">Ajouter</button></div>
+   <div id="nextRdv"></div>
+   <div class="cal">
+    <div class="calnav"><button id="calPrev" aria-label="Mois précédent">‹</button><b id="calMonth"></b><button id="calNext" aria-label="Mois suivant">›</button></div>
+    <div class="calgrid" id="calGrid"></div>
+   </div>
+   <h3 class="calh" id="calListTitle"></h3>
+   <ul class="rdvs" id="rdvList"></ul>
+   <p class="note">Rappels sur les téléphones où les notifications sont activées : la veille à 19 h et 1 h avant.</p>
+  </section>
  </div>
  <div id="viewWeek" hidden>
   <section>

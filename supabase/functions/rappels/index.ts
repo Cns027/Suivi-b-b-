@@ -1,4 +1,4 @@
-// Fonction « rappels » : clé publique des notifications, rappels planifiés (toutes les 5 min) et notification de test.
+// Fonction « rappels » : clé publique des notifications, rappels planifiés (vitamines, biberon, rendez-vous ; toutes les 5 min) et notification de test.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -101,6 +101,23 @@ async function runReminders() {
       });
     }
   }
+  // Rendez-vous : la veille à partir de 19 h, puis 1 h avant.
+  const KINDS: Record<string, string> = { pediatre: "Pédiatre", osteo: "Ostéo", one: "ONE", vaccin: "Vaccin", autre: "Rendez-vous" };
+  const { data: rdvs } = await admin.from("appointments").select("id,at,kind,title,place")
+    .gte("at", now.toISOString()).lte("at", new Date(now.getTime() + 30 * 3600e3).toISOString());
+  const tomorrow = parts(new Date(now.getTime() + 24 * 3600e3), tz).day;
+  for (const r of rdvs ?? []) {
+    const at = new Date(r.at), rp = parts(at, tz);
+    const name = KINDS[r.kind] + (r.title ? ` · ${r.title}` : "");
+    const where = r.place ? ` · ${r.place}` : "";
+    const left = at.getTime() - now.getTime();
+    if (left <= 65 * 60000) {
+      if (await claim(`rdv2:${r.id}`)) sent += await send({ title: `Rendez-vous dans ${Math.max(1, Math.round(left / 60000))} min`, body: `${name} à ${rp.hm}${where}`, tag: `rdv-${r.id}` });
+    } else if (rp.day === tomorrow && np.min >= 19 * 60) {
+      if (await claim(`rdv1:${r.id}`)) sent += await send({ title: "Rendez-vous demain", body: `${name} à ${rp.hm}${where}`, tag: `rdv-${r.id}` });
+    }
+  }
+
   await admin.from("sent_notifs").delete().lt("sent_at", new Date(now.getTime() - 3 * 86400e3).toISOString());
   return { sent };
 }

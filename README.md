@@ -13,4 +13,4 @@ App iPhone (web installable) pour noter les biberons, couches, vitamines et temp
 ## Technique
 - Page statique (`index.html`, `app.js`, `style.css`, `sw.js`, `manifest.webmanifest`), hébergée sur GitHub Pages.
 - Données : Supabase (projet `suivi-bebe`), accès limité aux membres de la famille (règles RLS).
-- Rappels : fonction `supabase/functions/rappels`, appelée toutes les 5 minutes par pg_cron.
+- Rappels (vitamines, biberon, rendez-vous la veille à 19 h et 1 h avant) : fonction `supabase/functions/rappels`, appelée toutes les 5 minutes par pg_cron.

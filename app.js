@@ -147,10 +147,11 @@ function startApp() {
   if (started) { loadEvents(); return } started = true;
   S.channel = sb.channel('bebe')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, reload)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, () => loadRdv())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => loadMembers().then(render))
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'family' }, p => { S.settings = { ...S.settings, ...p.new.settings }; render() })
     .subscribe();
-  loadEvents(); updateNotifUI();
+  loadEvents(); loadRdv(); updateNotifUI();
   $('#who').textContent = 'Connecté avec ' + (S.user.email || '');
   setInterval(() => { render(); if (S.tab === 'week') renderWeek() }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadFamily().then(render).catch(() => { }); loadEvents() } });
@@ -242,6 +243,11 @@ function checkAlerts() {
   }
   const lb = lastOf('bib'), iv = +S.settings.interval;
   if (lb && iv && Date.now() - lb.t > iv * 3600000) out.push(`<div class="alert"><span>Biberon prévu vers ${hm(lb.t + iv * 3600000)}</span><button data-open="bib">Noter</button></div>`);
+  for (const r of S.rdv) {
+    const d = key(new Date(r.at)), today = key(dayDate(0)), tom = key(dayDate(1));
+    if ((d === today && r.at > Date.now()) || d === tom)
+      out.push(`<div class="alert"><span>Rendez-vous ${d === today ? 'aujourd\'hui' : 'demain'} : ${esc(rdvName(r))} à ${hm(r.at)}</span><button data-tab="rdv">Voir</button></div>`);
+  }
   $('#alerts').innerHTML = out.join('');
 }
 
@@ -297,6 +303,97 @@ function weekText() {
 }
 $('#copyWeek').onclick = async () => { try { await navigator.clipboard.writeText(weekText()); toast('Résumé copié : collez-le dans un message ou une note.') } catch { toast('Copie impossible sur cet appareil') } };
 
+/* ---------- rendez-vous ---------- */
+const KINDS = { pediatre: 'Pédiatre', osteo: 'Ostéo', one: 'ONE', vaccin: 'Vaccin', autre: 'Autre' };
+const rdvName = r => KINDS[r.kind] + (r.title ? ' · ' + r.title : '');
+S.rdv = []; S.cal = (() => { const d = new Date(); d.setDate(1); d.setHours(12, 0, 0, 0); return d })(); S.calSel = null;
+async function loadRdv() {
+  const { data, error } = await sb.from('appointments').select('*').order('at');
+  if (error) return;
+  S.rdv = data.map(r => ({ ...r, at: Date.parse(r.at) }));
+  render(); if (S.tab === 'rdv') renderRdv();
+}
+function relDay(t) {
+  const n = Math.round((new Date(t).setHours(12, 0, 0, 0) - dayDate(0).getTime()) / 864e5);
+  return n === 0 ? 'aujourd\'hui' : n === 1 ? 'demain' : n === -1 ? 'hier' : n > 1 ? 'dans ' + n + ' jours' : 'il y a ' + -n + ' jours';
+}
+const longDate = t => new Date(t).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' });
+function rdvItem(r) {
+  const d = new Date(r.at), past = r.at < Date.now() - 3600e3;
+  return `<li class="${past ? 'past' : ''}"><div class="when"><b>${d.getDate()} ${d.toLocaleDateString('fr-BE', { month: 'short' })}</b><small>${hm(r.at)}</small></div>
+  <div class="what" data-rdv="${esc(r.id)}"><b><span class="kind">${KINDS[r.kind]}</span>${esc(r.title || '')}</b><span>${esc(d.toLocaleDateString('fr-BE', { weekday: 'long' }))}${r.place ? ' · ' + esc(r.place) : ''}${r.note ? ' · ' + esc(r.note) : ''}</span></div>
+  <button class="del" data-rdel2="${esc(r.id)}" aria-label="Supprimer le rendez-vous">×</button></li>`;
+}
+function renderRdv() {
+  const nx = S.rdv.find(r => r.at > Date.now() - 1800e3);
+  $('#nextRdv').innerHTML = nx ? `<div class="next"><small>Prochain rendez-vous · ${relDay(nx.at)}</small><b>${esc(rdvName(nx))}</b><span>${esc(longDate(nx.at))} à ${hm(nx.at)}${nx.place ? ' · ' + esc(nx.place) : ''}</span></div>`
+    : '<div class="empty" style="margin-top:14px">Aucun rendez-vous à venir.</div>';
+  const m = S.cal, y = m.getFullYear(), mo = m.getMonth();
+  $('#calMonth').textContent = m.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric' });
+  const first = new Date(y, mo, 1, 12), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
+  const byDay = {}; for (const r of S.rdv) (byDay[key(new Date(r.at))] ||= []).push(r);
+  let html = ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(d => `<span class="dow">${d}</span>`).join('');
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    if (i >= 35 && d.getMonth() !== mo) break;
+    const k = key(d), n = (byDay[k] || []).length;
+    const cls = [d.getMonth() !== mo ? 'out' : '', k === key(dayDate(0)) ? 'today' : '', k === S.calSel ? 'sel' : ''].join(' ');
+    html += `<button class="${cls}" data-cal="${k}" aria-label="${esc(d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long' }))}${n ? ', ' + n + ' rendez-vous' : ''}">${d.getDate()}<i>${'<span></span>'.repeat(Math.min(n, 3))}</i></button>`;
+  }
+  $('#calGrid').innerHTML = html;
+  let list, title;
+  if (S.calSel) {
+    list = byDay[S.calSel] || []; title = longDate(new Date(S.calSel + 'T12:00'));
+    title = title[0].toUpperCase() + title.slice(1);
+  } else {
+    list = S.rdv.filter(r => { const d = new Date(r.at); return d.getMonth() === mo && d.getFullYear() === y });
+    title = 'En ' + m.toLocaleDateString('fr-BE', { month: 'long' });
+  }
+  $('#calListTitle').textContent = title;
+  $('#rdvList').innerHTML = list.length ? list.map(rdvItem).join('') : `<li class="empty" style="display:block">${S.calSel ? 'Aucun rendez-vous ce jour-là.' : 'Aucun rendez-vous ce mois-ci.'}</li>`;
+}
+function openRdv(r, dayK) {
+  let kind = r ? r.kind : 'pediatre';
+  const d = r ? new Date(r.at) : null;
+  const dv = d ? key(d) : (dayK || key(dayDate(1)));
+  sheet.innerHTML = `<h2>${r ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous'}</h2>
+  <div class="chips">${Object.entries(KINDS).map(([v, l]) => `<button type="button" class="chip" data-kd="${v}" aria-pressed="${v === kind}">${l}</button>`).join('')}</div>
+  <label class="f">Précision (facultatif)<input name="title" maxlength="100" value="${esc(r ? r.title || '' : '')}" placeholder="Ex. Dr Dupont, vaccin 8 semaines"></label>
+  <div class="split"><label class="f">Date<input type="date" name="date" value="${dv}" required></label><label class="f">Heure<input type="time" name="time" value="${d ? hm(d) : '10:00'}" required></label></div>
+  <label class="f">Lieu (facultatif)<input name="place" maxlength="200" value="${esc(r ? r.place || '' : '')}" placeholder="Ex. cabinet, consultation ONE"></label>
+  <label class="f">Note (facultatif)<input name="note" maxlength="500" value="${esc(r ? r.note || '' : '')}" placeholder="Ex. apporter le carnet de santé"></label>
+  <div class="foot">${r ? '<button class="btn ghost" value="del" formnovalidate style="margin-right:auto">Supprimer</button>' : ''}<button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
+  sheet.onclick = e => { const b = e.target.closest('[data-kd]'); if (!b) return; kind = b.dataset.kd; sheet.querySelectorAll('[data-kd]').forEach(x => x.setAttribute('aria-pressed', x === b)) };
+  sheet.dataset.kind = 'rdv'; sheet.get = () => ({ kind, id: r && r.id });
+  dlg.showModal();
+}
+async function saveRdvFromDialog(rv) {
+  const v = sheet.get();
+  if (rv === 'del' && v.id) return delRdv(v.id);
+  if (rv !== 'ok') return;
+  const f = new FormData(sheet), [y, mo, da] = f.get('date').split('-').map(Number), [hh, mm] = f.get('time').split(':').map(Number);
+  const row = { kind: v.kind, at: new Date(y, mo - 1, da, hh, mm).toISOString(), title: f.get('title').trim() || null, place: f.get('place').trim() || null, note: f.get('note').trim() || null };
+  const { error } = v.id ? await sb.from('appointments').update(row).eq('id', v.id) : await sb.from('appointments').insert(row);
+  if (error) return toast('Échec de l\'enregistrement : ' + frErr(error));
+  S.cal = new Date(y, mo - 1, 1, 12); toast(v.id ? 'Rendez-vous modifié' : 'Rendez-vous ajouté'); loadRdv();
+}
+async function delRdv(id) {
+  const r = S.rdv.find(x => x.id === id); if (!r) return;
+  const { error } = await sb.from('appointments').delete().eq('id', id);
+  if (error) return toast('Suppression impossible');
+  S.rdv = S.rdv.filter(x => x.id !== id); renderRdv(); render();
+  const { created_at, ...back } = r;
+  toast('Rendez-vous supprimé', async () => { await sb.from('appointments').insert({ ...back, at: new Date(r.at).toISOString() }); loadRdv() });
+}
+$('#addRdv').onclick = () => openRdv(null, S.calSel && S.calSel >= key(dayDate(0)) ? S.calSel : null);
+$('#calPrev').onclick = () => { S.cal.setMonth(S.cal.getMonth() - 1); S.calSel = null; renderRdv() };
+$('#calNext').onclick = () => { S.cal.setMonth(S.cal.getMonth() + 1); S.calSel = null; renderRdv() };
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-cal]'); if (c) { S.calSel = S.calSel === c.dataset.cal ? null : c.dataset.cal; renderRdv(); return }
+  const w = e.target.closest('[data-rdv]'); if (w) { openRdv(S.rdv.find(x => x.id === w.dataset.rdv)); return }
+  const dd = e.target.closest('[data-rdel2]'); if (dd) delRdv(dd.dataset.rdel2);
+});
+
 /* ---------- saisie ---------- */
 const dlg = $('#dlg'), sheet = $('#sheet');
 const timeField = () => `<label class="f">Heure<input type="time" name="t" value="${hm(Date.now())}" required></label>`;
@@ -346,6 +443,7 @@ function open(kind) {
   dlg.showModal();
 }
 dlg.addEventListener('close', () => {
+  if (sheet.dataset.kind === 'rdv') { saveRdvFromDialog(dlg.returnValue); dlg.returnValue = ''; return }
   if (dlg.returnValue !== 'ok') return;
   const f = new FormData(sheet), t = stampFrom(f.get('t')), k = sheet.dataset.kind, note = (f.get('note') || '').trim() || null, v = sheet.get();
   if (k === 'slp') {
@@ -380,11 +478,13 @@ let it; $('#myInit').oninput = () => { clearTimeout(it); it = setTimeout(async (
   const v = $('#myInit').value.trim().toUpperCase().slice(0, 2); if (!v) return;
   const { error } = await sb.from('members').update({ initial: v }).eq('user_id', S.user.id);
   if (error) toast('Initiale non enregistrée'); else { S.members[S.user.id] = v; render() } }, 700) };
-for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => setTab(b.dataset.tab);
+document.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab) });
 function setTab(t) {
   S.tab = t;
   for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === t);
-  $('#viewDay').hidden = t !== 'day'; $('#viewWeek').hidden = t !== 'week';
+  $('#viewDay').hidden = t !== 'day'; $('#viewWeek').hidden = t !== 'week'; $('#viewRdv').hidden = t !== 'rdv';
+  if (t === 'rdv') renderRdv();
+  scrollTo({ top: document.querySelector('.tabs').offsetTop - 8, behavior: 'smooth' });
   if (t === 'week') { $('#wkCharts').textContent = 'Chargement…'; loadWeek() }
 }
 $('#prev').onclick = () => { S.offset--; render(); loadEvents() };
