@@ -21,6 +21,7 @@
 <symbol id="i-bib" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4M10.5 2v2.5M13.5 2v2.5"/><path d="M8.5 7.5c0-1.7 1.6-3 3.5-3s3.5 1.3 3.5 3"/><rect x="7.5" y="7.5" width="9" height="14" rx="2.5"/><path d="M7.5 12h3M7.5 15.5h3"/></symbol>
 <symbol id="i-cou" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18v3a9 9 0 0 1-18 0z"/><path d="M7 7v3M17 7v3"/></symbol>
 <symbol id="i-vit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3 4 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-7 6-11z"/></symbol>
+<symbol id="i-slp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
 <symbol id="i-tmp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v8"/></symbol>
 </svg>
 
@@ -69,10 +70,12 @@
   <div class="top"><h1 id="title">Suivi de bébé</h1>
    <div class="nav"><button id="prev" aria-label="Jour précédent">‹</button><span id="day">Aujourd'hui</span><button id="next" aria-label="Jour suivant">›</button></div></div>
   <div class="status"><span class="big" id="since">—</span><span class="sub" id="sinceTxt">Aucun biberon noté pour l'instant</span></div>
+  <div class="sleepbar" id="sleepBar" hidden><span><svg><use href="#i-slp"/></svg><b id="sleepTxt"></b></span><button id="wake">Réveillé</button></div>
   <div class="temp" id="temp" hidden></div>
   <div class="stats">
    <div class="stat"><b id="sMl">0 ml</b><small>bus ce jour</small></div>
    <div class="stat"><b id="sBib">0</b><small>biberons</small></div>
+   <div class="stat"><b id="sSlp">0 h</b><small>de sommeil</small></div>
    <div class="stat"><b id="sPipi">0</b><small>pipis</small></div>
    <div class="stat"><b id="sCaca">0</b><small>cacas</small></div>
   </div>
@@ -81,8 +84,11 @@
  </div>
 </header>
 <main class="wrap">
+ <div class="tabs" role="tablist"><button role="tab" data-tab="day" aria-selected="true">Journal</button><button role="tab" data-tab="week" aria-selected="false">Résumé 7 jours</button></div>
+ <div id="viewDay">
  <div class="actions">
   <button class="act a-bib" data-open="bib"><svg><use href="#i-bib"/></svg>Biberon</button>
+  <button class="act a-slp" data-open="slp" id="actSlp"><svg><use href="#i-slp"/></svg><span>Sommeil</span></button>
   <button class="act a-cou" data-open="cou"><svg><use href="#i-cou"/></svg>Couche</button>
   <button class="act a-vit" data-open="vit"><svg><use href="#i-vit"/></svg>Vitamine</button>
   <button class="act a-tmp" data-open="tmp"><svg><use href="#i-tmp"/></svg>Température</button>
@@ -98,12 +104,22 @@
   <h2 style="margin-top:28px">Réglages</h2>
   <div class="row"><label class="f" style="flex:1 1 180px">Prénom de bébé<input id="name" placeholder="Prénom"></label>
    <label class="f" style="flex:1 1 180px">Biberon toutes les<select id="interval"><option value="0">Pas de rappel</option><option value="2">2 h</option><option value="2.5">2 h 30</option><option value="3">3 h</option><option value="3.5">3 h 30</option><option value="4">4 h</option></select></label></div>
+  <div class="row"><label class="f" style="flex:0 1 180px">Votre initiale dans le journal<input id="myInit" maxlength="2" autocapitalize="characters" placeholder="Ex. P ou M"></label></div>
   <h2 style="margin-top:28px">Famille</h2>
   <p style="margin:0 0 8px">Code à donner à votre partenaire pour qu'il ou elle rejoigne le suivi :</p>
   <div class="row" style="margin-top:0"><span class="code" id="famCode">—</span><button class="btn ghost" id="copyCode">Copier</button></div>
   <p class="note" id="who"></p>
   <div class="row"><button class="btn ghost" data-logout>Se déconnecter</button></div>
  </section>
+ </div>
+ <div id="viewWeek" hidden>
+  <section>
+   <div class="wkhead"><h2 style="margin:0">Les 7 derniers jours</h2><button class="btn ghost" id="copyWeek">Copier le résumé</button></div>
+   <p class="note" style="margin-top:4px">Moyennes sur les 6 jours complets ; aujourd'hui est en cours.</p>
+   <div class="avg" id="wkAvg"></div>
+   <div id="wkCharts"></div>
+  </section>
+ </div>
 </main>
 </div>
 

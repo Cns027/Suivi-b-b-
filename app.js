@@ -5,7 +5,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const pad = n => String(n).padStart(2, '0');
 const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) };
-const COL = { bib: 'var(--coral)', cou: 'var(--sage)', vit: 'var(--vit)', tmp: 'var(--tmp)' };
+const COL = { bib: 'var(--coral)', cou: 'var(--sage)', vit: 'var(--vit)', tmp: 'var(--tmp)', slp: 'var(--slp)' };
 const DIAPER = { pipi: 'Pipi', caca: 'Caca', both: 'Pipi + caca' };
 const fmtT = v => (+v).toFixed(1).replace('.', ',') + ' °C';
 const FEVER = 38;
@@ -15,7 +15,7 @@ const cfg = window.BEBE_CONFIG;
 const sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 const APP_URL = location.origin + location.pathname;
 
-const S = { offset: 0, list: [], settings: { name: '', interval: 3, tz: 'Europe/Brussels', reminders: [] }, code: '', user: null, channel: null };
+const S = { offset: 0, list: [], week: [], tab: 'day', members: {}, settings: { name: '', interval: 3, tz: 'Europe/Brussels', reminders: [] }, code: '', user: null, channel: null };
 const dayDate = o => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + o); return d };
 const startOf = o => { const d = dayDate(o); d.setHours(0, 0, 0, 0); return d };
 
@@ -110,7 +110,16 @@ async function route() {
       show('scrFamily'); return;
     }
   } catch (err) { show('scrFamily'); msg('#famMsg', frErr(err)); return }
-  show('scrApp'); startApp();
+  show('scrApp'); await loadMembers(); startApp();
+}
+async function loadMembers() {
+  const { data } = await sb.from('members').select('user_id, initial');
+  S.members = Object.fromEntries((data || []).map(m => [m.user_id, m.initial]));
+  if (!S.members[S.user.id]) {
+    const ini = (S.user.email || '?')[0].toUpperCase();
+    const { error } = await sb.from('members').update({ initial: ini }).eq('user_id', S.user.id);
+    if (!error) S.members[S.user.id] = ini;
+  }
 }
 sb.auth.onAuthStateChange((ev) => {
   if (ev === 'PASSWORD_RECOVERY') { recovering = true; show('scrReset') }
@@ -118,12 +127,18 @@ sb.auth.onAuthStateChange((ev) => {
 });
 
 /* ---------- données ---------- */
-const rowToEv = r => ({ ...r, t: Date.parse(r.t) });
+const rowToEv = r => ({ ...r, t: Date.parse(r.t), t_end: r.t_end ? Date.parse(r.t_end) : null });
 async function loadEvents() {
   const from = startOf(Math.min(S.offset, 0) - 1), to = startOf(S.offset + 1);
   const { data, error } = await sb.from('events').select('*').gte('t', from.toISOString()).lt('t', to.toISOString()).order('t');
   if (error) { setSync('Erreur de chargement : ' + frErr(error)); return }
   S.list = data.map(rowToEv); setSync('Synchronisé ✓'); render();
+  if (S.tab === 'week') loadWeek();
+}
+async function loadWeek() {
+  const { data, error } = await sb.from('events').select('*').gte('t', startOf(-7).toISOString()).lt('t', startOf(1).toISOString()).order('t');
+  if (error) { $('#wkCharts').textContent = 'Chargement impossible : ' + frErr(error); return }
+  S.week = data.map(rowToEv); renderWeek();
 }
 let rt;
 const reload = () => { clearTimeout(rt); rt = setTimeout(loadEvents, 250) };
@@ -132,16 +147,17 @@ function startApp() {
   if (started) { loadEvents(); return } started = true;
   S.channel = sb.channel('bebe')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, reload)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => loadMembers().then(render))
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'family' }, p => { S.settings = { ...S.settings, ...p.new.settings }; render() })
     .subscribe();
   loadEvents(); updateNotifUI();
   $('#who').textContent = 'Connecté avec ' + (S.user.email || '');
-  setInterval(() => render(), 30000);
+  setInterval(() => { render(); if (S.tab === 'week') renderWeek() }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadFamily().then(render).catch(() => { }); loadEvents() } });
 }
 const evs = k => S.list.filter(e => key(new Date(e.t)) === k).sort((a, b) => a.t - b.t);
 async function addEvent(ev) {
-  const row = { ...ev, t: new Date(ev.t).toISOString() };
+  const row = { ...ev, t: new Date(ev.t).toISOString(), t_end: ev.t_end ? new Date(ev.t_end).toISOString() : null };
   const { error } = await sb.from('events').insert(row);
   if (error) { toast('Échec de l\'enregistrement : ' + frErr(error)); return }
   reload();
@@ -151,7 +167,7 @@ async function delEvent(ev) {
   if (error) { toast('Suppression impossible'); return }
   S.list = S.list.filter(x => x.id !== ev.id); render();
   const { created_at, ...back } = ev;
-  toast('Entrée supprimée', async () => { await sb.from('events').insert({ ...back, t: new Date(ev.t).toISOString() }); reload() });
+  toast('Entrée supprimée', async () => { await sb.from('events').insert({ ...back, t: new Date(ev.t).toISOString(), t_end: ev.t_end ? new Date(ev.t_end).toISOString() : null }); reload() });
 }
 let saving = Promise.resolve();
 function saveSettings() {
@@ -164,8 +180,20 @@ const setSync = t => { $('#sync').textContent = t };
 /* ---------- affichage ---------- */
 function lastOf(type) { const all = [...evs(key(dayDate(-1))), ...evs(key(dayDate(0)))].filter(e => e.type === type); return all[all.length - 1] }
 function dur(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + pad(m % 60) }
+// Sommeil : durée passée à dormir pendant une journée donnée (siestes à cheval sur minuit comptées pour leur part).
+function sleepMs(list, o) {
+  const a = startOf(o).getTime(), b = startOf(o + 1).getTime();
+  return list.filter(e => e.type === 'slp').reduce((s, e) => s + Math.max(0, Math.min(e.t_end || Date.now(), b) - Math.max(e.t, a)), 0);
+}
+const hmDur = ms => { const m = Math.round(ms / 60000); return Math.floor(m / 60) + ' h ' + pad(m % 60) };
+const sleeping = () => S.list.filter(e => e.type === 'slp' && !e.t_end).sort((a, b) => b.t - a.t)[0];
 function render() {
   const k = key(dayDate(S.offset)), list = evs(k);
+  $('#sSlp').textContent = hmDur(sleepMs(S.list, S.offset));
+  const zz = sleeping();
+  $('#sleepBar').hidden = !zz;
+  if (zz) $('#sleepTxt').textContent = 'Dort depuis ' + dur(Date.now() - zz.t) + ' (' + hm(zz.t) + ')';
+  $('#actSlp span').textContent = zz ? 'Réveil' : 'Sommeil';
   $('#title').textContent = S.settings.name ? 'Suivi de ' + S.settings.name : 'Suivi de bébé';
   $('#day').textContent = S.offset === 0 ? 'Aujourd\'hui' : S.offset === -1 ? 'Hier' : dayDate(S.offset).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' });
   $('#next').disabled = S.offset >= 0; $('#next').style.opacity = S.offset >= 0 ? .35 : 1;
@@ -181,14 +209,16 @@ function render() {
   if (lt) { te.hidden = false; const hot = +lt.c >= FEVER; te.className = 'temp' + (hot ? ' hot' : ''); te.textContent = (hot ? 'Fièvre : ' : 'Dernière température : ') + fmtT(lt.c) + ' à ' + hm(lt.t) + (hot ? ' — ' + FEVER_MSG : '') }
   else te.hidden = true;
   $('#log').innerHTML = list.length ? list.slice().reverse().map(e => {
-    const d = e.type === 'bib' ? esc(e.ml) + ' ml' : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : esc(e.name || 'Vitamine');
-    const lbl = e.type === 'bib' ? 'Biberon' : e.type === 'cou' ? 'Change' : e.type === 'tmp' ? 'Température' : 'Vitamine';
-    return `<li><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
+    const d = e.type === 'slp' ? (e.t_end ? hmDur(e.t_end - e.t) + ' (jusqu\'à ' + hm(e.t_end) + ')' : 'en cours') : e.type === 'bib' ? esc(e.ml) + ' ml' : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : esc(e.name || 'Vitamine');
+    const lbl = e.type === 'bib' ? 'Biberon' : e.type === 'cou' ? 'Change' : e.type === 'tmp' ? 'Température' : e.type === 'slp' ? 'Sommeil' : 'Vitamine';
+    const ini = S.members[e.created_by];
+    return `<li><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
   }).join('') : '<li class="empty" style="display:block">Rien de noté ce jour-là. Utilisez les boutons ci-dessus.</li>';
   renderRems(); checkAlerts();
   if (document.activeElement !== $('#name')) $('#name').value = S.settings.name || '';
   $('#interval').value = String(S.settings.interval);
   $('#famCode').textContent = S.code || '—';
+  if (document.activeElement !== $('#myInit')) $('#myInit').value = S.members[S.user && S.user.id] || '';
 }
 function remState(r) {
   const today = evs(key(dayDate(0))).filter(e => e.type === 'vit' && e.rid === r.id);
@@ -215,12 +245,74 @@ function checkAlerts() {
   $('#alerts').innerHTML = out.join('');
 }
 
+/* ---------- résumé 7 jours ---------- */
+function weekDays() {
+  const out = [];
+  for (let o = -6; o <= 0; o++) {
+    const k = key(dayDate(o)), l = S.week.filter(e => key(new Date(e.t)) === k);
+    const bib = l.filter(e => e.type === 'bib'), cou = l.filter(e => e.type === 'cou'), tmp = l.filter(e => e.type === 'tmp').map(e => +e.c);
+    out.push({
+      o, k, today: o === 0, any: l.length > 0,
+      lab: o === 0 ? 'Aujourd\'hui' : dayDate(o).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric' }),
+      ml: bib.reduce((s, e) => s + (+e.ml || 0), 0), nb: bib.length, slp: sleepMs(S.week, o),
+      pipi: cou.filter(e => e.kind !== 'caca').length, caca: cou.filter(e => e.kind !== 'pipi').length,
+      tmin: tmp.length ? Math.min(...tmp) : null, tmax: tmp.length ? Math.max(...tmp) : null, tn: tmp.length,
+    });
+  }
+  return out;
+}
+function bars(title, days, val, txt, wide) {
+  const max = Math.max(1, ...days.map(val));
+  return `<div class="chart"><h3>${title}</h3><div class="bars">${days.map(d => {
+    const v = val(d);
+    return `<div class="bar"${wide ? ' style="grid-template-columns:var(--lw,76px) minmax(0,1fr) 140px"' : ''} title="${esc(d.lab)} : ${esc(txt(d))}"><span class="lab${d.today ? ' now' : ''}">${esc(d.lab)}</span><div class="track"><div class="fill${d.today ? ' part' : ''}" style="width:${v ? Math.max(2, v / max * 100) : 0}%"></div></div><span class="val">${txt(d)}</span></div>`
+  }).join('')}</div></div>`;
+}
+function renderWeek() {
+  const days = weekDays(), full = days.filter(d => !d.today && d.any), n = full.length;
+  const avg = f => n ? full.reduce((s, d) => s + f(d), 0) / n : null;
+  const a = { ml: avg(d => d.ml), nb: avg(d => d.nb), slp: avg(d => d.slp), cou: avg(d => d.pipi + d.caca) };
+  $('#wkAvg').innerHTML = n ? [
+    [Math.round(a.ml) + ' ml', 'bus par jour'], [a.nb.toFixed(1).replace('.', ','), 'biberons par jour'],
+    [hmDur(a.slp), 'de sommeil par jour'], [a.cou.toFixed(1).replace('.', ','), 'couches par jour'],
+  ].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('') : '';
+  if (!days.some(d => d.any)) { $('#wkCharts').innerHTML = '<div class="empty" style="margin-top:14px">Pas encore de données sur ces 7 jours.</div>'; return }
+  const temps = days.filter(d => d.tn);
+  $('#wkCharts').innerHTML =
+    bars('Lait bu par jour', days, d => d.ml, d => d.ml ? `${d.ml} ml <small>· ${d.nb} bib.</small>` : '—') +
+    bars('Sommeil par jour', days, d => d.slp, d => d.slp ? hmDur(d.slp) : '—') +
+    bars('Couches par jour', days, d => d.pipi + d.caca, d => d.pipi + d.caca ? `${d.pipi} pipi${d.pipi > 1 ? 's' : ''} · ${d.caca} caca${d.caca > 1 ? 's' : ''}` : '—', true) +
+    `<div class="chart"><h3>Température</h3>${temps.length ? `<ul class="temps">${temps.map(d => `<li><span>${esc(d.lab)}</span><span class="${d.tmax >= FEVER ? 'hot' : ''}">${d.tn > 1 ? fmtT(d.tmin) + ' – ' : ''}${fmtT(d.tmax)}${d.tmax >= FEVER ? ' · fièvre' : ''} <small>(${d.tn} relevé${d.tn > 1 ? 's' : ''})</small></span></li>`).join('')}</ul>` : '<p class="note">Aucune température notée cette semaine.</p>'}</div>`;
+}
+function weekText() {
+  const days = weekDays(), name = S.settings.name || 'bébé';
+  const lines = [`Résumé des 7 derniers jours — ${name}`, ''];
+  for (const d of days) {
+    if (!d.any) { lines.push(`${d.lab} : rien de noté`); continue }
+    const p = [`${d.ml} ml en ${d.nb} biberon${d.nb > 1 ? 's' : ''}`, `sommeil ${hmDur(d.slp)}`, `${d.pipi} pipi${d.pipi > 1 ? 's' : ''}, ${d.caca} caca${d.caca > 1 ? 's' : ''}`];
+    if (d.tn) p.push(`température ${d.tn > 1 ? fmtT(d.tmin) + ' à ' : ''}${fmtT(d.tmax)}`);
+    lines.push(`${d.lab}${d.today ? ' (en cours)' : ''} : ${p.join(' · ')}`);
+  }
+  return lines.join('\n');
+}
+$('#copyWeek').onclick = async () => { try { await navigator.clipboard.writeText(weekText()); toast('Résumé copié : collez-le dans un message ou une note.') } catch { toast('Copie impossible sur cet appareil') } };
+
 /* ---------- saisie ---------- */
 const dlg = $('#dlg'), sheet = $('#sheet');
 const timeField = () => `<label class="f">Heure<input type="time" name="t" value="${hm(Date.now())}" required></label>`;
 function stampFrom(v) { const d = dayDate(S.offset); const [h, m] = v.split(':').map(Number); d.setHours(h, m, 0, 0); return d.getTime() }
 const foot = `<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
 function open(kind) {
+  if (kind === 'slp') {
+    const zz = sleeping();
+    if (zz) return wake(zz);
+    sheet.innerHTML = `<h2>Sommeil</h2>
+    <label class="f">Endormi à<input type="time" name="t" value="${hm(Date.now())}" required></label>
+    <label class="f">Réveillé à (laisser vide s'il dort encore)<input type="time" name="te"></label>
+    <label class="f">Note (facultatif)<input name="note" maxlength="500" placeholder="Ex. dans le cosy, en voiture"></label>${foot}`;
+    sheet.onclick = null; sheet.dataset.kind = 'slp'; sheet.get = () => ({});
+    return dlg.showModal();
+  }
   if (kind === 'bib') {
     const lb = lastOf('bib'); let ml = lb ? +lb.ml : 90;
     sheet.innerHTML = `<h2>Biberon</h2><div class="qty"><button type="button" data-d="-10" aria-label="Moins 10 ml">−</button><output id="ml">${ml} ml</output><button type="button" data-d="10" aria-label="Plus 10 ml">+</button></div>
@@ -256,7 +348,12 @@ function open(kind) {
 dlg.addEventListener('close', () => {
   if (dlg.returnValue !== 'ok') return;
   const f = new FormData(sheet), t = stampFrom(f.get('t')), k = sheet.dataset.kind, note = (f.get('note') || '').trim() || null, v = sheet.get();
-  if (k === 'vit') {
+  if (k === 'slp') {
+    let te = f.get('te') ? stampFrom(f.get('te')) : null;
+    if (te !== null && te < t) te += 86400000;
+    if (te !== null && te > Date.now() + 60000) return toast('L\'heure de réveil est dans le futur.');
+    addEvent({ type: 'slp', t, t_end: te, note });
+  } else if (k === 'vit') {
     const other = (f.get('other') || '').trim(), r = (S.settings.reminders || []).find(x => x.id === v.rid);
     if (other) addEvent({ type: 'vit', t, name: other }); else if (r) addEvent({ type: 'vit', t, name: r.name, rid: r.id });
   } else addEvent({ type: k, t, note, ...v });
@@ -273,6 +370,23 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-give]'); if (g) { const r = S.settings.reminders.find(x => x.id === g.dataset.give); if (r) addEvent({ type: 'vit', t: Date.now(), name: r.name, rid: r.id }); return }
   const rd = e.target.closest('[data-rdel]'); if (rd) { S.settings.reminders = S.settings.reminders.filter(r => r.id !== rd.dataset.rdel); saveSettings() }
 });
+async function wake(e) {
+  const { error } = await sb.from('events').update({ t_end: new Date().toISOString() }).eq('id', e.id);
+  if (error) return toast('Échec : ' + frErr(error));
+  toast('Réveil noté après ' + hmDur(Date.now() - e.t)); reload();
+}
+$('#wake').onclick = () => { const z = sleeping(); if (z) wake(z) };
+let it; $('#myInit').oninput = () => { clearTimeout(it); it = setTimeout(async () => {
+  const v = $('#myInit').value.trim().toUpperCase().slice(0, 2); if (!v) return;
+  const { error } = await sb.from('members').update({ initial: v }).eq('user_id', S.user.id);
+  if (error) toast('Initiale non enregistrée'); else { S.members[S.user.id] = v; render() } }, 700) };
+for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => setTab(b.dataset.tab);
+function setTab(t) {
+  S.tab = t;
+  for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === t);
+  $('#viewDay').hidden = t !== 'day'; $('#viewWeek').hidden = t !== 'week';
+  if (t === 'week') { $('#wkCharts').textContent = 'Chargement…'; loadWeek() }
+}
 $('#prev').onclick = () => { S.offset--; render(); loadEvents() };
 $('#next').onclick = () => { if (S.offset < 0) { S.offset++; render(); loadEvents() } };
 $('#addRem').onsubmit = e => { e.preventDefault(); S.settings.reminders = [...(S.settings.reminders || []), { id: 'r' + Date.now().toString(36), name: $('#rName').value.trim(), time: $('#rTime').value }]; $('#rName').value = ''; saveSettings() };
