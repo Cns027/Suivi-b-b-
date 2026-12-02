@@ -85,7 +85,7 @@
  </div>
 </header>
 <main class="wrap">
- <div class="tabs" role="tablist"><button role="tab" data-tab="day" aria-selected="true">Journal</button><button role="tab" data-tab="week" aria-selected="false">7 jours</button><button role="tab" data-tab="rdv" aria-selected="false">Rendez-vous</button></div>
+ <div class="tabs" role="tablist"><button role="tab" data-tab="day" aria-selected="true">Journal</button><button role="tab" data-tab="week" aria-selected="false">7 jours</button><button role="tab" data-tab="rdv" aria-selected="false">Agenda</button><button role="tab" data-tab="fiche" aria-selected="false">Fiche</button></div>
  <div id="viewDay">
  <div class="actions">
   <button class="act a-bib" data-open="bib"><svg><use href="#i-bib"/></svg>Biberon</button>
@@ -124,6 +124,20 @@
    <h3 class="calh" id="calListTitle"></h3>
    <ul class="rdvs" id="rdvList"></ul>
    <p class="note">Rappels sur les téléphones où les notifications sont activées : la veille à 19 h et 1 h avant.</p>
+  </section>
+ </div>
+ <div id="viewFiche" hidden>
+  <section>
+   <div class="wkhead"><h2 style="margin:0">Fiche de bébé</h2><div class="split" style="flex:0 1 auto"><button class="btn ghost" id="copyFiche">Copier</button><button class="btn" id="editFiche">Modifier</button></div></div>
+   <div id="ficheCard"></div>
+   <div class="wkhead" style="padding-top:26px"><h2 style="margin:0">Vaccins reçus</h2><button class="btn" id="addVac">Ajouter</button></div>
+   <ul class="rdvs" id="vacList"></ul>
+   <h2 style="margin-top:28px">Numéros utiles en Belgique</h2>
+   <ul class="sos">
+    <li><a href="tel:112"><b>112</b><span>Urgences (ambulance, pompiers)</span></a></li>
+    <li><a href="tel:1733"><b>1733</b><span>Médecin de garde (soir, nuit, week-end)</span></a></li>
+    <li><a href="tel:070245245"><b>070 245 245</b><span>Centre Antipoisons, 24 h/24</span></a></li>
+   </ul>
   </section>
  </div>
  <div id="viewWeek" hidden>

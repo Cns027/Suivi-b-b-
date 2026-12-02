@@ -77,10 +77,10 @@ document.addEventListener('click', async e => { if (e.target.closest('[data-logo
 
 /* ---------- famille ---------- */
 async function loadFamily() {
-  const { data, error } = await sb.from('family').select('code,settings').maybeSingle();
+  const { data, error } = await sb.from('family').select('code,settings,profile').maybeSingle();
   if (error) throw error;
   if (!data) return false;
-  S.code = data.code; S.settings = { ...S.settings, ...data.settings };
+  S.code = data.code; S.settings = { ...S.settings, ...data.settings }; S.profile = data.profile || {};
   return true;
 }
 $('#joinForm').onsubmit = async e => {
@@ -148,10 +148,11 @@ function startApp() {
   S.channel = sb.channel('bebe')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, reload)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, () => loadRdv())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'vaccines' }, () => loadVac())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => loadMembers().then(render))
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'family' }, p => { S.settings = { ...S.settings, ...p.new.settings }; render() })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'family' }, p => { S.settings = { ...S.settings, ...p.new.settings }; S.profile = p.new.profile || S.profile; render(); if (S.tab === 'fiche') renderFiche() })
     .subscribe();
-  loadEvents(); loadRdv(); updateNotifUI();
+  loadEvents(); loadRdv(); loadVac(); updateNotifUI();
   $('#who').textContent = 'Connecté avec ' + (S.user.email || '');
   setInterval(() => { render(); if (S.tab === 'week') renderWeek() }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadFamily().then(render).catch(() => { }); loadEvents() } });
@@ -394,6 +395,138 @@ document.addEventListener('click', e => {
   const dd = e.target.closest('[data-rdel2]'); if (dd) delRdv(dd.dataset.rdel2);
 });
 
+/* ---------- fiche de bébé ---------- */
+S.profile = {}; S.vac = [];
+const BLOOD = ['', 'O+', 'O−', 'A+', 'A−', 'B+', 'B−', 'AB+', 'AB−'];
+const VAC_PICK = ['Hexavalent', 'Pneumocoque', 'Rotavirus', 'Méningocoque', 'RRO', 'Hépatite B'];
+const telHref = s => 'tel:' + String(s || '').replace(/[^\d+]/g, '');
+function ageText(p) {
+  if (!p.birthDate) return '';
+  const b = new Date(p.birthDate + 'T' + (p.birthTime || '12:00')), now = new Date();
+  const days = Math.floor((now - b) / 864e5);
+  if (days < 0) return '';
+  if (days < 14) return days === 0 ? 'Aujourd\'hui' : days + ' jour' + (days > 1 ? 's' : '');
+  if (days < 61) { const w = Math.floor(days / 7), d = days % 7; return w + ' semaines' + (d ? ' et ' + d + ' jour' + (d > 1 ? 's' : '') : '') }
+  let m = (now.getFullYear() - b.getFullYear()) * 12 + now.getMonth() - b.getMonth(); if (now.getDate() < b.getDate()) m--;
+  const ref = new Date(b); ref.setMonth(b.getMonth() + m); const d = Math.floor((now - ref) / 864e5);
+  return m + ' mois' + (d ? ' et ' + d + ' jour' + (d > 1 ? 's' : '') : '');
+}
+const longD = s => new Date(s + 'T12:00').toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' });
+function ficheFacts() {
+  const p = S.profile, out = [];
+  const add = (l, v, o = {}) => { if (v !== undefined && v !== null && String(v).trim() !== '') out.push({ l, v: String(v), ...o }) };
+  add('Groupe sanguin', p.blood, { big: 1 });
+  add('Poids de naissance', p.weight && (+p.weight).toLocaleString('fr-BE') + ' g', { big: 1 });
+  add('Taille de naissance', p.length && String(p.length).replace('.', ',') + ' cm');
+  add('Périmètre crânien', p.head && String(p.head).replace('.', ',') + ' cm');
+  add('Lieu de naissance', p.maternity, { wide: 1 });
+  add('Pédiatre', [p.pedName, p.pedPhone].filter(Boolean).join('\n'), { wide: 1, tel: p.pedPhone });
+  add('Médecin traitant', [p.gpName, p.gpPhone].filter(Boolean).join('\n'), { wide: 1, tel: p.gpPhone });
+  add('Consultation ONE', p.one, { wide: 1 });
+  add('Alimentation', p.food, { wide: 1 });
+  add('Allergies', p.allergies, { wide: 1 });
+  add('Traitements en cours', p.meds, { wide: 1 });
+  add('Notes', p.notes, { wide: 1 });
+  return out;
+}
+function renderFiche() {
+  const p = S.profile, name = [S.settings.name, p.lastName].filter(Boolean).join(' ') || 'Bébé';
+  const born = p.birthDate ? 'Naissance : ' + longD(p.birthDate) + (p.birthTime ? ' à ' + p.birthTime : '') : '';
+  const facts = ficheFacts();
+  $('#ficheCard').innerHTML = `<div class="id"><h3>${esc(name)}</h3>${born ? `<p>${esc(born)}</p><p>${esc(ageText(p))}</p>` : '<p>Touchez « Modifier » pour remplir la fiche.</p>'}</div>
+  ${facts.length ? `<div class="facts">${facts.map(f => `<div class="${f.wide ? 'wide' : ''}"><small>${esc(f.l)}</small><b class="${f.big ? 'big' : ''}">${esc(f.v)}</b>${f.tel ? `<br><a href="${esc(telHref(f.tel))}">Appeler</a>` : ''}</div>`).join('')}</div>` : ''}`;
+  $('#vacList').innerHTML = S.vac.length ? S.vac.map(v => {
+    const d = new Date(v.given_on + 'T12:00');
+    return `<li><div class="when"><b>${d.getDate()} ${d.toLocaleDateString('fr-BE', { month: 'short' })}</b><small>${d.getFullYear()}</small></div>
+    <div class="what" data-vac="${esc(v.id)}"><b><span class="kind vk">${esc(v.name)}</span>${esc(v.dose || '')}</b><span>${[v.place, v.lot && 'lot ' + v.lot, v.note].filter(Boolean).map(esc).join(' · ')}</span></div>
+    <button class="del" data-vdel="${esc(v.id)}" aria-label="Supprimer le vaccin">×</button></li>`
+  }).join('') : '<li class="empty" style="display:block">Aucun vaccin noté. Ajoutez-les depuis le carnet de santé.</li>';
+}
+function openFiche() {
+  const p = S.profile, v = k => esc(p[k] || '');
+  const f = (k, l, extra = '') => `<label class="f">${l}<input name="${k}" value="${v(k)}" ${extra}></label>`;
+  sheet.innerHTML = `<h2>Fiche de bébé</h2>
+  <div class="split"><label class="f">Prénom<input name="first" value="${esc(S.settings.name || '')}" maxlength="50"></label>${f('lastName', 'Nom', 'maxlength="50"')}</div>
+  <div class="split">${f('birthDate', 'Date de naissance', 'type="date"')}${f('birthTime', 'Heure', 'type="time"')}</div>
+  <label class="f">Groupe sanguin<select name="blood">${BLOOD.map(b => `<option value="${b}"${b === (p.blood || '') ? ' selected' : ''}>${b || 'Pas encore connu'}</option>`).join('')}</select></label>
+  <div class="split">${f('weight', 'Poids (g)', 'inputmode="numeric" maxlength="5" placeholder="3250"')}${f('length', 'Taille (cm)', 'inputmode="decimal" maxlength="5" placeholder="50"')}${f('head', 'Crâne (cm)', 'inputmode="decimal" maxlength="5" placeholder="35"')}</div>
+  ${f('maternity', 'Lieu de naissance', 'maxlength="100" placeholder="Ex. maternité, hôpital"')}
+  <div class="split">${f('pedName', 'Pédiatre', 'maxlength="80" placeholder="Dr …"')}${f('pedPhone', 'Téléphone', 'type="tel" maxlength="30"')}</div>
+  <div class="split">${f('gpName', 'Médecin traitant', 'maxlength="80"')}${f('gpPhone', 'Téléphone', 'type="tel" maxlength="30"')}</div>
+  ${f('one', 'Consultation ONE', 'maxlength="120" placeholder="Lieu, nom du ou de la TMS"')}
+  ${f('food', 'Alimentation', 'maxlength="150" placeholder="Ex. lait 1er âge (marque), allaitement"')}
+  <label class="f">Allergies<textarea name="allergies" maxlength="300" placeholder="Aucune connue">${v('allergies')}</textarea></label>
+  <label class="f">Traitements en cours<textarea name="meds" maxlength="300" placeholder="Ex. vitamine D, dose prescrite">${v('meds')}</textarea></label>
+  <label class="f">Notes<textarea name="notes" maxlength="500" placeholder="Ex. jaunisse à la naissance, reflux">${v('notes')}</textarea></label>
+  ${foot}`;
+  sheet.onclick = null; sheet.dataset.kind = 'fiche'; dlg.showModal();
+}
+let savingF = Promise.resolve();
+function saveFiche() {
+  const f = new FormData(sheet), p = {};
+  for (const k of ['lastName', 'birthDate', 'birthTime', 'blood', 'weight', 'length', 'head', 'maternity', 'pedName', 'pedPhone', 'gpName', 'gpPhone', 'one', 'food', 'allergies', 'meds', 'notes']) {
+    const v = String(f.get(k) || '').trim(); if (v) p[k] = v;
+  }
+  if (p.length) p.length = p.length.replace(',', '.'); if (p.head) p.head = p.head.replace(',', '.');
+  S.profile = p; S.settings.name = String(f.get('first') || '').trim();
+  const settings = JSON.parse(JSON.stringify(S.settings));
+  savingF = savingF.then(async () => {
+    const { error } = await sb.from('family').update({ profile: p, settings }).eq('id', 1);
+    toast(error ? 'Fiche non enregistrée : ' + frErr(error) : 'Fiche enregistrée');
+  });
+  renderFiche(); render();
+}
+async function loadVac() {
+  const { data, error } = await sb.from('vaccines').select('*').order('given_on');
+  if (error) return;
+  S.vac = data; if (S.tab === 'fiche') renderFiche();
+}
+function openVac(v) {
+  sheet.innerHTML = `<h2>${v ? 'Modifier le vaccin' : 'Vaccin reçu'}</h2>
+  <div class="chips">${VAC_PICK.map(n => `<button type="button" class="chip" data-vp="${n}" aria-pressed="${!!(v && v.name === n)}">${n}</button>`).join('')}</div>
+  <label class="f">Vaccin<input name="name" required maxlength="100" value="${esc(v ? v.name : '')}" placeholder="Choisissez ci-dessus ou écrivez le nom"></label>
+  <div class="split"><label class="f">Date<input type="date" name="given_on" required value="${v ? v.given_on : key(new Date())}"></label><label class="f">Dose<input name="dose" maxlength="50" value="${esc(v ? v.dose || '' : '')}" placeholder="Ex. 1re dose"></label></div>
+  <div class="split"><label class="f">Lieu<input name="place" maxlength="200" value="${esc(v ? v.place || '' : '')}" placeholder="Ex. ONE, pédiatre"></label><label class="f">N° de lot<input name="lot" maxlength="50" value="${esc(v ? v.lot || '' : '')}"></label></div>
+  <label class="f">Note (facultatif)<input name="note" maxlength="500" value="${esc(v ? v.note || '' : '')}" placeholder="Ex. un peu de fièvre le soir"></label>
+  <div class="foot">${v ? '<button class="btn ghost" value="del" formnovalidate style="margin-right:auto">Supprimer</button>' : ''}<button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
+  sheet.onclick = e => { const b = e.target.closest('[data-vp]'); if (!b) return; sheet.querySelector('[name=name]').value = b.dataset.vp; sheet.querySelectorAll('[data-vp]').forEach(x => x.setAttribute('aria-pressed', x === b)) };
+  sheet.dataset.kind = 'vac'; sheet.get = () => ({ id: v && v.id }); dlg.showModal();
+}
+async function saveVac(rv) {
+  const { id } = sheet.get();
+  if (rv === 'del' && id) return delVac(id);
+  if (rv !== 'ok') return;
+  const f = new FormData(sheet), val = k => String(f.get(k) || '').trim() || null;
+  const row = { name: val('name'), given_on: val('given_on'), dose: val('dose'), place: val('place'), lot: val('lot'), note: val('note') };
+  const { error } = id ? await sb.from('vaccines').update(row).eq('id', id) : await sb.from('vaccines').insert(row);
+  if (error) return toast('Échec de l\'enregistrement : ' + frErr(error));
+  toast(id ? 'Vaccin modifié' : 'Vaccin ajouté'); loadVac();
+}
+async function delVac(id) {
+  const v = S.vac.find(x => x.id === id); if (!v) return;
+  const { error } = await sb.from('vaccines').delete().eq('id', id);
+  if (error) return toast('Suppression impossible');
+  S.vac = S.vac.filter(x => x.id !== id); renderFiche();
+  const { created_at, ...back } = v;
+  toast('Vaccin supprimé', async () => { await sb.from('vaccines').insert(back); loadVac() });
+}
+function ficheText() {
+  const p = S.profile, name = [S.settings.name, p.lastName].filter(Boolean).join(' ') || 'Bébé';
+  const L = [name];
+  if (p.birthDate) L.push('Naissance : ' + longD(p.birthDate) + (p.birthTime ? ' à ' + p.birthTime : '') + ' (' + ageText(p) + ')');
+  for (const f of ficheFacts()) L.push(f.l + ' : ' + f.v.replace(/\n/g, ' — '));
+  if (S.vac.length) { L.push('', 'Vaccins reçus :'); for (const v of S.vac) L.push('- ' + longD(v.given_on) + ' : ' + v.name + (v.dose ? ' (' + v.dose + ')' : '')) }
+  L.push('', 'Urgences : 112 · Médecin de garde : 1733 · Centre Antipoisons : 070 245 245');
+  return L.join('\n');
+}
+$('#editFiche').onclick = openFiche;
+$('#addVac').onclick = () => openVac(null);
+$('#copyFiche').onclick = async () => { try { await navigator.clipboard.writeText(ficheText()); toast('Fiche copiée : à coller dans un message pour la nounou ou les grands-parents.') } catch { toast('Copie impossible sur cet appareil') } };
+document.addEventListener('click', e => {
+  const w = e.target.closest('[data-vac]'); if (w) { openVac(S.vac.find(x => x.id === w.dataset.vac)); return }
+  const d = e.target.closest('[data-vdel]'); if (d) delVac(d.dataset.vdel);
+});
+
 /* ---------- saisie ---------- */
 const dlg = $('#dlg'), sheet = $('#sheet');
 const timeField = () => `<label class="f">Heure<input type="time" name="t" value="${hm(Date.now())}" required></label>`;
@@ -443,6 +576,8 @@ function open(kind) {
   dlg.showModal();
 }
 dlg.addEventListener('close', () => {
+  if (sheet.dataset.kind === 'fiche') { if (dlg.returnValue === 'ok') saveFiche(); dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'vac') { saveVac(dlg.returnValue); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'rdv') { saveRdvFromDialog(dlg.returnValue); dlg.returnValue = ''; return }
   if (dlg.returnValue !== 'ok') return;
   const f = new FormData(sheet), t = stampFrom(f.get('t')), k = sheet.dataset.kind, note = (f.get('note') || '').trim() || null, v = sheet.get();
@@ -482,7 +617,8 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-tab]
 function setTab(t) {
   S.tab = t;
   for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === t);
-  $('#viewDay').hidden = t !== 'day'; $('#viewWeek').hidden = t !== 'week'; $('#viewRdv').hidden = t !== 'rdv';
+  $('#viewDay').hidden = t !== 'day'; $('#viewWeek').hidden = t !== 'week'; $('#viewRdv').hidden = t !== 'rdv'; $('#viewFiche').hidden = t !== 'fiche';
+  if (t === 'fiche') renderFiche();
   if (t === 'rdv') renderRdv();
   scrollTo({ top: document.querySelector('.tabs').offsetTop - 8, behavior: 'smooth' });
   if (t === 'week') { $('#wkCharts').textContent = 'Chargement…'; loadWeek() }

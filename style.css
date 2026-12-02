@@ -145,3 +145,23 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
 .rdvs .when{text-align:right;line-height:1.1}.rdvs .when b{display:block;font:700 19px "Baloo 2",sans-serif}.rdvs .when small{color:var(--soft);font-size:13px}
 .rdvs .what{cursor:pointer}.rdvs .what b{display:block}.rdvs .what span{color:var(--soft);font-size:14px}
 .kind{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 8px;background:var(--rdv);margin-right:6px;vertical-align:1px}
+/* Fiche de bébé */
+.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tabs button{font-size:14px}
+dialog{max-height:calc(100svh - 32px);overflow:auto}
+.id{margin-top:14px;background:var(--teal);color:var(--hd);border-radius:18px;padding:16px}
+.id h3{font:700 clamp(28px,8vw,38px)/1.05 "Baloo 2",sans-serif;margin:0}
+.id p{margin:4px 0 0;font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.facts div{background:var(--card);border-radius:14px;padding:10px 12px}
+.facts div.wide{grid-column:1/-1}
+.facts small{display:block;color:var(--soft);font-size:13px;font-weight:700}
+.facts b{font-size:17px;white-space:pre-line;overflow-wrap:anywhere}
+.facts b.big{font:700 26px/1.1 "Baloo 2",sans-serif}
+.facts a{color:var(--deep);font-weight:700}
+.sos{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.sos a{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:14px;padding:10px 14px;color:var(--ink);text-decoration:none;min-height:52px}
+.sos b{font:700 20px "Baloo 2",sans-serif;white-space:nowrap;min-width:118px}.sos span{color:var(--soft);font-size:14px}
+textarea{font:16px Nunito,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-height:72px;resize:vertical}
+.vk{background:var(--sage)!important}
+.wkhead .split{flex-wrap:nowrap}.wkhead .split>*{flex:0 0 auto}
