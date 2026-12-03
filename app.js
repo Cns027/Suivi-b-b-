@@ -7,6 +7,8 @@ const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.get
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) };
 const COL = { bib: 'var(--coral)', cou: 'var(--sage)', vit: 'var(--vit)', tmp: 'var(--tmp)' };
 const DIAPER = { pipi: 'Pipi', caca: 'Caca', both: 'Pipi + caca' };
+const STOOL = { jaune: { l: 'Jaune', c: '#d9b13b' }, verte: { l: 'Verte', c: '#7d8f3a' }, brune: { l: 'Brune', c: '#8a5a2b' }, pale: { l: 'Pâle', c: '#e9e4d2' } };
+const PALE_MSG = 'Selles pâles (blanches, grises ou couleur mastic) : signalez-le rapidement à votre médecin ou à l\'ONE, même si bébé va bien. Cela peut indiquer un problème de foie.';
 const fmtT = v => (+v).toFixed(1).replace('.', ',') + ' °C';
 const FEVER = 38;
 const FEVER_MSG = 'avant 3 mois, appelez votre médecin, le médecin de garde (1733) ou le 112 sans attendre.';
@@ -188,7 +190,7 @@ const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
 const FILTERS = { all: 'Tout', bib: 'Biberons', cou: 'Couches', vit: 'Vitamines', tmp: 'Température' };
 const whenTxt = t => (key(new Date(t)) === key(dayDate(0)) ? '' : key(new Date(t)) === key(dayDate(-1)) ? 'hier ' : shortD(t) + ' ') + 'à ' + hm(t);
 function logItem(e) {
-    const d = e.type === 'bib' ? esc(e.ml) + ' ml' : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : esc(e.name || 'Vitamine');
+    const d = e.type === 'bib' ? esc(e.ml) + ' ml' : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') + (e.color && STOOL[e.color] ? ' · selles ' + (e.color === 'pale' ? 'pâles' : e.color + 's') : '') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : esc(e.name || 'Vitamine');
     const lbl = e.type === 'bib' ? 'Biberon' : e.type === 'cou' ? 'Change' : e.type === 'tmp' ? 'Température' : 'Vitamine';
     const ini = S.members[e.created_by];
     return `<li><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
@@ -253,6 +255,8 @@ function checkAlerts() {
   for (const r of S.settings.reminders || []) {
     if (remState(r).due) out.push(`<div class="alert"><span>${esc(r.name)} · prévue à ${esc(r.time)}</span><button data-give="${esc(r.id)}">C'est donné</button></div>`)
   }
+  const pale = S.list.filter(e => e.type === 'cou' && e.color === 'pale' && Date.now() - e.t < 48 * 3600e3).pop();
+  if (pale) out.push(`<div class="alert hot"><span>Selles pâles notées ${whenTxt(pale.t)} : à signaler rapidement au médecin ou à l'ONE.</span></div>`);
   const lb = lastOf('bib'), iv = +S.settings.interval;
   if (lb && iv && Date.now() - lb.t > iv * 3600000) out.push(`<div class="alert"><span>Biberon prévu vers ${hm(lb.t + iv * 3600000)}</span><button data-open="bib">Noter</button></div>`);
   for (const r of S.rdv) {
@@ -746,11 +750,19 @@ function open(kind) {
     sheet.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.d) set(ml + +b.dataset.d); if (b.dataset.ml) set(+b.dataset.ml) };
     sheet.dataset.kind = 'bib'; sheet.get = () => ({ ml });
   } else if (kind === 'cou') {
-    let k = 'pipi';
+    let k = 'pipi', color = null;
     sheet.innerHTML = `<h2>Change de couche</h2><div class="chips">${Object.entries(DIAPER).map(([v, l]) => `<button type="button" class="chip" data-k="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>
-    ${timeField()}<label class="f">Note (facultatif)<input name="note" maxlength="500" placeholder="Ex. selles jaunes, liquides"></label>${foot}`;
-    sheet.onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; k = b.dataset.k; sheet.querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b)) };
-    sheet.dataset.kind = 'cou'; sheet.get = () => ({ kind: k });
+    <div id="colWrap" hidden><label class="f" style="margin-bottom:4px">Couleur des selles (facultatif)</label><div class="chips four">${Object.entries(STOOL).map(([v, o]) => `<button type="button" class="chip sw" data-col="${v}" aria-pressed="false"><i style="background:${o.c}"></i>${o.l}</button>`).join('')}</div><p class="note" id="paleW" style="margin:6px 0 0"></p></div>
+    ${timeField()}<label class="f">Note (facultatif)<input name="note" maxlength="500" placeholder="Ex. selles liquides"></label>${foot}`;
+    const sync = () => { $('#colWrap').hidden = k === 'pipi'; $('#paleW').textContent = color === 'pale' && k !== 'pipi' ? PALE_MSG : '' };
+    sheet.onclick = e => {
+      const b = e.target.closest('[data-k]');
+      if (b) { k = b.dataset.k; sheet.querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b)) }
+      const c = e.target.closest('[data-col]');
+      if (c) { color = color === c.dataset.col ? null : c.dataset.col; sheet.querySelectorAll('[data-col]').forEach(x => x.setAttribute('aria-pressed', x.dataset.col === color)) }
+      sync();
+    };
+    sheet.dataset.kind = 'cou'; sheet.get = () => ({ kind: k, color: k === 'pipi' ? null : color });
   } else if (kind === 'tmp') {
     const lt = lastOf('tmp'); let c = lt ? Math.round(+lt.c * 10) / 10 : 37;
     sheet.innerHTML = `<h2>Température</h2><div class="qty"><button type="button" data-d="-1" aria-label="Moins 0,1 degré">−</button><output id="cv">${fmtT(c)}</output><button type="button" data-d="1" aria-label="Plus 0,1 degré">+</button></div>

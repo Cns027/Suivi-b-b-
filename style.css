@@ -267,3 +267,9 @@ html,body,button,a,input,select,textarea,label{touch-action:manipulation}
 .fab[hidden]{display:none}
 #vLog main{padding-bottom:84px}
 #vSet main{padding-bottom:84px}
+/* Couleur des selles */
+.chips.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.chip.sw{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px;min-height:58px}
+.chip.sw i{width:18px;height:18px;border-radius:50%;border:1.5px solid rgba(0,0,0,.2)}
+.alert.hot{background:light-dark(#f3d2c6,#5a362c);color:light-dark(#6e2a14,#f6dcd2)}
+#paleW{color:light-dark(#8a2a10,#f3b9a6);font-weight:700}
