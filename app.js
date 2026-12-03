@@ -15,7 +15,7 @@ const cfg = window.BEBE_CONFIG;
 const sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 const APP_URL = location.origin + location.pathname;
 
-const S = { offset: 0, list: [], week: [], tab: 'day', members: {}, settings: { name: '', interval: 3, tz: 'Europe/Brussels', reminders: [] }, code: '', user: null, channel: null };
+const S = { offset: 0, list: [], week: [], tab: 'home', sub: 'gro', filter: 'all', stampOff: 0, members: {}, settings: { name: '', interval: 3, tz: 'Europe/Brussels', reminders: [] }, code: '', user: null, channel: null };
 const dayDate = o => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + o); return d };
 const startOf = o => { const d = dayDate(o); d.setHours(0, 0, 0, 0); return d };
 
@@ -129,11 +129,11 @@ sb.auth.onAuthStateChange((ev) => {
 /* ---------- données ---------- */
 const rowToEv = r => ({ ...r, t: Date.parse(r.t), t_end: r.t_end ? Date.parse(r.t_end) : null });
 async function loadEvents() {
-  const from = startOf(Math.min(S.offset, 0) - 1), to = startOf(S.offset + 1);
+  const from = startOf(Math.min(S.offset, 0) - 1), to = startOf(1);
   const { data, error } = await sb.from('events').select('*').gte('t', from.toISOString()).lt('t', to.toISOString()).order('t');
   if (error) { setSync('Erreur de chargement : ' + frErr(error)); return }
   S.list = data.map(rowToEv); setSync('Synchronisé ✓'); render();
-  if (S.tab === 'week') loadWeek();
+  if (S.tab === 'charts' && S.sub === 'week') loadWeek();
 }
 async function loadWeek() {
   const { data, error } = await sb.from('events').select('*').gte('t', startOf(-7).toISOString()).lt('t', startOf(1).toISOString()).order('t');
@@ -151,11 +151,11 @@ function startApp() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'vaccines' }, () => loadVac())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'growth' }, () => loadGrowth())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => loadMembers().then(render))
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'family' }, p => { S.settings = { ...S.settings, ...p.new.settings }; S.profile = p.new.profile || S.profile; render(); if (S.tab === 'fiche') renderFiche() })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'family' }, p => { S.settings = { ...S.settings, ...p.new.settings }; S.profile = p.new.profile || S.profile; render(); if (S.tab === 'fiche') renderFiche(); if (S.tab === 'charts') renderCharts() })
     .subscribe();
   loadEvents(); loadRdv(); loadVac(); loadGrowth(); updateNotifUI();
   $('#who').textContent = 'Connecté avec ' + (S.user.email || '');
-  setInterval(() => { render(); if (S.tab === 'week') renderWeek() }, 30000);
+  setInterval(() => { render(); if (S.tab === 'charts' && S.sub === 'week') renderWeek() }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadFamily().then(render).catch(() => { }); loadEvents() } });
 }
 const evs = k => S.list.filter(e => e.type !== 'slp' && key(new Date(e.t)) === k).sort((a, b) => a.t - b.t);
@@ -183,37 +183,67 @@ const setSync = t => { $('#sync').textContent = t };
 /* ---------- affichage ---------- */
 function lastOf(type) { const all = [...evs(key(dayDate(-1))), ...evs(key(dayDate(0)))].filter(e => e.type === type); return all[all.length - 1] }
 function dur(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + pad(m % 60) }
+const dayLabel = o => o === 0 ? 'Aujourd\'hui' : o === -1 ? 'Hier' : dayDate(o).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' });
+const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
+const FILTERS = { all: 'Tout', bib: 'Biberons', cou: 'Couches', vit: 'Vitamines', tmp: 'Température' };
+const whenTxt = t => (key(new Date(t)) === key(dayDate(0)) ? '' : key(new Date(t)) === key(dayDate(-1)) ? 'hier ' : shortD(t) + ' ') + 'à ' + hm(t);
+function card(k, title, icon, value, sub, go, plusLbl, extra = '') {
+  return `<div class="card c-${k}${extra}"><button class="card-main" data-go="${go}"><span class="ct"><svg><use href="#i-${icon}"/></svg>${title}</span><b class="cv">${value}</b><small>${sub}</small></button><button class="plus" data-open="${k}" aria-label="${plusLbl}">+</button></div>`;
+}
 function render() {
-  const k = key(dayDate(S.offset)), list = evs(k);
-  $('#title').textContent = S.settings.name ? 'Suivi de ' + S.settings.name : 'Suivi de bébé';
-  $('#day').textContent = S.offset === 0 ? 'Aujourd\'hui' : S.offset === -1 ? 'Hier' : dayDate(S.offset).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' });
-  $('#next').disabled = S.offset >= 0; $('#next').style.opacity = S.offset >= 0 ? .35 : 1;
-  const bibs = list.filter(e => e.type === 'bib'), cou = list.filter(e => e.type === 'cou');
-  $('#sMl').textContent = bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml';
-  $('#sBib').textContent = bibs.length;
-  $('#sPipi').textContent = cou.filter(e => e.kind !== 'caca').length;
-  $('#sCaca').textContent = cou.filter(e => e.kind !== 'pipi').length;
-  const ap = appert(), apEl = $('#appert');
-  apEl.hidden = !ap;
-  if (ap) {
-    const drunk = bibs.reduce((s, e) => s + (+e.ml || 0), 0), pc = Math.round(drunk / ap.ml * 100);
-    $('#apTxt').textContent = 'Repère d\'Appert : ';
-    $('#apVal').textContent = drunk + ' / ' + ap.ml + ' ml (' + pc + ' %)';
-    $('#apFill').style.width = Math.min(100, pc) + '%';
-    $('#apSub').textContent = '250 + ' + num(ap.w, 0) + ' g ÷ 10' + (ap.per ? ' · environ ' + ap.per + ' ml par biberon si ' + ap.n + ' biberons par jour' : '') + ' · poids du ' + shortD(ap.t) + (S.profile.birthDate && Date.now() - birthT() < 14 * 864e5 ? '. Les 2 premières semaines, les quantités augmentent progressivement : ce repère n\'est pas encore un objectif.' : '');
-  }
+  const today = evs(key(dayDate(0)));
+  const name = S.settings.name;
+  $('#title').textContent = name || 'Bébé';
+  $('#age').textContent = ageText(S.profile || {});
+  // Aujourd'hui : statut et lait bu
+  const tb = today.filter(e => e.type === 'bib'), tc = today.filter(e => e.type === 'cou');
+  const drunk = tb.reduce((s, e) => s + (+e.ml || 0), 0);
   const lb = lastOf('bib'), iv = +S.settings.interval;
   if (lb) { $('#since').textContent = dur(Date.now() - lb.t); $('#sinceTxt').textContent = 'depuis le dernier biberon (' + lb.ml + ' ml à ' + hm(lb.t) + ')' + (iv ? ' · prochain vers ' + hm(lb.t + iv * 3600000) : '') }
   else { $('#since').textContent = '—'; $('#sinceTxt').textContent = 'Aucun biberon noté pour l\'instant' }
-  const lt = lastOf('tmp'), te = $('#temp');
-  if (lt) { te.hidden = false; const hot = +lt.c >= FEVER; te.className = 'temp' + (hot ? ' hot' : ''); te.textContent = (hot ? 'Fièvre : ' : 'Dernière température : ') + fmtT(lt.c) + ' à ' + hm(lt.t) + (hot ? ' — ' + FEVER_MSG : '') }
-  else te.hidden = true;
-  $('#log').innerHTML = list.length ? list.slice().reverse().map(e => {
+  const ap = appert();
+  $('#apBar').hidden = !ap;
+  if (ap) {
+    const pc = Math.round(drunk / ap.ml * 100);
+    $('#apVal').textContent = drunk + ' / ' + ap.ml + ' ml';
+    $('#apFill').style.width = Math.min(100, pc) + '%';
+    $('#apSub').textContent = 'Repère d\'Appert (' + num(ap.w, 0) + ' g)' + (ap.per ? ' · environ ' + ap.per + ' ml par biberon' : '');
+  } else { $('#apVal').textContent = drunk + ' ml'; $('#apSub').textContent = '' }
+  const lt = lastOf('tmp'), hot = lt && +lt.c >= FEVER;
+  $('#temp').hidden = !hot;
+  if (hot) $('#temp').textContent = 'Fièvre : ' + fmtT(lt.c) + ' ' + whenTxt(lt.t) + ' — ' + FEVER_MSG;
+  // Cartes
+  const pipi = tc.filter(e => e.kind !== 'caca').length, caca = tc.filter(e => e.kind !== 'pipi').length;
+  const lc = lastOf('cou');
+  const rs = (S.settings.reminders || []).slice().sort((a, b) => a.time.localeCompare(b.time));
+  const st = rs.map(remState), done = st.filter(x => x.cls === 'ok').length, late = st.some(x => x.due);
+  const vitV = !rs.length ? '—' : rs.length === 1 ? (st[0].cls === 'ok' ? 'Donnée' : st[0].due ? 'À donner' : 'À ' + esc(rs[0].time)) : done + ' / ' + rs.length;
+  const vitS = !rs.length ? 'Aucun rappel' : rs.length === 1 ? esc(rs[0].name) + (st[0].cls === 'ok' ? ' · ' + esc(st[0].txt.toLowerCase()) : '') : 'données aujourd\'hui';
+  const nx = S.rdv.find(r => r.at > Date.now() - 1800e3);
+  const rel = nx && relDay(nx.at);
+  const w = series('weight'), lw = w[w.length - 1];
+  const gSub = lw ? 'le ' + shortD(lw.t) + (w.length > 1 && w[0].lab === 'Naissance' ? ' · ' + (lw.v - w[0].v >= 0 ? '+' : '−') + num(Math.abs(lw.v - w[0].v), 0) + ' g depuis la naissance' : '') : 'Aucune mesure';
+  $('#cards').innerHTML =
+    card('bib', 'Biberons', 'bib', drunk + ' ml', tb.length ? plural(tb.length, 'biberon') + ' · dernier ' + hm(tb[tb.length - 1].t) : 'Aucun aujourd\'hui', 'log:bib', 'Noter un biberon') +
+    card('cou', 'Couches', 'cou', plural(tc.length, 'change'), tc.length ? plural(pipi, 'pipi') + ' · ' + plural(caca, 'caca') : lc ? 'dernier ' + whenTxt(lc.t) : 'Aucune aujourd\'hui', 'log:cou', 'Noter un change') +
+    card('vit', 'Vitamines', 'vit', vitV, vitS, 'log:vit', 'Noter une vitamine', late ? ' warn' : '') +
+    card('tmp', 'Température', 'tmp', lt ? fmtT(lt.c) : '—', lt ? whenTxt(lt.t) : 'Aucune prise récente', 'log:tmp', 'Noter une température', hot ? ' hot' : '') +
+    card('rdv', 'Agenda', 'rdv', nx ? esc(rel[0].toUpperCase() + rel.slice(1)) : '—', nx ? (rel.startsWith('dans') ? esc(shortD(nx.at)) + ' ' : '') + 'à ' + hm(nx.at) + ' · ' + esc(rdvName(nx)) : 'Aucun rendez-vous', 'rdv', 'Ajouter un rendez-vous') +
+    card('gro', 'Croissance', 'gro', lw ? esc(GM.weight.u(lw.v)) : '—', esc(gSub), 'charts:gro', 'Ajouter une mesure');
+  // Journal du jour choisi
+  const list = evs(key(dayDate(S.offset)));
+  $('#day').textContent = dayLabel(S.offset);
+  $('#next').disabled = S.offset >= 0; $('#next').style.opacity = S.offset >= 0 ? .35 : 1;
+  const bibs = list.filter(e => e.type === 'bib'), cou = list.filter(e => e.type === 'cou');
+  $('#dStats').innerHTML = [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml', plural(bibs.length, 'biberon'), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')].map(x => `<span>${x}</span>`).join('');
+  $('#filters').innerHTML = Object.entries(FILTERS).map(([k, l]) => `<button data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('');
+  const shown = S.filter === 'all' ? list : list.filter(e => e.type === S.filter);
+  $('#log').innerHTML = shown.length ? shown.slice().reverse().map(e => {
     const d = e.type === 'bib' ? esc(e.ml) + ' ml' : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : esc(e.name || 'Vitamine');
     const lbl = e.type === 'bib' ? 'Biberon' : e.type === 'cou' ? 'Change' : e.type === 'tmp' ? 'Température' : 'Vitamine';
     const ini = S.members[e.created_by];
     return `<li><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
-  }).join('') : '<li class="empty" style="display:block">Rien de noté ce jour-là. Utilisez les boutons ci-dessus.</li>';
+  }).join('') : `<li class="empty" style="display:block">${S.filter === 'all' ? 'Rien de noté ce jour-là.' : 'Rien dans « ' + FILTERS[S.filter] + ' » ce jour-là.'} Touchez « + Ajouter » pour noter un oubli.</li>`;
   renderRems(); checkAlerts();
   if (document.activeElement !== $('#name')) $('#name').value = S.settings.name || '';
   $('#interval').value = String(S.settings.interval);
@@ -247,7 +277,7 @@ function checkAlerts() {
     if ((d === today && r.at > Date.now()) || d === tom)
       out.push(`<div class="alert"><span>Rendez-vous ${d === today ? 'aujourd\'hui' : 'demain'} : ${esc(rdvName(r))} à ${hm(r.at)}</span><button data-tab="rdv">Voir</button></div>`);
   }
-  $('#alerts').innerHTML = out.join('');
+  $('#alerts').innerHTML = out.join(''); $('#todo').hidden = !out.length;
 }
 
 /* ---------- résumé 7 jours ---------- */
@@ -284,7 +314,7 @@ function renderWeek() {
   if (!days.some(d => d.any)) { $('#wkCharts').innerHTML = '<div class="empty" style="margin-top:14px">Pas encore de données sur ces 7 jours.</div>'; return }
   const temps = days.filter(d => d.tn);
   $('#wkCharts').innerHTML =
-    bars('Lait bu par jour', days, d => d.ml, d => d.ml ? `${d.ml} ml <small>· ${d.nb} bib.</small>` : '—', false, appert() && appert().ml, appert() ? `Trait vertical : repère d'Appert, environ ${appert().ml} ml par jour pour ${esc(num(appert().w, 0))} g.` : '') +
+    bars('Lait bu par jour', days, d => d.ml, d => d.ml ? `${d.ml} ml <small>· ${d.nb} bib.</small>` : '—', false, appert() && appert().ml, appert() ? `Trait vertical : repère d'Appert, environ ${appert().ml} ml par jour pour ${esc(num(appert().w, 0))} g.${S.profile.birthDate && Date.now() - birthT() < 14 * 864e5 ? ' Les 2 premières semaines, les quantités augmentent progressivement : ce n\'est pas encore un objectif.' : ''}` : '') +
     bars('Couches par jour', days, d => d.pipi + d.caca, d => d.pipi + d.caca ? `${d.pipi} pipi${d.pipi > 1 ? 's' : ''} · ${d.caca} caca${d.caca > 1 ? 's' : ''}` : '—', true) +
     `<div class="chart"><h3>Température</h3>${temps.length ? `<ul class="temps">${temps.map(d => `<li><span>${esc(d.lab)}</span><span class="${d.tmax >= FEVER ? 'hot' : ''}">${d.tn > 1 ? fmtT(d.tmin) + ' – ' : ''}${fmtT(d.tmax)}${d.tmax >= FEVER ? ' · fièvre' : ''} <small>(${d.tn} relevé${d.tn > 1 ? 's' : ''})</small></span></li>`).join('')}</ul>` : '<p class="note">Aucune température notée cette semaine.</p>'}</div>`;
 }
@@ -363,7 +393,7 @@ function openRdv(r, dayK) {
   <div class="foot">${r ? '<button class="btn ghost" value="del" formnovalidate style="margin-right:auto">Supprimer</button>' : ''}<button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
   sheet.onclick = e => { const b = e.target.closest('[data-kd]'); if (!b) return; kind = b.dataset.kd; sheet.querySelectorAll('[data-kd]').forEach(x => x.setAttribute('aria-pressed', x === b)) };
   sheet.dataset.kind = 'rdv'; sheet.get = () => ({ kind, id: r && r.id });
-  dlg.showModal();
+  showDlg();
 }
 async function saveRdvFromDialog(rv) {
   const v = sheet.get();
@@ -454,7 +484,6 @@ function renderFiche() {
     <div class="what" data-vac="${esc(v.id)}"><b><span class="kind vk">${esc(v.name)}</span>${esc(v.dose || '')}</b><span>${[v.place, v.lot && 'lot ' + v.lot, v.note].filter(Boolean).map(esc).join(' · ')}</span></div>
     <button class="del" data-vdel="${esc(v.id)}" aria-label="Supprimer le vaccin">×</button></li>`
   }).join('') : '<li class="empty" style="display:block">Aucun vaccin noté. Ajoutez-les depuis le carnet de santé.</li>';
-  renderGrowth();
 }
 function openFiche() {
   const p = S.profile, v = k => esc(p[k] || '');
@@ -475,7 +504,7 @@ function openFiche() {
   <label class="f">Traitements en cours<textarea name="meds" maxlength="300" placeholder="Ex. vitamine D, dose prescrite">${v('meds')}</textarea></label>
   <label class="f">Notes<textarea name="notes" maxlength="500" placeholder="Ex. jaunisse à la naissance, reflux">${v('notes')}</textarea></label>
   ${foot}`;
-  sheet.onclick = null; sheet.dataset.kind = 'fiche'; dlg.showModal();
+  sheet.onclick = null; sheet.dataset.kind = 'fiche'; showDlg();
 }
 let savingF = Promise.resolve();
 function saveFiche() {
@@ -506,7 +535,7 @@ function openVac(v) {
   <label class="f">Note (facultatif)<input name="note" maxlength="500" value="${esc(v ? v.note || '' : '')}" placeholder="Ex. un peu de fièvre le soir"></label>
   <div class="foot">${v ? '<button class="btn ghost" value="del" formnovalidate style="margin-right:auto">Supprimer</button>' : ''}<button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
   sheet.onclick = e => { const b = e.target.closest('[data-vp]'); if (!b) return; sheet.querySelector('[name=name]').value = b.dataset.vp; sheet.querySelectorAll('[data-vp]').forEach(x => x.setAttribute('aria-pressed', x === b)) };
-  sheet.dataset.kind = 'vac'; sheet.get = () => ({ id: v && v.id }); dlg.showModal();
+  sheet.dataset.kind = 'vac'; sheet.get = () => ({ id: v && v.id }); showDlg();
 }
 async function saveVac(rv) {
   const { id } = sheet.get();
@@ -561,7 +590,7 @@ const GM = { weight: { f: 'weight_g', p: 'weight', t: 'Poids', u: v => num(v, 0)
 async function loadGrowth() {
   const { data, error } = await sb.from('growth').select('*').order('measured_on');
   if (error) return;
-  S.growth = data; render(); if (S.tab === 'fiche') renderGrowth();
+  S.growth = data; render(); if (S.tab === 'charts') renderGrowth();
 }
 // Points d'une mesure : mesures de naissance de la fiche, puis les mesures notées.
 function series(m) {
@@ -678,7 +707,7 @@ function openGrowth(r) {
   <div class="split"><label class="f">Lieu<input name="place" maxlength="200" value="${esc(r ? r.place || '' : '')}" placeholder="Ex. ONE, pédiatre, maison"></label><label class="f">Note<input name="note" maxlength="500" value="${esc(r ? r.note || '' : '')}" placeholder="Facultatif"></label></div>
   <p class="note" style="margin:0">Remplissez au moins le poids ou la taille. Un poids écrit en kilos (ex. 4,12) est converti en grammes.</p>
   <div class="foot">${r ? '<button class="btn ghost" value="del" formnovalidate style="margin-right:auto">Supprimer</button>' : ''}<button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
-  sheet.onclick = null; sheet.dataset.kind = 'gro'; sheet.get = () => ({ id: r && r.id }); dlg.showModal();
+  sheet.onclick = null; sheet.dataset.kind = 'gro'; sheet.get = () => ({ id: r && r.id }); showDlg();
 }
 async function saveGrowth(rv) {
   const { id } = sheet.get();
@@ -710,10 +739,18 @@ document.addEventListener('click', e => {
 
 /* ---------- saisie ---------- */
 const dlg = $('#dlg'), sheet = $('#sheet');
+const showDlg = () => { if (!dlg.open) dlg.showModal() };
 const timeField = () => `<label class="f">Heure<input type="time" name="t" value="${hm(Date.now())}" required></label>`;
-function stampFrom(v) { const d = dayDate(S.offset); const [h, m] = v.split(':').map(Number); d.setHours(h, m, 0, 0); return d.getTime() }
+function stampFrom(v) { const d = dayDate(S.stampOff); const [h, m] = v.split(':').map(Number); d.setHours(h, m, 0, 0); return d.getTime() }
 const foot = `<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
 function open(kind) {
+  if (kind === 'rdv') return openRdv(null);
+  if (kind === 'gro') return openGrowth(null);
+  if (kind === 'pick') {
+    sheet.innerHTML = `<h2>Ajouter${S.stampOff ? ' · ' + esc(dayLabel(S.stampOff).toLowerCase()) : ''}</h2><div class="pick">${[['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']].map(([k, l]) => `<button type="button" class="act a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`).join('')}</div><div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
+    sheet.onclick = e => { const b = e.target.closest('[data-pick]'); if (b) open(b.dataset.pick) };
+    sheet.dataset.kind = 'pick'; showDlg(); return;
+  }
   if (kind === 'bib') {
     const lb = lastOf('bib'); let ml = lb ? +lb.ml : 90;
     sheet.innerHTML = `<h2>Biberon</h2><div class="qty"><button type="button" data-d="-10" aria-label="Moins 10 ml">−</button><output id="ml">${ml} ml</output><button type="button" data-d="10" aria-label="Plus 10 ml">+</button></div>
@@ -744,9 +781,10 @@ function open(kind) {
     sheet.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; rid = b.dataset.r; sheet.querySelectorAll('[data-r]').forEach(x => x.setAttribute('aria-pressed', x === b)) };
     sheet.dataset.kind = 'vit'; sheet.get = () => ({ rid });
   }
-  dlg.showModal();
+  showDlg();
 }
 dlg.addEventListener('close', () => {
+  if (sheet.dataset.kind === 'pick') { dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'fiche') { if (dlg.returnValue === 'ok') saveFiche(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'gro') { saveGrowth(dlg.returnValue); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'vac') { saveVac(dlg.returnValue); dlg.returnValue = ''; return }
@@ -765,7 +803,10 @@ function toast(m, undo) { $('#toastTxt').textContent = m; undoFn = undo; $('#und
 $('#undo').onclick = () => { undoFn && undoFn(); $('#toast').hidden = true };
 
 document.addEventListener('click', e => {
-  const o = e.target.closest('[data-open]'); if (o) return open(o.dataset.open);
+  const o = e.target.closest('[data-open]'); if (o) { S.stampOff = o.closest('#vLog') ? S.offset : 0; return open(o.dataset.open) }
+  const gt = e.target.closest('[data-go]'); if (gt) { const [t, f] = gt.dataset.go.split(':'); if (t === 'log') { S.filter = f || 'all'; if (S.offset) { S.offset = 0; loadEvents() } } if (t === 'charts') S.sub = f || 'gro'; return setTab(t) }
+  const fl = e.target.closest('[data-filter]'); if (fl) { S.filter = fl.dataset.filter; render(); return }
+  const sb2 = e.target.closest('[data-sub]'); if (sb2) { S.sub = sb2.dataset.sub; renderCharts(); return }
   const d = e.target.closest('[data-del]'); if (d) { const ev = S.list.find(x => x.id === d.dataset.del); if (ev) delEvent(ev); return }
   const g = e.target.closest('[data-give]'); if (g) { const r = S.settings.reminders.find(x => x.id === g.dataset.give); if (r) addEvent({ type: 'vit', t: Date.now(), name: r.name, rid: r.id }); return }
   const rd = e.target.closest('[data-rdel]'); if (rd) { S.settings.reminders = S.settings.reminders.filter(r => r.id !== rd.dataset.rdel); saveSettings() }
@@ -775,14 +816,20 @@ let it; $('#myInit').oninput = () => { clearTimeout(it); it = setTimeout(async (
   const { error } = await sb.from('members').update({ initial: v }).eq('user_id', S.user.id);
   if (error) toast('Initiale non enregistrée'); else { S.members[S.user.id] = v; render() } }, 700) };
 document.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab) });
+const VIEWS = { home: '#vHome', log: '#vLog', charts: '#vCharts', rdv: '#vRdv', fiche: '#vFiche', set: '#vSet' };
 function setTab(t) {
   S.tab = t;
-  for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === t);
-  $('#viewDay').hidden = t !== 'day'; $('#viewWeek').hidden = t !== 'week'; $('#viewRdv').hidden = t !== 'rdv'; $('#viewFiche').hidden = t !== 'fiche';
+  for (const b of document.querySelectorAll('.tabbar [data-tab]')) { if (b.dataset.tab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current') }
+  for (const [k, sel] of Object.entries(VIEWS)) $(sel).hidden = k !== t;
   if (t === 'fiche') renderFiche();
   if (t === 'rdv') renderRdv();
-  scrollTo({ top: document.querySelector('.tabs').offsetTop - 8, behavior: 'smooth' });
-  if (t === 'week') { $('#wkCharts').textContent = 'Chargement…'; loadWeek() }
+  if (t === 'charts') renderCharts();
+  render(); scrollTo(0, 0);
+}
+function renderCharts() {
+  for (const b of document.querySelectorAll('[data-sub]')) b.setAttribute('aria-selected', b.dataset.sub === S.sub);
+  $('#subGro').hidden = S.sub !== 'gro'; $('#subWeek').hidden = S.sub !== 'week';
+  if (S.sub === 'gro') renderGrowth(); else { if (!S.week.length) $('#wkCharts').textContent = 'Chargement…'; loadWeek() }
 }
 $('#prev').onclick = () => { S.offset--; render(); loadEvents() };
 $('#next').onclick = () => { if (S.offset < 0) { S.offset++; render(); loadEvents() } };
