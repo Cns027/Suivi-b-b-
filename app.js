@@ -246,7 +246,7 @@ function renderRems() {
   $('#rems').innerHTML = rs.length ? rs.map(r => {
     const st = remState(r);
     return `<div class="rem"><time>${esc(r.time)}</time><b>${esc(r.name)}</b><span class="tag ${st.cls}">${st.txt}</span><button class="del" data-rdel="${esc(r.id)}" aria-label="Supprimer le rappel">×</button></div>`
-  }).join('') : '<div class="empty">Aucun rappel. Ajoutez la vitamine D, K… avec son heure.</div>';
+  }).join('') : '<div class="empty">Aucun rappel. Touchez « + Rappel » pour ajouter la vitamine D, K… avec son heure.</div>';
 }
 function checkAlerts() {
   const out = [];
@@ -770,6 +770,10 @@ function open(kind) {
 }
 dlg.addEventListener('close', () => {
   if (sheet.dataset.kind === 'pick') { dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'rem') {
+    if (dlg.returnValue === 'ok') { const f = new FormData(sheet), n = String(f.get('rname') || '').trim(); if (n) { S.settings.reminders = [...(S.settings.reminders || []), { id: 'r' + Date.now().toString(36), name: n, time: f.get('rtime') }]; saveSettings(); toast('Rappel ajouté') } }
+    dlg.returnValue = ''; return;
+  }
   if (sheet.dataset.kind === 'fiche') { if (dlg.returnValue === 'ok') saveFiche(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'gro') { saveGrowth(dlg.returnValue); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'vac') { saveVac(dlg.returnValue); dlg.returnValue = ''; return }
@@ -818,7 +822,15 @@ function renderCharts() {
 }
 $('#prev').onclick = () => { S.offset--; render(); loadEvents() };
 $('#next').onclick = () => { if (S.offset < 0) { S.offset++; render(); loadEvents() } };
-$('#addRem').onsubmit = e => { e.preventDefault(); S.settings.reminders = [...(S.settings.reminders || []), { id: 'r' + Date.now().toString(36), name: $('#rName').value.trim(), time: $('#rTime').value }]; $('#rName').value = ''; saveSettings() };
+$('#addRem').onclick = () => {
+  sheet.innerHTML = `<h2>Nouveau rappel</h2>
+  <div class="chips">${['Vitamine D', 'Vitamine K', 'Fer'].map(n => `<button type="button" class="chip" data-rn="${n}" aria-pressed="false">${n}</button>`).join('')}</div>
+  <label class="f">Nom<input name="rname" required maxlength="60" placeholder="Choisissez ci-dessus ou écrivez le nom"></label>
+  <label class="f">Heure<input type="time" name="rtime" value="09:00" required></label>
+  <p class="note" style="margin:0">Un rappel s'affiche chaque jour à cette heure, et une notification est envoyée sur les téléphones où elles sont activées.</p>${foot}`;
+  sheet.onclick = e => { const b = e.target.closest('[data-rn]'); if (!b) return; sheet.querySelector('[name=rname]').value = b.dataset.rn; sheet.querySelectorAll('[data-rn]').forEach(x => x.setAttribute('aria-pressed', x === b)) };
+  sheet.dataset.kind = 'rem'; showDlg();
+};
 let nt; $('#name').oninput = () => { clearTimeout(nt); nt = setTimeout(() => { S.settings.name = $('#name').value.trim(); saveSettings() }, 700) };
 $('#interval').onchange = () => { S.settings.interval = +$('#interval').value; saveSettings() };
 $('#copyCode').onclick = async () => { try { await navigator.clipboard.writeText(S.code); toast('Code copié') } catch { toast('Code : ' + S.code) } };
