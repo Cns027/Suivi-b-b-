@@ -263,3 +263,5 @@ html,body,button,a,input,select,textarea,label{touch-action:manipulation}
 .fab:active{transform:translateY(2px)}
 #subGro{padding-bottom:80px}#subGro .avg{margin-top:16px}
 #vRdv main{padding-bottom:84px}
+#vFiche main{padding-bottom:84px}
+.fab[hidden]{display:none}
