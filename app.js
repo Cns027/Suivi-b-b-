@@ -226,7 +226,7 @@ function render() {
   $('#dStats').innerHTML = [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml', plural(bibs.length, 'biberon'), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')].map(x => `<span>${x}</span>`).join('');
   $('#filters').innerHTML = Object.entries(FILTERS).map(([k, l]) => `<button data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('');
   const shown = S.filter === 'all' ? list : list.filter(e => e.type === S.filter);
-  $('#log').innerHTML = shown.length ? shown.slice().reverse().map(logItem).join('') : `<li class="empty" style="display:block">${S.filter === 'all' ? 'Rien de noté ce jour-là.' : 'Rien dans « ' + FILTERS[S.filter] + ' » ce jour-là.'} Touchez « + Ajouter » pour noter un oubli.</li>`;
+  $('#log').innerHTML = shown.length ? shown.slice().reverse().map(logItem).join('') : `<li class="empty" style="display:block">${S.filter === 'all' ? 'Rien de noté ce jour-là.' : 'Rien dans « ' + FILTERS[S.filter] + ' » ce jour-là.'} Touchez « + Ajouter » en bas pour noter un oubli.</li>`;
   renderRems(); checkAlerts();
   if (document.activeElement !== $('#name')) $('#name').value = S.settings.name || '';
   $('#interval').value = String(S.settings.interval);
