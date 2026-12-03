@@ -188,7 +188,7 @@ const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
 const FILTERS = { all: 'Tout', bib: 'Biberons', cou: 'Couches', vit: 'Vitamines', tmp: 'Température' };
 const whenTxt = t => (key(new Date(t)) === key(dayDate(0)) ? '' : key(new Date(t)) === key(dayDate(-1)) ? 'hier ' : shortD(t) + ' ') + 'à ' + hm(t);
 function card(k, title, icon, value, sub, go, plusLbl, extra = '') {
-  return `<button class="card c-${k}${extra}" data-open="${k}" aria-label="${plusLbl} · ${title} : ${String(value).replace(/<[^>]*>/g, '')}"><span class="ct"><svg><use href="#i-${icon}"/></svg>${title}</span><b class="cv">${value}</b><small>${sub}</small><span class="plus" aria-hidden="true">+</span></button>`;
+  return `<button class="card c-${k}${extra}" data-open="${k}" aria-label="${plusLbl} · ${title} : ${String(value).replace(/<[^>]*>/g, '')}"><span class="ct"><svg><use href="#i-${icon}"/></svg>${title}</span><b class="cv">${value}</b><small>${sub}</small></button>`;
 }
 function render() {
   const today = evs(key(dayDate(0)));

@@ -243,3 +243,4 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .card .plus{width:34px;height:34px;font-size:22px;pointer-events:none}
 .note.center{text-align:center;margin:4px 0 0}.note.center .link{font-size:14px}
 .c-bib{background:var(--coral)}.c-cou{background:var(--sage)}.c-vit{background:var(--vit)}.c-tmp{background:var(--tmp)}.c-rdv{background:var(--rdv)}.c-gro{background:var(--card)}
+.card .ct{padding-right:0}
