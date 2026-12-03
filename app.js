@@ -5,7 +5,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const pad = n => String(n).padStart(2, '0');
 const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) };
-const COL = { bib: 'var(--coral)', cou: 'var(--sage)', vit: 'var(--vit)', tmp: 'var(--tmp)' };
+const COL = { bib: 'var(--coral)', cou: 'var(--sage)', vit: 'var(--vit)', tmp: 'var(--tmp)', med: 'var(--med)' };
 const DIAPER = { pipi: 'Pipi', caca: 'Caca', both: 'Pipi + caca' };
 const STOOL = { jaune: { l: 'Jaune', c: '#d9b13b' }, verte: { l: 'Verte', c: '#7d8f3a' }, brune: { l: 'Brune', c: '#8a5a2b' }, pale: { l: 'Pâle', c: '#e9e4d2' } };
 const PALE_MSG = 'Selles pâles (blanches, grises ou couleur mastic) : signalez-le rapidement à votre médecin ou à l\'ONE, même si bébé va bien. Cela peut indiquer un problème de foie.';
@@ -187,11 +187,11 @@ function lastOf(type) { const all = [...evs(key(dayDate(-1))), ...evs(key(dayDat
 function dur(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + pad(m % 60) }
 const dayLabel = o => o === 0 ? 'Aujourd\'hui' : o === -1 ? 'Hier' : dayDate(o).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' });
 const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
-const FILTERS = { all: 'Tout', bib: 'Biberons', cou: 'Couches', vit: 'Vitamines', tmp: 'Température' };
+const FILTERS = { all: 'Tout', bib: 'Biberons', cou: 'Couches', vit: 'Vitamines', tmp: 'Température', med: 'Médicaments' };
 const whenTxt = t => (key(new Date(t)) === key(dayDate(0)) ? '' : key(new Date(t)) === key(dayDate(-1)) ? 'hier ' : shortD(t) + ' ') + 'à ' + hm(t);
 function logItem(e) {
-    const d = e.type === 'bib' ? esc(e.ml) + ' ml' : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') + (e.color && STOOL[e.color] ? ' · selles ' + (e.color === 'pale' ? 'pâles' : e.color + 's') : '') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : esc(e.name || 'Vitamine');
-    const lbl = e.type === 'bib' ? 'Biberon' : e.type === 'cou' ? 'Change' : e.type === 'tmp' ? 'Température' : 'Vitamine';
+    const d = e.type === 'bib' ? esc(e.ml) + ' ml' : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') + (e.color && STOOL[e.color] ? ' · selles ' + (e.color === 'pale' ? 'pâles' : e.color + 's') : '') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : e.type === 'med' ? esc(e.name || '') + (e.dose ? ' · ' + esc(e.dose) : '') : esc(e.name || 'Vitamine');
+    const lbl = e.type === 'bib' ? 'Biberon' : e.type === 'cou' ? 'Change' : e.type === 'tmp' ? 'Température' : e.type === 'med' ? 'Médicament' : 'Vitamine';
     const ini = S.members[e.created_by];
     return `<li><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
 }
@@ -254,6 +254,12 @@ function checkAlerts() {
   const out = [];
   for (const r of S.settings.reminders || []) {
     if (remState(r).due) out.push(`<div class="alert"><span>${esc(r.name)} · prévue à ${esc(r.time)}</span><button data-give="${esc(r.id)}">C'est donné</button></div>`)
+  }
+  const seenMed = new Set();
+  for (const m of S.list.filter(e => e.type === 'med' && e.next_h).sort((x, y) => y.t - x.t)) {
+    const nm = (m.name || '').toLowerCase(); if (seenMed.has(nm)) continue; seenMed.add(nm);
+    const until = m.t + m.next_h * 3600e3;
+    if (until > Date.now()) out.push(`<div class="alert medal"><span>${esc(m.name)} donné à ${hm(m.t)} · prochaine prise possible à ${hm(until)}${key(new Date(until)) !== key(dayDate(0)) ? ' (demain)' : ''}</span></div>`);
   }
   const pale = S.list.filter(e => e.type === 'cou' && e.color === 'pale' && Date.now() - e.t < 48 * 3600e3).pop();
   if (pale) out.push(`<div class="alert hot"><span>Selles pâles notées ${whenTxt(pale.t)} : à signaler rapidement au médecin ou à l'ONE.</span></div>`);
@@ -734,10 +740,11 @@ const timeField = () => `<label class="f">Heure<input type="time" name="t" value
 function stampFrom(v) { const d = dayDate(S.stampOff); const [h, m] = v.split(':').map(Number); d.setHours(h, m, 0, 0); return d.getTime() }
 const foot = `<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
 function open(kind) {
+  sheet.oninput = null;
   if (kind === 'rdv') return openRdv(null);
   if (kind === 'gro') return openGrowth(null);
   if (kind === 'pick') {
-    sheet.innerHTML = `<h2>Ajouter${S.stampOff ? ' · ' + esc(dayLabel(S.stampOff).toLowerCase()) : ''}</h2><div class="pick">${[['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']].map(([k, l]) => `<button type="button" class="act a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`).join('')}</div><div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
+    sheet.innerHTML = `<h2>Ajouter${S.stampOff ? ' · ' + esc(dayLabel(S.stampOff).toLowerCase()) : ''}</h2><div class="pick">${[['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température'], ['med', 'Médicament']].map(([k, l]) => `<button type="button" class="act a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`).join('')}</div><div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
     sheet.onclick = e => { const b = e.target.closest('[data-pick]'); if (b) open(b.dataset.pick) };
     sheet.dataset.kind = 'pick'; showDlg(); return;
   }
@@ -772,6 +779,26 @@ function open(kind) {
     const set = v => { c = Math.round(Math.max(34, Math.min(42, v)) * 10) / 10; $('#cv').textContent = fmtT(c); $('#cw').textContent = c >= FEVER ? 'Fièvre (38 °C ou plus) : ' + FEVER_MSG : ''; sheet.querySelectorAll('[data-c]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.c === c)) };
     sheet.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.d) set(c + +b.dataset.d / 10); if (b.dataset.c) set(+b.dataset.c) };
     sheet.dataset.kind = 'tmp'; sheet.get = () => ({ c }); set(c);
+  } else if (kind === 'med') {
+    const used = [...new Set(S.list.filter(e => e.type === 'med' && e.name).map(e => e.name))];
+    const names = [...new Set(['Paracétamol', ...used])].slice(0, 6);
+    sheet.innerHTML = `<h2>Médicament donné</h2>
+    <div class="chips flex">${names.map(n => `<button type="button" class="chip" data-mn="${esc(n)}" aria-pressed="false">${esc(n)}</button>`).join('')}</div>
+    <label class="f">Médicament<input name="mname" required maxlength="100" placeholder="Choisissez ci-dessus ou écrivez le nom"></label>
+    <p class="note" id="medW" style="margin:0"></p>
+    <div class="split"><label class="f">Dose<input name="dose" maxlength="60" placeholder="Ex. 2,5 ml"></label>
+    <label class="f">Prochaine prise possible<select name="next_h"><option value="">Pas de rappel</option>${[4, 6, 8, 12, 24].map(h => `<option value="${h}">après ${h} h</option>`).join('')}</select></label></div>
+    <p class="note" style="margin:0">Dose et intervalle : suivez la prescription ou la notice, et demandez au médecin ou au pharmacien en cas de doute.</p>
+    ${timeField()}<label class="f">Note (facultatif)<input name="note" maxlength="500" placeholder="Ex. pour la fièvre"></label>${foot}`;
+    const warn = () => {
+      const n = sheet.querySelector('[name=mname]').value.trim().toLowerCase();
+      const last = S.list.filter(e => e.type === 'med' && (e.name || '').toLowerCase() === n).pop();
+      sheet.querySelector('#medW').textContent = last && last.next_h && Date.now() < last.t + last.next_h * 3600e3 ? `Attention : déjà donné à ${hm(last.t)}${last.dose ? ' (' + last.dose + ')' : ''}, prochaine prise possible à ${hm(last.t + last.next_h * 3600e3)}.` : last ? `Dernière prise : ${whenTxt(last.t)}${last.dose ? ' (' + last.dose + ')' : ''}.` : '';
+      if (last && !sheet.querySelector('[name=dose]').value) { sheet.querySelector('[name=dose]').value = last.dose || ''; sheet.querySelector('[name=next_h]').value = last.next_h ? String(+last.next_h) : '' }
+    };
+    sheet.oninput = e => { if (e.target.name === 'mname') warn() };
+    sheet.onclick = e => { const b = e.target.closest('[data-mn]'); if (!b) return; sheet.querySelector('[name=mname]').value = b.dataset.mn; sheet.querySelectorAll('[data-mn]').forEach(x => x.setAttribute('aria-pressed', x === b)); warn() };
+    sheet.dataset.kind = 'med'; sheet.get = () => { const f = new FormData(sheet); return { name: String(f.get('mname') || '').trim(), dose: String(f.get('dose') || '').trim() || null, next_h: f.get('next_h') ? +f.get('next_h') : null } };
   } else {
     const rs = S.settings.reminders || []; let rid = (rs.find(r => remState(r).due) || rs[0] || {}).id || '';
     sheet.innerHTML = `<h2>Vitamine donnée</h2>${rs.length ? `<div class="chips">${rs.map(r => `<button type="button" class="chip" data-r="${esc(r.id)}" aria-pressed="${r.id === rid}">${esc(r.name)}</button>`).join('')}</div>` : ''}

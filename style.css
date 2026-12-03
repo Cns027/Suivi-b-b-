@@ -273,3 +273,11 @@ html,body,button,a,input,select,textarea,label{touch-action:manipulation}
 .chip.sw i{width:18px;height:18px;border-radius:50%;border:1.5px solid rgba(0,0,0,.2)}
 .alert.hot{background:light-dark(#f3d2c6,#5a362c);color:light-dark(#6e2a14,#f6dcd2)}
 #paleW{color:light-dark(#8a2a10,#f3b9a6);font-weight:700}
+/* Médicaments */
+:root{--med:light-dark(#ddd5e8,#3c3547)}
+.a-med{background:var(--med)}
+.mini{width:100%;border:0;border-radius:14px;min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;font:700 16px Nunito,sans-serif;color:var(--ink);cursor:pointer;margin:-6px 0 10px;box-shadow:0 2px 0 light-dark(rgba(90,80,50,.12),rgba(0,0,0,.3))}
+.mini svg{width:22px;height:22px}
+.alert.medal{background:var(--med)}
+#medW{color:light-dark(#8a2a10,#f3b9a6);font-weight:700}
+.chips.flex{display:flex;flex-wrap:wrap}.chips.flex .chip{padding:0 16px}
