@@ -5,7 +5,11 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const pad = n => String(n).padStart(2, '0');
 const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) };
-const COL = { bib: 'var(--coral)', cou: 'var(--sage)', vit: 'var(--vit)', tmp: 'var(--tmp)', med: 'var(--med)' };
+const COL = { bib: 'var(--coral)', cou: 'var(--sage)', vit: 'var(--vit)', tmp: 'var(--tmp)', med: 'var(--med)', rep: 'var(--rep)', slp: 'var(--slp)', pot: 'var(--pot)' };
+const MEAL = { pdj: 'Petit-déjeuner', diner: 'Dîner', gouter: 'Goûter', souper: 'Souper', collation: 'Collation' };
+const QTY = { tout: 'Tout mangé', bien: 'Bien mangé', peu: 'Un peu', rien: 'Rien mangé' };
+const POT = { pipi: 'Pipi au pot', caca: 'Caca au pot', both: 'Pipi + caca', acc: 'Accident' };
+const SLP = { sieste: 'Sieste', nuit: 'Nuit' };
 const DIAPER = { pipi: 'Pipi', caca: 'Caca', both: 'Pipi + caca' };
 const STOOL = { jaune: { l: 'Jaune', c: '#d9b13b' }, verte: { l: 'Verte', c: '#7d8f3a' }, brune: { l: 'Brune', c: '#8a5a2b' }, pale: { l: 'Pâle', c: '#e9e4d2' } };
 const PALE_MSG = 'Selles pâles (blanches, grises ou couleur mastic) : signalez-le rapidement à votre médecin ou à l\'ONE, même si bébé va bien. Cela peut indiquer un problème de foie.';
@@ -235,12 +239,24 @@ function startApp() {
   setInterval(() => { render(); if (S.tab === 'charts' && S.sub === 'week') renderWeek() }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadFamily().then(render).catch(() => { }); loadEvents() } });
 }
-const evs = k => S.list.filter(e => e.type !== 'slp' && key(new Date(e.t)) === k).sort((a, b) => a.t - b.t);
+const evs = k => S.list.filter(e => key(new Date(e.t)) === k).sort((a, b) => a.t - b.t);
+// Mode « enfant de 1 à 3 ans » : choisi dans les réglages, ou automatique à partir d'1 an.
+const isBig = () => { const st = S.settings.stage; if (st === 'bebe') return false; if (st === 'grand') return true; return !!S.profile.birthDate && Date.now() - birthT() >= 365 * 864e5 };
+const sleeping = () => S.list.filter(e => e.type === 'slp' && !e.t_end && Date.now() - e.t < 16 * 3600e3).pop();
+const siesteMin = l => Math.round(l.filter(e => e.type === 'slp' && e.kind !== 'nuit').reduce((s, e) => s + ((e.t_end || Date.now()) - e.t), 0) / 60000);
+const durM = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + pad(m % 60) : '');
 async function addEvent(ev) {
   const row = { ...ev, baby_id: S.bid, t: new Date(ev.t).toISOString(), t_end: ev.t_end ? new Date(ev.t_end).toISOString() : null };
   const { error } = await sb.from('events').insert(row);
   if (error) { toast('Échec de l\'enregistrement : ' + frErr(error)); return }
   reload();
+}
+async function wake(id) {
+  const ev = S.list.find(e => e.id === id); if (!ev) return;
+  ev.t_end = Date.now(); render();
+  const { error } = await sb.from('events').update({ t_end: new Date(ev.t_end).toISOString() }).eq('id', id);
+  if (error) { toast('Échec de l\'enregistrement : ' + frErr(error)); reload(); return }
+  toast('Réveil noté à ' + hm(ev.t_end) + ' · ' + dur(ev.t_end - ev.t) + ' de sommeil');
 }
 async function delEvent(ev) {
   const { error } = await sb.from('events').delete().eq('id', ev.id);
@@ -251,7 +267,7 @@ async function delEvent(ev) {
 }
 let saving = Promise.resolve();
 function saveSettings() {
-  const bid = S.bid, b = babyRow(), name = S.settings.name || '', v = { interval: S.settings.interval, reminders: JSON.parse(JSON.stringify(S.settings.reminders || [])) };
+  const bid = S.bid, b = babyRow(), name = S.settings.name || '', v = { interval: S.settings.interval, stage: S.settings.stage || 'auto', reminders: JSON.parse(JSON.stringify(S.settings.reminders || [])) };
   if (b) { b.name = name; b.settings = { ...(b.settings || {}), ...v } }
   renderBabyBar();
   saving = saving.then(async () => { const { error } = await sb.from('babies').update({ name, settings: b ? b.settings : v }).eq('id', bid); if (error) toast('Réglages non enregistrés') });
@@ -264,15 +280,27 @@ function lastOf(type) { const all = [...evs(key(dayDate(-1))), ...evs(key(dayDat
 function dur(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + pad(m % 60) }
 const dayLabel = o => o === 0 ? 'Aujourd\'hui' : o === -1 ? 'Hier' : dayDate(o).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' });
 const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
-const FILTERS = { all: 'Tout', bib: 'Biberons', cou: 'Couches', vit: 'Vitamines', tmp: 'Température', med: 'Médicaments' };
+const FILTERS_BEBE = { all: 'Tout', bib: 'Biberons', cou: 'Couches', vit: 'Vitamines', tmp: 'Température', med: 'Médicaments' };
+const FILTERS_GRAND = { all: 'Tout', rep: 'Repas', slp: 'Sommeil', pot: 'Pot', cou: 'Couches', bib: 'Lait', tmp: 'Température', med: 'Médicaments', vit: 'Vitamines' };
+const filters = () => isBig() ? FILTERS_GRAND : FILTERS_BEBE;
 const whenTxt = t => (key(new Date(t)) === key(dayDate(0)) ? '' : key(new Date(t)) === key(dayDate(-1)) ? 'hier ' : shortD(t) + ' ') + 'à ' + hm(t);
 function logItem(e) {
+    if (e.type === 'rep' || e.type === 'slp' || e.type === 'pot') return logItem2(e);
     const d = e.type === 'bib' ? esc(e.ml) + ' ml' + (e.spit === 'reg' ? ' · a régurgité' : e.spit === 'vom' ? ' · a vomi' : '') : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') + (e.color && STOOL[e.color] ? ' · selles ' + (e.color === 'pale' ? 'pâles' : e.color + 's') : '') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : e.type === 'med' ? esc(e.name || '') + (e.dose ? ' · ' + esc(e.dose) : '') : esc(e.name || 'Vitamine');
     const lbl = e.type === 'bib' ? 'Biberon' : e.type === 'cou' ? 'Change' : e.type === 'tmp' ? 'Température' : e.type === 'med' ? 'Médicament' : 'Vitamine';
     const ini = S.members[e.created_by];
     return `<li><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
 }
+function logItem2(e) {
+  const d = e.type === 'rep' ? esc(MEAL[e.kind] || 'Repas') + (e.qty ? ' · ' + QTY[e.qty].toLowerCase() : '') + (e.name ? ' · ' + esc(e.name) : '')
+    : e.type === 'slp' ? esc(SLP[e.kind] || 'Sommeil') + ' · ' + (e.t_end ? 'jusqu\'à ' + hm(e.t_end) + ' (' + dur(e.t_end - e.t) + ')' : 'en cours')
+    : esc(POT[e.kind] || 'Pot');
+  const lbl = e.type === 'rep' ? 'Repas' : e.type === 'slp' ? 'Sommeil' : 'Pot', ini = S.members[e.created_by];
+  return `<li><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
+}
 function render() {
+  const big = isBig(); document.body.classList.toggle('kid', big);
+  if (!filters()[S.filter]) S.filter = 'all';
   const today = evs(key(dayDate(0)));
   const name = S.settings.name;
   $('#title').textContent = name || 'Bébé';
@@ -285,7 +313,16 @@ function render() {
   else { $('#since').textContent = '—'; $('#sinceTxt').textContent = 'Aucun biberon noté pour l\'instant' }
   $('#sMl').textContent = drunk + ' ml'; $('#sBib').textContent = tb.length;
   $('#sPipi').textContent = tc.filter(e => e.kind !== 'caca').length; $('#sCaca').textContent = tc.filter(e => e.kind !== 'pipi').length;
-  const ap = appert();
+  [['lMl', 'bus aujourd\'hui'], ['lBib', 'biberons'], ['lPipi', 'pipis'], ['lCaca', 'cacas']].forEach(([i, t]) => $('#' + i).textContent = t);
+  if (big) {
+    const zz = sleeping(), lr = [...evs(key(dayDate(-1))), ...today].filter(e => e.type === 'rep').pop(), tp = today.filter(e => e.type === 'pot');
+    if (zz) { $('#since').textContent = dur(Date.now() - zz.t); $('#sinceTxt').textContent = 'de ' + (SLP[zz.kind] || 'sommeil').toLowerCase() + ' en cours, depuis ' + hm(zz.t) }
+    else if (lr) { $('#since').textContent = dur(Date.now() - lr.t); $('#sinceTxt').textContent = 'depuis le dernier repas (' + (MEAL[lr.kind] || 'repas').toLowerCase() + ' à ' + hm(lr.t) + ')' }
+    else { $('#since').textContent = '—'; $('#sinceTxt').textContent = 'Aucun repas noté pour l\'instant' }
+    const st = [[today.filter(e => e.type === 'rep').length, 'repas'], [durM(siesteMin(today)), 'de sieste'], [tp.filter(e => e.kind !== 'acc').length, 'au pot'], [tp.filter(e => e.kind === 'acc').length, 'accident' + (tp.filter(e => e.kind === 'acc').length > 1 ? 's' : '')]];
+    [['sMl', 'lMl'], ['sBib', 'lBib'], ['sPipi', 'lPipi'], ['sCaca', 'lCaca']].forEach(([v, l], i) => { $('#' + v).textContent = st[i][0]; $('#' + l).textContent = st[i][1] });
+  }
+  const ap = big ? null : appert();
   $('#appert').hidden = !ap;
   if (ap) {
     const pc = Math.round(drunk / ap.ml * 100);
@@ -301,14 +338,15 @@ function render() {
   const list = evs(key(dayDate(S.offset)));
   $('#day').textContent = dayLabel(S.offset);
   $('#next').disabled = S.offset >= 0; $('#next').style.opacity = S.offset >= 0 ? .35 : 1;
-  const bibs = list.filter(e => e.type === 'bib'), cou = list.filter(e => e.type === 'cou');
-  $('#dStats').innerHTML = [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml', plural(bibs.length, 'biberon'), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')].map(x => `<span>${x}</span>`).join('');
-  $('#filters').innerHTML = Object.entries(FILTERS).map(([k, l]) => `<button data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('');
+  const bibs = list.filter(e => e.type === 'bib'), cou = list.filter(e => e.type === 'cou'), pots = list.filter(e => e.type === 'pot');
+  $('#dStats').innerHTML = (big ? [plural(list.filter(e => e.type === 'rep').length, 'repas').replace('repass', 'repas'), durM(siesteMin(list)) + ' de sieste', pots.filter(e => e.kind !== 'acc').length + ' au pot', plural(pots.filter(e => e.kind === 'acc').length, 'accident')] : [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml', plural(bibs.length, 'biberon'), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')]).map(x => `<span>${x}</span>`).join('');
+  $('#filters').innerHTML = Object.entries(filters()).map(([k, l]) => `<button data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('');
   const shown = S.filter === 'all' ? list : list.filter(e => e.type === S.filter);
-  $('#log').innerHTML = shown.length ? shown.slice().reverse().map(logItem).join('') : `<li class="empty" style="display:block">${S.filter === 'all' ? 'Rien de noté ce jour-là.' : 'Rien dans « ' + FILTERS[S.filter] + ' » ce jour-là.'} Touchez « + Ajouter » en bas pour noter un oubli.</li>`;
+  $('#log').innerHTML = shown.length ? shown.slice().reverse().map(logItem).join('') : `<li class="empty" style="display:block">${S.filter === 'all' ? 'Rien de noté ce jour-là.' : 'Rien dans « ' + filters()[S.filter] + ' » ce jour-là.'} Touchez « + Ajouter » en bas pour noter un oubli.</li>`;
   renderRems(); checkAlerts();
   if (document.activeElement !== $('#name')) $('#name').value = S.settings.name || '';
   $('#interval').value = String(S.settings.interval);
+  $('#stage').value = S.settings.stage || 'auto';
   $('#famCode').textContent = S.code || '—';
   if (document.activeElement !== $('#myInit')) $('#myInit').value = S.members[S.user && S.user.id] || '';
 }
@@ -343,9 +381,11 @@ function checkAlerts() {
     if (dd <= 14 && dd >= -30 && !booked) out.push(`<div class="alert"><span>Vaccins de ${esc(nv.lab.replace('sem.', 'semaines'))} ${dd > 0 ? 'vers le ' + esc(shortD(nv.date)) : 'à faire'} : prenez rendez-vous (ONE ou pédiatre)</span><button data-tab="fiche">Voir</button></div>`) }
   const pale = S.list.filter(e => e.type === 'cou' && e.color === 'pale' && Date.now() - e.t < 48 * 3600e3).pop();
   if (pale) out.push(`<div class="alert hot"><span>Selles pâles notées ${whenTxt(pale.t)} : à signaler rapidement au médecin ou à l'ONE.</span></div>`);
-  const lb0 = lastOf('bib');
+  const zz = sleeping();
+  if (zz) out.push(`<div class="alert"><span>${esc(SLP[zz.kind] || 'Sommeil')} depuis ${hm(zz.t)} (${dur(Date.now() - zz.t)})</span><button data-wake="${esc(zz.id)}">Réveil</button></div>`);
+  const big = isBig(), lb0 = big ? null : lastOf('bib');
   if (lb0 && Date.now() - lb0.t < 3600e3 && localStorage.getItem('binOk') !== lb0.id) out.push(`<div class="alert"><span>Biberon entamé à ${hm(lb0.t)} : s'il en reste, à jeter vers ${hm(lb0.t + 3600e3)}</span><button data-binok="${esc(lb0.id)}">OK</button></div>`);
-  const lb = lastOf('bib'), iv = +S.settings.interval;
+  const lb = big ? null : lastOf('bib'), iv = +S.settings.interval;
   if (lb && iv && Date.now() - lb.t > iv * 3600000) out.push(`<div class="alert"><span>Biberon prévu vers ${hm(lb.t + iv * 3600000)}</span><button data-open="bib">Noter</button></div>`);
   for (const r of S.rdv) {
     const d = key(new Date(r.at)), today = key(dayDate(0)), tom = key(dayDate(1));
@@ -366,6 +406,8 @@ function weekDays() {
       lab: o === 0 ? 'Aujourd\'hui' : dayDate(o).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric' }),
       ml: bib.reduce((s, e) => s + (+e.ml || 0), 0), nb: bib.length,
       pipi: cou.filter(e => e.kind !== 'caca').length, caca: cou.filter(e => e.kind !== 'pipi').length,
+      rep: l.filter(e => e.type === 'rep').length, sieste: siesteMin(l), pot: l.filter(e => e.type === 'pot' && e.kind !== 'acc').length, acc: l.filter(e => e.type === 'pot' && e.kind === 'acc').length,
+      nuit: Math.round(l.filter(e => e.type === 'slp' && e.kind === 'nuit' && e.t_end).reduce((s, e) => s + (e.t_end - e.t), 0) / 60000),
       tmin: tmp.length ? Math.min(...tmp) : null, tmax: tmp.length ? Math.max(...tmp) : null, tn: tmp.length,
     });
   }
@@ -381,13 +423,27 @@ function bars(title, days, val, txt, wide, ref, refNote) {
 function renderWeek() {
   const days = weekDays(), full = days.filter(d => !d.today && d.any), n = full.length;
   const avg = f => n ? full.reduce((s, d) => s + f(d), 0) / n : null;
-  const a = { ml: avg(d => d.ml), nb: avg(d => d.nb), cou: avg(d => d.pipi + d.caca) };
-  $('#wkAvg').innerHTML = n ? [
+  const a = { ml: avg(d => d.ml), nb: avg(d => d.nb), cou: avg(d => d.pipi + d.caca) }, big = isBig();
+  $('#wkAvg').innerHTML = n && big ? [
+    [avg(d => d.rep).toFixed(1).replace('.', ','), 'repas par jour'], [durM(Math.round(avg(d => d.sieste))), 'de sieste par jour'],
+    [avg(d => d.pot).toFixed(1).replace('.', ','), 'pots par jour'],
+  ].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('') : n ? [
     [Math.round(a.ml) + ' ml', 'bus par jour'], [a.nb.toFixed(1).replace('.', ','), 'biberons par jour'],
     [a.cou.toFixed(1).replace('.', ','), 'couches par jour'],
   ].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('') : '';
   if (!days.some(d => d.any)) { $('#wkCharts').innerHTML = '<div class="empty" style="margin-top:14px">Pas encore de données sur ces 7 jours.</div>'; return }
   const temps = days.filter(d => d.tn);
+  const tempHtml = `<div class="chart"><h3>Température</h3>${temps.length ? `<ul class="temps">${temps.map(d => `<li><span>${esc(d.lab)}</span><span class="${d.tmax >= FEVER ? 'hot' : ''}">${d.tn > 1 ? fmtT(d.tmin) + ' – ' : ''}${fmtT(d.tmax)}${d.tmax >= FEVER ? ' · fièvre' : ''} <small>(${d.tn} relevé${d.tn > 1 ? 's' : ''})</small></span></li>`).join('')}</ul>` : '<p class="note">Aucune température notée cette semaine.</p>'}</div>`;
+  if (big) {
+    $('#wkCharts').innerHTML =
+      bars('Repas par jour', days, d => d.rep, d => d.rep ? d.rep + ' repas' : '—') +
+      bars('Sieste par jour', days, d => d.sieste, d => d.sieste ? durM(d.sieste) : '—') +
+      (days.some(d => d.nuit) ? bars('Nuits', days, d => d.nuit, d => d.nuit ? durM(d.nuit) : '—', false, 0, 'La nuit est comptée le jour où elle commence, une fois le réveil noté.') : '') +
+      bars('Pot par jour', days, d => d.pot + d.acc, d => d.pot + d.acc ? `${d.pot} au pot${d.acc ? ` · ${d.acc} accident${d.acc > 1 ? 's' : ''}` : ''}` : '—', true) +
+      (days.some(d => d.pipi + d.caca) ? bars('Couches par jour', days, d => d.pipi + d.caca, d => d.pipi + d.caca ? `${d.pipi} pipi${d.pipi > 1 ? 's' : ''} · ${d.caca} caca${d.caca > 1 ? 's' : ''}` : '—', true) : '') +
+      (days.some(d => d.ml) ? bars('Lait par jour', days, d => d.ml, d => d.ml ? d.ml + ' ml' : '—') : '') + tempHtml;
+    return;
+  }
   $('#wkCharts').innerHTML =
     bars('Lait bu par jour', days, d => d.ml, d => d.ml ? `${d.ml} ml <small>· ${d.nb} bib.</small>` : '—', false, appert() && appert().ml, appert() ? `Trait vertical : repère d'Appert, environ ${appert().ml} ml par jour pour ${esc(num(appert().w, 0))} g.${S.profile.birthDate && Date.now() - birthT() < 14 * 864e5 ? ' Les 2 premières semaines, les quantités augmentent progressivement : ce n\'est pas encore un objectif.' : ''}` : '') +
     bars('Couches par jour', days, d => d.pipi + d.caca, d => d.pipi + d.caca ? `${d.pipi} pipi${d.pipi > 1 ? 's' : ''} · ${d.caca} caca${d.caca > 1 ? 's' : ''}` : '—', true) +
@@ -398,7 +454,8 @@ function weekText() {
   const lines = [`Résumé des 7 derniers jours — ${name}`, ''];
   for (const d of days) {
     if (!d.any) { lines.push(`${d.lab} : rien de noté`); continue }
-    const p = [`${d.ml} ml en ${d.nb} biberon${d.nb > 1 ? 's' : ''}`, `${d.pipi} pipi${d.pipi > 1 ? 's' : ''}, ${d.caca} caca${d.caca > 1 ? 's' : ''}`];
+    const p = isBig() ? [`${d.rep} repas`, `sieste ${d.sieste ? durM(d.sieste) : 'aucune'}`, ...(d.nuit ? [`nuit ${durM(d.nuit)}`] : []), `${d.pot} au pot${d.acc ? `, ${d.acc} accident${d.acc > 1 ? 's' : ''}` : ''}`, ...(d.ml ? [`${d.ml} ml de lait`] : [])]
+      : [`${d.ml} ml en ${d.nb} biberon${d.nb > 1 ? 's' : ''}`, `${d.pipi} pipi${d.pipi > 1 ? 's' : ''}, ${d.caca} caca${d.caca > 1 ? 's' : ''}`];
     if (d.tn) p.push(`température ${d.tn > 1 ? fmtT(d.tmin) + ' à ' : ''}${fmtT(d.tmax)}`);
     lines.push(`${d.lab}${d.today ? ' (en cours)' : ''} : ${p.join(' · ')}`);
   }
@@ -955,11 +1012,37 @@ function open(kind) {
   if (kind === 'rdv') return openRdv(null);
   if (kind === 'gro') return openGrowth(null);
   if (kind === 'pick') {
-    sheet.innerHTML = `<h2>Ajouter${S.stampOff ? ' · ' + esc(dayLabel(S.stampOff).toLowerCase()) : ''}</h2><div class="pick">${[['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température'], ['med', 'Médicament']].map(([k, l]) => `<button type="button" class="act a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`).join('')}</div><div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
+    sheet.innerHTML = `<h2>Ajouter${S.stampOff ? ' · ' + esc(dayLabel(S.stampOff).toLowerCase()) : ''}</h2><div class="pick">${(isBig() ? [['rep', 'Repas'], ['slp', 'Sommeil'], ['pot', 'Pot'], ['cou', 'Couche'], ['bib', 'Lait'], ['tmp', 'Température'], ['med', 'Médicament'], ['vit', 'Vitamine']] : [['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température'], ['med', 'Médicament']]).map(([k, l]) => `<button type="button" class="act a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`).join('')}</div><div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
     sheet.onclick = e => { const b = e.target.closest('[data-pick]'); if (b) open(b.dataset.pick) };
     sheet.dataset.kind = 'pick'; showDlg(); return;
   }
-  if (kind === 'bib') {
+  if (kind === 'rep') {
+    const h = new Date().getHours() + new Date().getMinutes() / 60;
+    let k = h < 10.5 ? 'pdj' : h < 14.5 ? 'diner' : h < 17.5 ? 'gouter' : 'souper', q = null;
+    sheet.innerHTML = `<h2>Repas</h2><div class="chips flex">${Object.entries(MEAL).map(([v, l]) => `<button type="button" class="chip" data-mk="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>
+    <label class="f" style="margin-bottom:4px">A mangé</label><div class="chips four">${Object.entries(QTY).map(([v, l]) => `<button type="button" class="chip" data-q="${v}" aria-pressed="false">${l}</button>`).join('')}</div>
+    <label class="f">Quoi (facultatif)<input name="food" maxlength="100" placeholder="Ex. pâtes, compote"></label>
+    ${timeField()}<label class="f">Note (facultatif)<input name="note" maxlength="500" placeholder="Ex. a refusé les légumes"></label>${foot}`;
+    sheet.onclick = e => {
+      const m = e.target.closest('[data-mk]'); if (m) { k = m.dataset.mk; sheet.querySelectorAll('[data-mk]').forEach(x => x.setAttribute('aria-pressed', x === m)) }
+      const b = e.target.closest('[data-q]'); if (b) { q = q === b.dataset.q ? null : b.dataset.q; sheet.querySelectorAll('[data-q]').forEach(x => x.setAttribute('aria-pressed', x.dataset.q === q)) }
+    };
+    sheet.dataset.kind = 'rep'; sheet.get = () => ({ kind: k, qty: q, name: String(new FormData(sheet).get('food') || '').trim() || null });
+  } else if (kind === 'slp') {
+    const h = new Date().getHours(); let k = h >= 19 || h < 7 ? 'nuit' : 'sieste';
+    sheet.innerHTML = `<h2>Sommeil</h2><div class="chips two">${Object.entries(SLP).map(([v, l]) => `<button type="button" class="chip" data-sk="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>
+    <div class="split"><label class="f">Début<input type="time" name="t" value="${hm(Date.now())}" required></label><label class="f">Réveil<input type="time" name="tend"></label></div>
+    <p class="note" style="margin:0">Laissez « Réveil » vide pendant le sommeil : un bouton « Réveil » apparaîtra sur l'accueil.</p>
+    <label class="f">Note (facultatif)<input name="note" maxlength="500" placeholder="Ex. dans la poussette"></label>${foot}`;
+    sheet.onclick = e => { const b = e.target.closest('[data-sk]'); if (!b) return; k = b.dataset.sk; sheet.querySelectorAll('[data-sk]').forEach(x => x.setAttribute('aria-pressed', x === b)) };
+    sheet.dataset.kind = 'slp'; sheet.get = () => ({ kind: k });
+  } else if (kind === 'pot') {
+    let k = 'pipi';
+    sheet.innerHTML = `<h2>Pot</h2><div class="chips four">${Object.entries(POT).map(([v, l]) => `<button type="button" class="chip" data-pk="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>
+    ${timeField()}<label class="f">Note (facultatif)<input name="note" maxlength="500" placeholder="Ex. l'a demandé tout seul"></label>${foot}`;
+    sheet.onclick = e => { const b = e.target.closest('[data-pk]'); if (!b) return; k = b.dataset.pk; sheet.querySelectorAll('[data-pk]').forEach(x => x.setAttribute('aria-pressed', x === b)) };
+    sheet.dataset.kind = 'pot'; sheet.get = () => ({ kind: k });
+  } else if (kind === 'bib') {
     const lb = lastOf('bib'); let ml = lb ? +lb.ml : 90;
     sheet.innerHTML = `<h2>Biberon</h2><div class="qty"><button type="button" data-d="-10" aria-label="Moins 10 ml">−</button><output id="ml">${ml} ml</output><button type="button" data-d="10" aria-label="Plus 10 ml">+</button></div>
     <div class="chips">${[30, 60, 90, 120, 150, 180].map(v => `<button type="button" class="chip" data-ml="${v}" aria-pressed="${v === ml}">${v} ml</button>`).join('')}</div>
@@ -1036,7 +1119,11 @@ dlg.addEventListener('close', () => {
   if (sheet.dataset.kind === 'rdv') { saveRdvFromDialog(dlg.returnValue); dlg.returnValue = ''; return }
   if (dlg.returnValue !== 'ok') return;
   const f = new FormData(sheet), t = stampFrom(f.get('t')), k = sheet.dataset.kind, note = (f.get('note') || '').trim() || null, v = sheet.get();
-  if (k === 'vit') {
+  if (k === 'slp') {
+    let t0 = t; if (t0 > Date.now() + 5 * 60000) t0 -= 864e5;
+    let t1 = f.get('tend') ? stampFrom(f.get('tend')) : null; if (t1 !== null) { while (t1 < t0) t1 += 864e5 }
+    addEvent({ type: 'slp', t: t0, t_end: t1, note, ...v });
+  } else if (k === 'vit') {
     const other = (f.get('other') || '').trim(), r = (S.settings.reminders || []).find(x => x.id === v.rid);
     if (other) addEvent({ type: 'vit', t, name: other }); else if (r) addEvent({ type: 'vit', t, name: r.name, rid: r.id });
   } else addEvent({ type: k, t, note, ...v });
@@ -1051,6 +1138,7 @@ document.addEventListener('click', e => {
   const bb = e.target.closest('[data-baby]'); if (bb) { switchBaby(bb.dataset.baby); return }
   if (e.target.closest('#addBaby')) return openBaby();
   const bd = e.target.closest('[data-bdel]'); if (bd) return openDelBaby(bd.dataset.bdel);
+  const wk = e.target.closest('[data-wake]'); if (wk) { wake(wk.dataset.wake); return }
   const bo = e.target.closest('[data-binok]'); if (bo) { localStorage.setItem('binOk', bo.dataset.binok); render(); return }
   const o = e.target.closest('[data-open]'); if (o) { S.stampOff = o.closest('#vLog') ? S.offset : 0; return open(o.dataset.open) }
   const gt = e.target.closest('[data-go]'); if (gt) { const [t, f] = gt.dataset.go.split(':'); if (t === 'log') { S.filter = f || 'all'; if (S.offset) { S.offset = 0; loadEvents() } } if (t === 'charts') S.sub = f || 'gro'; return setTab(t) }
@@ -1093,6 +1181,7 @@ $('#addRem').onclick = () => {
 };
 let nt; $('#name').oninput = () => { clearTimeout(nt); nt = setTimeout(() => { S.settings.name = $('#name').value.trim(); saveSettings() }, 700) };
 $('#interval').onchange = () => { S.settings.interval = +$('#interval').value; saveSettings() };
+$('#stage').onchange = () => { S.settings.stage = $('#stage').value; saveSettings() };
 $('#copyCode').onclick = async () => { try { await navigator.clipboard.writeText(S.code); toast('Code copié') } catch { toast('Code : ' + S.code) } };
 
 /* ---------- notifications push ---------- */

@@ -66,7 +66,7 @@ async function runReminders() {
   const { data: fam } = await admin.from("family").select("settings").maybeSingle();
   if (!fam) return { sent: 0 };
   const tz = fam.settings?.tz || "Europe/Brussels";
-  const { data: babies } = await admin.from("babies").select("id,name,settings").order("sort").order("created_at");
+  const { data: babies } = await admin.from("babies").select("id,name,settings,profile").order("sort").order("created_at");
   const multi = (babies ?? []).length > 1;
   let sent = 0;
   for (const b of babies ?? []) sent += await remindBaby(b, tz, multi);
@@ -75,8 +75,11 @@ async function runReminders() {
 }
 
 // Rappels d'un bébé : vitamines, biberon, rendez-vous. Avec plusieurs bébés, le prénom est ajouté au titre.
-async function remindBaby(b: { id: string; name: string; settings: Record<string, unknown> }, tz: string, multi: boolean) {
-  const st = (b.settings ?? {}) as { reminders?: { id: string; name: string; time: string }[]; interval?: number };
+async function remindBaby(b: { id: string; name: string; settings: Record<string, unknown>; profile: Record<string, string> }, tz: string, multi: boolean) {
+  const st = (b.settings ?? {}) as { reminders?: { id: string; name: string; time: string }[]; interval?: number; stage?: string };
+  // Enfant de 1 à 3 ans (choisi, ou automatique à partir d'1 an) : pas de rappel biberon.
+  const born = b.profile?.birthDate ? Date.parse(b.profile.birthDate + "T12:00") : NaN;
+  const big = st.stage === "grand" || (st.stage !== "bebe" && Date.now() - born >= 365 * 864e5);
   const who = (t: string) => multi && b.name ? `${b.name} · ${t}` : t;
   const now = new Date(), np = parts(now, tz);
   const { data: evs } = await admin.from("events").select("id,type,t,rid,ml").eq("baby_id", b.id)
@@ -98,7 +101,7 @@ async function remindBaby(b: { id: string; name: string; settings: Record<string
     }
   }
 
-  const iv = Number(st.interval) || 0;
+  const iv = big ? 0 : Number(st.interval) || 0;
   const bibs = list.filter((e) => e.type === "bib");
   const lb = bibs[bibs.length - 1];
   if (iv && lb) {

@@ -24,6 +24,9 @@
 <symbol id="i-rdv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
 <symbol id="i-tmp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v8"/></symbol>
 <symbol id="i-med" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="8.2" width="18.4" height="7.6" rx="3.8" transform="rotate(-45 12 12)"/><path d="M9.3 9.3l5.4 5.4"/></symbol>
+<symbol id="i-rep" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18a9 7 0 0 1-18 0z"/><path d="M8 21h8M12 18v3M14 4c-1 1.5 1 2.5 0 4M10 5c-1 1.5 1 2.5 0 4"/></symbol>
+<symbol id="i-slp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/><path d="M15 4h4l-4 4h4"/></symbol>
+<symbol id="i-pot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16"/><path d="M5 10c0 5 3 8 7 8s7-3 7-8"/><path d="M9 18l-1 3h8l-1-3M17 6h3v4"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
 <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M6 16l4-5 4 3 5-7"/></symbol>
@@ -82,10 +85,10 @@
   <div class="status"><span class="big" id="since">—</span><span class="sub" id="sinceTxt">Aucun biberon noté pour l'instant</span></div>
   <div class="temp" id="temp" hidden></div>
   <div class="stats">
-   <div class="stat"><b id="sMl">0 ml</b><small>bus aujourd'hui</small></div>
-   <div class="stat"><b id="sBib">0</b><small>biberons</small></div>
-   <div class="stat"><b id="sPipi">0</b><small>pipis</small></div>
-   <div class="stat"><b id="sCaca">0</b><small>cacas</small></div>
+   <div class="stat"><b id="sMl">0 ml</b><small id="lMl">bus aujourd'hui</small></div>
+   <div class="stat"><b id="sBib">0</b><small id="lBib">biberons</small></div>
+   <div class="stat"><b id="sPipi">0</b><small id="lPipi">pipis</small></div>
+   <div class="stat"><b id="sCaca">0</b><small id="lCaca">cacas</small></div>
   </div>
   <div class="appert" id="appert" hidden><div class="ap-txt"><span>Repère d'Appert <button class="info" id="apInfo" aria-label="Explication du repère d'Appert" aria-expanded="false" aria-controls="apSub">i</button></span><b id="apVal"></b></div><div class="ap-bar"><div id="apFill"></div></div><small class="bubble" id="apSub" hidden></small></div>
   <div class="alerts" id="alerts" aria-live="polite"></div>
@@ -93,13 +96,25 @@
  </div>
 </header>
 <main class="wrap">
- <div class="actions">
+ <div class="actions big-only">
+  <button class="act a-rep" data-open="rep"><svg><use href="#i-rep"/></svg>Repas</button>
+  <button class="act a-slp" data-open="slp"><svg><use href="#i-slp"/></svg>Sommeil</button>
+  <button class="act a-pot" data-open="pot"><svg><use href="#i-pot"/></svg>Pot</button>
+  <button class="act a-cou" data-open="cou"><svg><use href="#i-cou"/></svg>Couche</button>
+ </div>
+ <div class="minis big-only">
+  <button class="mini a-bib" data-open="bib"><svg><use href="#i-bib"/></svg>Lait</button>
+  <button class="mini a-tmp" data-open="tmp"><svg><use href="#i-tmp"/></svg>Température</button>
+  <button class="mini a-med" data-open="med"><svg><use href="#i-med"/></svg>Médicament</button>
+  <button class="mini a-vit" data-open="vit"><svg><use href="#i-vit"/></svg>Vitamine</button>
+ </div>
+ <div class="actions baby-only">
   <button class="act a-bib" data-open="bib"><svg><use href="#i-bib"/></svg>Biberon</button>
   <button class="act a-cou" data-open="cou"><svg><use href="#i-cou"/></svg>Couche</button>
   <button class="act a-vit" data-open="vit"><svg><use href="#i-vit"/></svg>Vitamine</button>
   <button class="act a-tmp" data-open="tmp"><svg><use href="#i-tmp"/></svg>Température</button>
  </div>
- <button class="mini a-med" data-open="med"><svg><use href="#i-med"/></svg>Médicament</button>
+ <button class="mini a-med baby-only" data-open="med"><svg><use href="#i-med"/></svg>Médicament</button>
  <section><h2>Journal du jour</h2><ul class="log" id="homeLog"></ul></section>
 </main>
 </div>
@@ -193,6 +208,8 @@
   <h2 style="margin-top:28px">Biberons et journal</h2>
   <div class="row"><label class="f" style="flex:1 1 180px">Prénom de bébé<input id="name" placeholder="Prénom"></label>
    <label class="f" style="flex:1 1 180px">Biberon toutes les<select id="interval"><option value="0">Pas de rappel</option><option value="2">2 h</option><option value="2.5">2 h 30</option><option value="3">3 h</option><option value="3.5">3 h 30</option><option value="4">4 h</option></select></label></div>
+  <div class="row"><label class="f" style="flex:1 1 180px">Affichage<select id="stage"><option value="auto">Automatique (selon l'âge)</option><option value="bebe">Nourrisson</option><option value="grand">Enfant de 1 à 3 ans</option></select></label></div>
+  <p class="note" style="margin-top:4px">« Enfant de 1 à 3 ans » remplace les gros boutons par Repas, Sommeil, Pot et Couche, et masque le repère d'Appert. En automatique, ce mode s'active à 1 an.</p>
   <div class="row"><label class="f" style="flex:0 1 180px">Votre initiale dans le journal<input id="myInit" maxlength="2" autocapitalize="characters" placeholder="Ex. P ou M"></label></div>
   <h2 style="margin-top:28px">Bébés</h2>
   <div id="babyList"></div>
