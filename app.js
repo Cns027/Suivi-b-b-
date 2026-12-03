@@ -262,6 +262,9 @@ function checkAlerts() {
     const until = m.t + m.next_h * 3600e3;
     if (until > Date.now()) out.push(`<div class="alert medal"><span>${esc(m.name)} donné à ${hm(m.t)} · prochaine prise possible à ${hm(until)}${key(new Date(until)) !== key(dayDate(0)) ? ' (demain)' : ''}</span></div>`);
   }
+  const nv = (S.profile && S.vac) ? vacPlan().find(s => !s.done) : null;
+  if (nv) { const dd = Math.round((nv.date - dayDate(0)) / 864e5); const booked = S.rdv.some(r => r.at > Date.now() && ['vaccin', 'one', 'pediatre'].includes(r.kind) && Math.abs(r.at - nv.date) < 30 * 864e5);
+    if (dd <= 14 && dd >= -30 && !booked) out.push(`<div class="alert"><span>Vaccins de ${esc(nv.lab.replace('sem.', 'semaines'))} ${dd > 0 ? 'vers le ' + esc(shortD(nv.date)) : 'à faire'} : prenez rendez-vous (ONE ou pédiatre)</span><button data-tab="fiche">Voir</button></div>`) }
   const pale = S.list.filter(e => e.type === 'cou' && e.color === 'pale' && Date.now() - e.t < 48 * 3600e3).pop();
   if (pale) out.push(`<div class="alert hot"><span>Selles pâles notées ${whenTxt(pale.t)} : à signaler rapidement au médecin ou à l'ONE.</span></div>`);
   const lb = lastOf('bib'), iv = +S.settings.interval;
@@ -513,6 +516,7 @@ function renderFiche() {
     <div class="what" data-vac="${esc(v.id)}"><b><span class="kind vk">${esc(v.name)}</span>${esc(v.dose || '')}</b><span>${[v.place, v.lot && 'lot ' + v.lot, v.note].filter(Boolean).map(esc).join(' · ')}</span></div>
     <button class="del" data-vdel="${esc(v.id)}" aria-label="Supprimer le vaccin">×</button></li>`
   }).join('') : '<li class="empty" style="display:block">Aucun vaccin noté. Ajoutez-les depuis le carnet de santé.</li>';
+  renderVacPlan();
 }
 function openFiche() {
   const p = S.profile, v = k => esc(p[k] || '');
@@ -554,16 +558,16 @@ function saveFiche() {
 async function loadVac() {
   const { data, error } = await sb.from('vaccines').select('*').order('given_on');
   if (error) return;
-  S.vac = data; if (S.tab === 'fiche') renderFiche();
+  S.vac = data; render(); if (S.tab === 'fiche') renderFiche();
 }
 function openVac(v) {
-  sheet.innerHTML = `<h2>${v ? 'Modifier le vaccin' : 'Vaccin reçu'}</h2>
+  sheet.innerHTML = `<h2>${v && v.id ? 'Modifier le vaccin' : 'Vaccin reçu'}</h2>
   <div class="chips">${VAC_PICK.map(n => `<button type="button" class="chip" data-vp="${n}" aria-pressed="${!!(v && v.name === n)}">${n}</button>`).join('')}</div>
   <label class="f">Vaccin<input name="name" required maxlength="100" value="${esc(v ? v.name : '')}" placeholder="Choisissez ci-dessus ou écrivez le nom"></label>
-  <div class="split"><label class="f">Date<input type="date" name="given_on" required value="${v ? v.given_on : key(new Date())}"></label><label class="f">Dose<input name="dose" maxlength="50" value="${esc(v ? v.dose || '' : '')}" placeholder="Ex. 1re dose"></label></div>
+  <div class="split"><label class="f">Date<input type="date" name="given_on" required value="${v && v.given_on ? v.given_on : key(new Date())}"></label><label class="f">Dose<input name="dose" maxlength="50" value="${esc(v ? v.dose || '' : '')}" placeholder="Ex. 1re dose"></label></div>
   <div class="split"><label class="f">Lieu<input name="place" maxlength="200" value="${esc(v ? v.place || '' : '')}" placeholder="Ex. ONE, pédiatre"></label><label class="f">N° de lot<input name="lot" maxlength="50" value="${esc(v ? v.lot || '' : '')}"></label></div>
   <label class="f">Note (facultatif)<input name="note" maxlength="500" value="${esc(v ? v.note || '' : '')}" placeholder="Ex. un peu de fièvre le soir"></label>
-  <div class="foot">${v ? '<button class="btn ghost" value="del" formnovalidate style="margin-right:auto">Supprimer</button>' : ''}<button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
+  <div class="foot">${v && v.id ? '<button class="btn ghost" value="del" formnovalidate style="margin-right:auto">Supprimer</button>' : ''}<button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
   sheet.onclick = e => { const b = e.target.closest('[data-vp]'); if (!b) return; sheet.querySelector('[name=name]').value = b.dataset.vp; sheet.querySelectorAll('[data-vp]').forEach(x => x.setAttribute('aria-pressed', x === b)) };
   sheet.dataset.kind = 'vac'; sheet.get = () => ({ id: v && v.id }); showDlg();
 }
@@ -585,6 +589,39 @@ async function delVac(id) {
   const { created_at, ...back } = v;
   toast('Vaccin supprimé', async () => { await sb.from('vaccines').insert(back); loadVac() });
 }
+/* ---------- calendrier vaccinal FW-B (depuis le 1er novembre 2026) ---------- */
+// Source : vaccination-info.be (Programme de vaccination de la Fédération Wallonie-Bruxelles), fiches mises à jour fin octobre 2026.
+const VK = { hexa: { n: 'Hexavalent', m: /hexa/i }, pneumo: { n: 'Pneumocoque', m: /pneumo|prevenar/i }, rota: { n: 'Rotavirus', m: /rota/i }, rro: { n: 'RRO', m: /rro|rougeole/i }, acwy: { n: 'Méningo ACWY', m: /m[ée]ningo|acwy|nimenrix/i } };
+const VSCHED = [
+  { lab: '8 sem.', w: 8, items: [['hexa', 1], ['pneumo', 1], ['rota', 1]] },
+  { lab: '12 sem.', w: 12, items: [['rota', 2]], note: 'Rotarix : 2 doses en tout ; RotaTeq : une 3e dose à 16 semaines.' },
+  { lab: '16 sem.', w: 16, items: [['hexa', 2], ['pneumo', 2]] },
+  { lab: '12 mois', m: 12, items: [['hexa', 3], ['rro', 1]] },
+  { lab: '15 mois', m: 15, items: [['pneumo', 3], ['acwy', 1]] },
+];
+const ordinal = n => n === 1 ? '1re dose' : n + 'e dose';
+function vacPlan() {
+  const p = S.profile; if (!p.birthDate) return [];
+  const b = new Date(p.birthDate + 'T12:00'), count = k => S.vac.filter(v => VK[k].m.test(v.name || '')).length;
+  return VSCHED.map(s => {
+    const d = new Date(b); if (s.w) d.setDate(d.getDate() + s.w * 7); else d.setMonth(d.getMonth() + s.m);
+    const items = s.items.map(([k, n]) => ({ k, n, name: VK[k].n, done: count(k) >= n }));
+    return { ...s, date: d, items, done: items.every(i => i.done) };
+  });
+}
+function renderVacPlan() {
+  const plan = vacPlan(), el = $('#vacPlan');
+  if (!plan.length) { el.innerHTML = '<p class="note">Indiquez la date de naissance dans la fiche pour voir les dates prévues.</p>'; return }
+  const next = plan.find(s => !s.done);
+  el.innerHTML = plan.map(s => {
+    const days = Math.round((s.date - dayDate(0)) / 864e5);
+    const st = s.done ? '<span class="tag ok">Fait</span>' : days < -14 ? '<span class="tag late">À faire</span>' : days <= 14 ? '<span class="tag due">' + (days > 0 ? 'Dans ' + days + ' j' : 'Maintenant') + '</span>' : '<span class="tag wait">À venir</span>';
+    return `<li class="${s.done ? 'past' : s === next ? 'nextv' : ''}"><div class="when"><b>${esc(s.lab)}</b><small>${esc(s.date.toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' }))}</small></div>
+    <div>${s.items.map(i => `<button class="vitem${i.done ? ' done' : ''}" data-vadd="${esc(i.name)}|${esc(ordinal(i.n))}" ${i.done ? 'disabled' : ''} aria-label="${esc(i.name + ', ' + ordinal(i.n) + (i.done ? ', fait' : ', noter comme reçu'))}">${i.done ? '✓ ' : ''}${esc(i.name)} <small>${esc(ordinal(i.n))}</small></button>`).join('')}${s.note ? `<span class="vnote">${esc(s.note)}</span>` : ''}</div>${st}</li>`;
+  }).join('');
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-vadd]'); if (!b) return; const [name, dose] = b.dataset.vadd.split('|'); openVac({ name, dose }) });
+
 function ficheText() {
   const p = S.profile, name = [S.settings.name, p.middleName, p.lastName].filter(Boolean).join(' ') || 'Bébé';
   const L = [name];

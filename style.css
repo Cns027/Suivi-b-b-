@@ -293,3 +293,12 @@ html,body,button,a,input,select,textarea,label{touch-action:manipulation}
 .qchk::after{content:"";position:absolute;inset:-8px}
 .qchk[aria-pressed=true]{background:var(--deep)}
 .qadd{display:flex;gap:8px;margin-top:10px}.qadd input{flex:1}.qadd .btn{width:48px;font-size:22px;padding:0}
+/* Calendrier vaccinal */
+.vplan li{grid-template-columns:84px minmax(0,1fr) auto;align-items:start}
+.vplan .when b{font-size:16px}
+.vplan li.nextv{background:light-dark(rgba(201,212,187,.35),rgba(255,255,255,.04));border-radius:12px}
+.vitem{display:inline-flex;align-items:baseline;gap:4px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;padding:6px 10px;margin:0 4px 6px 0;font:700 14px Nunito,sans-serif;cursor:pointer;min-height:36px}
+.vitem small{color:var(--soft);font-weight:600}
+.vitem.done{background:var(--sage);border-color:transparent;cursor:default}
+.vnote{display:block;font-size:12px;color:var(--soft);line-height:1.3}
+.vplan .tag{margin-top:4px}
