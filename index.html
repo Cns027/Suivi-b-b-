@@ -141,6 +141,12 @@
  <button class="fab" id="addRdv" aria-label="Ajouter un rendez-vous"><b>+</b>Rendez-vous</button>
  <main class="wrap">
   <div id="nextRdv"></div>
+  <div class="qbox">
+   <h3>Questions pour le pédiatre</h3>
+   <ul class="qs" id="qList"></ul>
+   <form class="qadd" id="qForm"><input id="qText" maxlength="300" placeholder="Ex. combien de ml à 1 mois ?" aria-label="Nouvelle question" required><button class="btn" aria-label="Ajouter la question">+</button></form>
+   <button class="link" id="qClear" hidden>Effacer les questions posées</button>
+  </div>
   <div class="cal">
    <div class="calnav"><button id="calPrev" aria-label="Mois précédent">‹</button><b id="calMonth"></b><button id="calNext" aria-label="Mois suivant">›</button></div>
    <div class="calgrid" id="calGrid"></div>

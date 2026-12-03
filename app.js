@@ -151,11 +151,12 @@ function startApp() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, reload)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, () => loadRdv())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'vaccines' }, () => loadVac())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'questions' }, () => loadQ())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'growth' }, () => loadGrowth())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => loadMembers().then(render))
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'family' }, p => { S.settings = { ...S.settings, ...p.new.settings }; S.profile = p.new.profile || S.profile; render(); if (S.tab === 'fiche') renderFiche(); if (S.tab === 'charts') renderCharts() })
     .subscribe();
-  loadEvents(); loadRdv(); loadVac(); loadGrowth(); updateNotifUI();
+  loadEvents(); loadRdv(); loadVac(); loadGrowth(); loadQ(); updateNotifUI();
   $('#who').textContent = 'Connecté avec ' + (S.user.email || '');
   setInterval(() => { render(); if (S.tab === 'charts' && S.sub === 'week') renderWeek() }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadFamily().then(render).catch(() => { }); loadEvents() } });
@@ -415,6 +416,39 @@ document.addEventListener('click', e => {
   const c = e.target.closest('[data-cal]'); if (c) { S.calSel = S.calSel === c.dataset.cal ? null : c.dataset.cal; renderRdv(); return }
   const w = e.target.closest('[data-rdv]'); if (w) { openRdv(S.rdv.find(x => x.id === w.dataset.rdv)); return }
   const dd = e.target.closest('[data-rdel2]'); if (dd) delRdv(dd.dataset.rdel2);
+});
+
+/* ---------- questions pour le pédiatre ---------- */
+S.q = [];
+async function loadQ() {
+  const { data, error } = await sb.from('questions').select('*').order('created_at');
+  if (error) return;
+  S.q = data; renderQ();
+}
+function renderQ() {
+  const q = S.q.slice().sort((a, b) => !!a.done - !!b.done);
+  $('#qList').innerHTML = q.length ? q.map(x => `<li class="${x.done ? 'done' : ''}"><button class="qchk" data-qdone="${esc(x.id)}" aria-pressed="${x.done}" aria-label="${x.done ? 'Marquer comme non posée' : 'Marquer comme posée'}">${x.done ? '✓' : ''}</button><span>${esc(x.text)}</span><button class="del" data-qdel="${esc(x.id)}" aria-label="Supprimer la question">×</button></li>`).join('')
+    : '<li class="qempty">Notez ici les questions qui vous viennent, pour les avoir sous la main au rendez-vous.</li>';
+  $('#qClear').hidden = !S.q.some(x => x.done);
+}
+$('#qForm').onsubmit = async e => {
+  e.preventDefault();
+  const text = $('#qText').value.trim(); if (!text) return;
+  const { error } = await sb.from('questions').insert({ text });
+  if (error) return toast('Question non enregistrée : ' + frErr(error));
+  $('#qText').value = ''; loadQ();
+};
+$('#qClear').onclick = async () => {
+  const done = S.q.filter(x => x.done); if (!done.length) return;
+  const { error } = await sb.from('questions').delete().in('id', done.map(x => x.id));
+  if (error) return toast('Suppression impossible');
+  loadQ(); toast(done.length + ' question' + (done.length > 1 ? 's' : '') + ' effacée' + (done.length > 1 ? 's' : ''), async () => { await sb.from('questions').insert(done.map(({ id, text, done }) => ({ id, text, done }))); loadQ() });
+};
+document.addEventListener('click', async e => {
+  const c = e.target.closest('[data-qdone]');
+  if (c) { const x = S.q.find(y => y.id === c.dataset.qdone); if (!x) return; x.done = !x.done; renderQ(); await sb.from('questions').update({ done: x.done }).eq('id', x.id); return }
+  const d = e.target.closest('[data-qdel]');
+  if (d) { const x = S.q.find(y => y.id === d.dataset.qdel); if (!x) return; S.q = S.q.filter(y => y !== x); renderQ(); await sb.from('questions').delete().eq('id', x.id); toast('Question supprimée', async () => { await sb.from('questions').insert({ id: x.id, text: x.text, done: x.done }); loadQ() }) }
 });
 
 /* ---------- fiche de bébé ---------- */
