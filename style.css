@@ -236,3 +236,10 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .pageh.start{justify-content:flex-start}
 .wkhead.end{justify-content:flex-end;padding-top:12px}
 #growthSum small{display:block;line-height:1.25}
+.card{all:unset;box-sizing:border-box;position:relative;display:flex;flex-direction:column;gap:2px;min-height:118px;padding:12px 14px;border-radius:18px;cursor:pointer;color:var(--ink);box-shadow:0 3px 0 light-dark(rgba(90,80,50,.12),rgba(0,0,0,.3))}
+.card:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+.card:active{transform:translateY(2px);box-shadow:none}
+.card small{font-size:13px;opacity:.8;line-height:1.3;min-height:2.6em}
+.card .plus{width:34px;height:34px;font-size:22px;pointer-events:none}
+.note.center{text-align:center;margin:4px 0 0}.note.center .link{font-size:14px}
+.c-bib{background:var(--coral)}.c-cou{background:var(--sage)}.c-vit{background:var(--vit)}.c-tmp{background:var(--tmp)}.c-rdv{background:var(--rdv)}.c-gro{background:var(--card)}
