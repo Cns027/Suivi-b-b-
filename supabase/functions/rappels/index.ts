@@ -65,10 +65,21 @@ function parts(d: Date, tz: string) {
 async function runReminders() {
   const { data: fam } = await admin.from("family").select("settings").maybeSingle();
   if (!fam) return { sent: 0 };
-  const st = fam.settings ?? {};
-  const tz = st.tz || "Europe/Brussels";
+  const tz = fam.settings?.tz || "Europe/Brussels";
+  const { data: babies } = await admin.from("babies").select("id,name,settings").order("sort").order("created_at");
+  const multi = (babies ?? []).length > 1;
+  let sent = 0;
+  for (const b of babies ?? []) sent += await remindBaby(b, tz, multi);
+  await admin.from("sent_notifs").delete().lt("sent_at", new Date(Date.now() - 3 * 86400e3).toISOString());
+  return { sent };
+}
+
+// Rappels d'un bébé : vitamines, biberon, rendez-vous. Avec plusieurs bébés, le prénom est ajouté au titre.
+async function remindBaby(b: { id: string; name: string; settings: Record<string, unknown> }, tz: string, multi: boolean) {
+  const st = (b.settings ?? {}) as { reminders?: { id: string; name: string; time: string }[]; interval?: number };
+  const who = (t: string) => multi && b.name ? `${b.name} · ${t}` : t;
   const now = new Date(), np = parts(now, tz);
-  const { data: evs } = await admin.from("events").select("id,type,t,rid,ml")
+  const { data: evs } = await admin.from("events").select("id,type,t,rid,ml").eq("baby_id", b.id)
     .gte("t", new Date(now.getTime() - 36 * 3600e3).toISOString()).order("t");
   const list = evs ?? [];
   let sent = 0;
@@ -81,9 +92,9 @@ async function runReminders() {
     const given = list.some((e) => e.type === "vit" && e.rid === r.id && parts(new Date(e.t), tz).day === np.day);
     if (given) continue;
     if (np.min < due + 60) {
-      if (await claim(`vit:${r.id}:${np.day}`)) sent += await send({ title: r.name, body: `À donner (prévue à ${r.time})`, tag: `vit-${r.id}` });
+      if (await claim(`vit:${r.id}:${np.day}`)) sent += await send({ title: who(r.name), body: `À donner (prévue à ${r.time})`, tag: `vit-${r.id}` });
     } else if (np.min < due + 180) {
-      if (await claim(`vit2:${r.id}:${np.day}`)) sent += await send({ title: `${r.name} — pas encore notée`, body: `Elle était prévue à ${r.time}.`, tag: `vit-${r.id}` });
+      if (await claim(`vit2:${r.id}:${np.day}`)) sent += await send({ title: who(`${r.name} — pas encore notée`), body: `Elle était prévue à ${r.time}.`, tag: `vit-${r.id}` });
     }
   }
 
@@ -95,15 +106,15 @@ async function runReminders() {
     if (ago > iv * 3600e3 && ago < (iv + 3) * 3600e3 && await claim(`bib:${lb.id}`)) {
       const mins = Math.round(ago / 60000);
       sent += await send({
-        title: "Biberon",
+        title: who("Biberon"),
         body: `Dernier biberon il y a ${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, "0")} (${lb.ml} ml à ${parts(new Date(lb.t), tz).hm})`,
-        tag: "bib",
+        tag: `bib-${b.id}`,
       });
     }
   }
   // Rendez-vous : la veille à partir de 19 h, puis 1 h avant.
   const KINDS: Record<string, string> = { pediatre: "Pédiatre", osteo: "Ostéo", one: "ONE", vaccin: "Vaccin", autre: "Rendez-vous" };
-  const { data: rdvs } = await admin.from("appointments").select("id,at,kind,title,place")
+  const { data: rdvs } = await admin.from("appointments").select("id,at,kind,title,place").eq("baby_id", b.id)
     .gte("at", now.toISOString()).lte("at", new Date(now.getTime() + 30 * 3600e3).toISOString());
   const tomorrow = parts(new Date(now.getTime() + 24 * 3600e3), tz).day;
   for (const r of rdvs ?? []) {
@@ -112,14 +123,12 @@ async function runReminders() {
     const where = r.place ? ` · ${r.place}` : "";
     const left = at.getTime() - now.getTime();
     if (left <= 65 * 60000) {
-      if (await claim(`rdv2:${r.id}`)) sent += await send({ title: `Rendez-vous dans ${Math.max(1, Math.round(left / 60000))} min`, body: `${name} à ${rp.hm}${where}`, tag: `rdv-${r.id}` });
+      if (await claim(`rdv2:${r.id}`)) sent += await send({ title: who(`Rendez-vous dans ${Math.max(1, Math.round(left / 60000))} min`), body: `${name} à ${rp.hm}${where}`, tag: `rdv-${r.id}` });
     } else if (rp.day === tomorrow && np.min >= 19 * 60) {
-      if (await claim(`rdv1:${r.id}`)) sent += await send({ title: "Rendez-vous demain", body: `${name} à ${rp.hm}${where}`, tag: `rdv-${r.id}` });
+      if (await claim(`rdv1:${r.id}`)) sent += await send({ title: who("Rendez-vous demain"), body: `${name} à ${rp.hm}${where}`, tag: `rdv-${r.id}` });
     }
   }
-
-  await admin.from("sent_notifs").delete().lt("sent_at", new Date(now.getTime() - 3 * 86400e3).toISOString());
-  return { sent };
+  return sent;
 }
 
 Deno.serve(async (req) => {

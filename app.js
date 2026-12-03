@@ -82,8 +82,61 @@ async function loadFamily() {
   const { data, error } = await sb.from('family').select('code,settings,profile').maybeSingle();
   if (error) throw error;
   if (!data) return false;
-  S.code = data.code; S.settings = { ...S.settings, ...data.settings }; S.profile = data.profile || {};
+  S.code = data.code; S.fam = data.settings || {};
+  await loadBabies(data);
   return true;
+}
+/* ---------- plusieurs bébés ---------- */
+S.babies = []; S.bid = localStorage.getItem('bid') || '';
+const babyRow = () => S.babies.find(b => b.id === S.bid);
+async function loadBabies(fam) {
+  const { data, error } = await sb.from('babies').select('*').order('sort').order('created_at');
+  if (error) throw error;
+  S.babies = data;
+  if (!S.babies.length && fam) {
+    const fs = fam.settings || {};
+    const { data: b, error: e2 } = await sb.from('babies').insert({ name: fs.name || '', profile: fam.profile || {}, settings: { interval: fs.interval ?? 3, reminders: fs.reminders || [] } }).select().single();
+    if (e2) throw e2; S.babies = [b];
+  }
+  if (!babyRow()) S.bid = S.babies[0].id;
+  applyBaby();
+}
+function applyBaby() {
+  const b = babyRow(); if (!b) return;
+  localStorage.setItem('bid', S.bid);
+  S.settings = { tz: 'Europe/Brussels', ...S.fam, interval: 3, reminders: [], ...(b.settings || {}), name: b.name || '' };
+  S.profile = b.profile || {};
+  renderBabyBar();
+}
+function renderBabyBar() {
+  const bar = $('#babyBar'), multi = S.babies.length > 1;
+  bar.hidden = !multi; document.body.classList.toggle('multi', multi);
+  bar.innerHTML = S.babies.map(b => `<button data-baby="${esc(b.id)}" aria-pressed="${b.id === S.bid}">${esc(b.name || 'Bébé')}</button>`).join('');
+  const bl = $('#babyList');
+  if (bl) bl.innerHTML = S.babies.map(b => `<div class="brow"><b>${esc(b.name || 'Bébé')}</b><span class="note" style="margin:0">${esc(ageText(b.profile || {}))}</span>${b.id === S.bid ? '<span class="tag ok">Affiché</span>' : `<button class="btn ghost sm" data-baby="${esc(b.id)}">Afficher</button>`}</div>`).join('');
+}
+function switchBaby(id) {
+  if (id === S.bid || !S.babies.some(b => b.id === id)) return;
+  S.bid = id; applyBaby();
+  S.list = []; S.week = []; S.rdv = []; S.vac = []; S.growth = []; S.q = []; S.ms = [];
+  render(); setTab(S.tab);
+  loadEvents(); loadRdv(); loadVac(); loadGrowth(); loadQ(); loadMs();
+  if (S.tab === 'fiche') renderFiche();
+}
+function openBaby() {
+  sheet.innerHTML = `<h2>Ajouter un bébé</h2>
+  <label class="f">Prénom<input name="bname" required maxlength="50" placeholder="Prénom"></label>
+  <div class="split"><label class="f">Date de naissance<input type="date" name="birthDate"></label><label class="f">Sexe<select name="sex"><option value="">—</option><option value="F">Fille</option><option value="M">Garçon</option></select></label></div>
+  <p class="note" style="margin:0">Chaque bébé a son propre journal, ses courbes, son agenda, sa fiche et ses rappels. Les pastilles en haut de l'écran permettent de passer de l'un à l'autre.</p>
+  <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Ajouter</button></div>`;
+  sheet.onclick = null; sheet.oninput = null; sheet.dataset.kind = 'baby'; sheet.get = () => ({}); showDlg();
+}
+async function saveBaby() {
+  const f = new FormData(sheet), name = String(f.get('bname') || '').trim(); if (!name) return;
+  const profile = {}; for (const k of ['birthDate', 'sex']) { const v = String(f.get(k) || ''); if (v) profile[k] = v }
+  const { data, error } = await sb.from('babies').insert({ name, profile, settings: { interval: S.settings.interval ?? 3, reminders: [] }, sort: S.babies.length }).select().single();
+  if (error) return toast('Ajout impossible : ' + frErr(error));
+  S.babies.push(data); toast(name + (profile.sex === 'F' ? ' a été ajoutée' : profile.sex === 'M' ? ' a été ajouté' : ' : ajout fait')); switchBaby(data.id);
 }
 $('#joinForm').onsubmit = async e => {
   e.preventDefault();
@@ -132,13 +185,13 @@ sb.auth.onAuthStateChange((ev) => {
 const rowToEv = r => ({ ...r, t: Date.parse(r.t), t_end: r.t_end ? Date.parse(r.t_end) : null });
 async function loadEvents() {
   const from = startOf(Math.min(S.offset, 0) - 1), to = startOf(1);
-  const { data, error } = await sb.from('events').select('*').gte('t', from.toISOString()).lt('t', to.toISOString()).order('t');
+  const { data, error } = await sb.from('events').select('*').eq('baby_id', S.bid).gte('t', from.toISOString()).lt('t', to.toISOString()).order('t');
   if (error) { setSync('Erreur de chargement : ' + frErr(error)); return }
   S.list = data.map(rowToEv); setSync('Synchronisé ✓'); render();
   if (S.tab === 'charts' && S.sub === 'week') loadWeek();
 }
 async function loadWeek() {
-  const { data, error } = await sb.from('events').select('*').gte('t', startOf(-7).toISOString()).lt('t', startOf(1).toISOString()).order('t');
+  const { data, error } = await sb.from('events').select('*').eq('baby_id', S.bid).gte('t', startOf(-7).toISOString()).lt('t', startOf(1).toISOString()).order('t');
   if (error) { $('#wkCharts').textContent = 'Chargement impossible : ' + frErr(error); return }
   S.week = data.map(rowToEv); renderWeek();
 }
@@ -155,7 +208,8 @@ function startApp() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'milestones' }, () => loadMs())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'growth' }, () => loadGrowth())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => loadMembers().then(render))
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'family' }, p => { S.settings = { ...S.settings, ...p.new.settings }; S.profile = p.new.profile || S.profile; render(); if (S.tab === 'fiche') renderFiche(); if (S.tab === 'charts') renderCharts() })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'family' }, p => { S.fam = p.new.settings || S.fam; applyBaby(); render() })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'babies' }, () => { if (dlg.open && sheet.dataset.kind === 'fiche') return; const was = S.bid; loadBabies().then(() => { if (S.bid !== was) { const n = S.bid; S.bid = was; switchBaby(n) } render(); if (S.tab === 'fiche') renderFiche(); if (S.tab === 'charts') renderCharts() }).catch(() => { }) })
     .subscribe();
   loadEvents(); loadRdv(); loadVac(); loadGrowth(); loadQ(); loadMs(); updateNotifUI();
   $('#who').textContent = 'Connecté avec ' + (S.user.email || '');
@@ -164,7 +218,7 @@ function startApp() {
 }
 const evs = k => S.list.filter(e => e.type !== 'slp' && key(new Date(e.t)) === k).sort((a, b) => a.t - b.t);
 async function addEvent(ev) {
-  const row = { ...ev, t: new Date(ev.t).toISOString(), t_end: ev.t_end ? new Date(ev.t_end).toISOString() : null };
+  const row = { ...ev, baby_id: S.bid, t: new Date(ev.t).toISOString(), t_end: ev.t_end ? new Date(ev.t_end).toISOString() : null };
   const { error } = await sb.from('events').insert(row);
   if (error) { toast('Échec de l\'enregistrement : ' + frErr(error)); return }
   reload();
@@ -178,8 +232,10 @@ async function delEvent(ev) {
 }
 let saving = Promise.resolve();
 function saveSettings() {
-  const v = JSON.parse(JSON.stringify(S.settings));
-  saving = saving.then(async () => { const { error } = await sb.from('family').update({ settings: v }).eq('id', 1); if (error) toast('Réglages non enregistrés') });
+  const bid = S.bid, b = babyRow(), name = S.settings.name || '', v = { interval: S.settings.interval, reminders: JSON.parse(JSON.stringify(S.settings.reminders || [])) };
+  if (b) { b.name = name; b.settings = { ...(b.settings || {}), ...v } }
+  renderBabyBar();
+  saving = saving.then(async () => { const { error } = await sb.from('babies').update({ name, settings: b ? b.settings : v }).eq('id', bid); if (error) toast('Réglages non enregistrés') });
   render();
 }
 const setSync = t => { $('#sync').textContent = t };
@@ -338,7 +394,7 @@ const KINDS = { pediatre: 'Pédiatre', osteo: 'Ostéo', one: 'ONE', vaccin: 'Vac
 const rdvName = r => KINDS[r.kind] + (r.title ? ' · ' + r.title : '');
 S.rdv = []; S.cal = (() => { const d = new Date(); d.setDate(1); d.setHours(12, 0, 0, 0); return d })(); S.calSel = null;
 async function loadRdv() {
-  const { data, error } = await sb.from('appointments').select('*').order('at');
+  const { data, error } = await sb.from('appointments').select('*').eq('baby_id', S.bid).order('at');
   if (error) return;
   S.rdv = data.map(r => ({ ...r, at: Date.parse(r.at) }));
   render(); if (S.tab === 'rdv') renderRdv();
@@ -403,7 +459,7 @@ async function saveRdvFromDialog(rv) {
   if (rv !== 'ok') return;
   const f = new FormData(sheet), [y, mo, da] = f.get('date').split('-').map(Number), [hh, mm] = f.get('time').split(':').map(Number);
   const row = { kind: v.kind, at: new Date(y, mo - 1, da, hh, mm).toISOString(), title: f.get('title').trim() || null, place: f.get('place').trim() || null, note: f.get('note').trim() || null };
-  const { error } = v.id ? await sb.from('appointments').update(row).eq('id', v.id) : await sb.from('appointments').insert(row);
+  const { error } = v.id ? await sb.from('appointments').update(row).eq('id', v.id) : await sb.from('appointments').insert({ ...row, baby_id: S.bid });
   if (error) return toast('Échec de l\'enregistrement : ' + frErr(error));
   S.cal = new Date(y, mo - 1, 1, 12); toast(v.id ? 'Rendez-vous modifié' : 'Rendez-vous ajouté'); loadRdv();
 }
@@ -427,7 +483,7 @@ document.addEventListener('click', e => {
 /* ---------- questions pour le pédiatre ---------- */
 S.q = [];
 async function loadQ() {
-  const { data, error } = await sb.from('questions').select('*').order('created_at');
+  const { data, error } = await sb.from('questions').select('*').eq('baby_id', S.bid).order('created_at');
   if (error) return;
   S.q = data; renderQ();
 }
@@ -440,7 +496,7 @@ function renderQ() {
 $('#qForm').onsubmit = async e => {
   e.preventDefault();
   const text = $('#qText').value.trim(); if (!text) return;
-  const { error } = await sb.from('questions').insert({ text });
+  const { error } = await sb.from('questions').insert({ text, baby_id: S.bid });
   if (error) return toast('Question non enregistrée : ' + frErr(error));
   $('#qText').value = ''; loadQ();
 };
@@ -448,13 +504,13 @@ $('#qClear').onclick = async () => {
   const done = S.q.filter(x => x.done); if (!done.length) return;
   const { error } = await sb.from('questions').delete().in('id', done.map(x => x.id));
   if (error) return toast('Suppression impossible');
-  loadQ(); toast(done.length + ' question' + (done.length > 1 ? 's' : '') + ' effacée' + (done.length > 1 ? 's' : ''), async () => { await sb.from('questions').insert(done.map(({ id, text, done }) => ({ id, text, done }))); loadQ() });
+  loadQ(); toast(done.length + ' question' + (done.length > 1 ? 's' : '') + ' effacée' + (done.length > 1 ? 's' : ''), async () => { await sb.from('questions').insert(done.map(({ id, text, done, baby_id }) => ({ id, text, done, baby_id }))); loadQ() });
 };
 document.addEventListener('click', async e => {
   const c = e.target.closest('[data-qdone]');
   if (c) { const x = S.q.find(y => y.id === c.dataset.qdone); if (!x) return; x.done = !x.done; renderQ(); await sb.from('questions').update({ done: x.done }).eq('id', x.id); return }
   const d = e.target.closest('[data-qdel]');
-  if (d) { const x = S.q.find(y => y.id === d.dataset.qdel); if (!x) return; S.q = S.q.filter(y => y !== x); renderQ(); await sb.from('questions').delete().eq('id', x.id); toast('Question supprimée', async () => { await sb.from('questions').insert({ id: x.id, text: x.text, done: x.done }); loadQ() }) }
+  if (d) { const x = S.q.find(y => y.id === d.dataset.qdel); if (!x) return; S.q = S.q.filter(y => y !== x); renderQ(); await sb.from('questions').delete().eq('id', x.id); toast('Question supprimée', async () => { await sb.from('questions').insert({ id: x.id, text: x.text, done: x.done, baby_id: x.baby_id }); loadQ() }) }
 });
 
 /* ---------- fiche de bébé ---------- */
@@ -551,15 +607,16 @@ function saveFiche() {
   }
   if (p.length) p.length = p.length.replace(',', '.'); if (p.head) p.head = p.head.replace(',', '.');
   S.profile = p; S.settings.name = String(f.get('first') || '').trim();
-  const settings = JSON.parse(JSON.stringify(S.settings));
+  const bid = S.bid, b = babyRow(), name = S.settings.name;
+  if (b) { b.name = name; b.profile = p } renderBabyBar();
   savingF = savingF.then(async () => {
-    const { error } = await sb.from('family').update({ profile: p, settings }).eq('id', 1);
+    const { error } = await sb.from('babies').update({ profile: p, name }).eq('id', bid);
     toast(error ? 'Fiche non enregistrée : ' + frErr(error) : 'Fiche enregistrée');
   });
   renderFiche(); render();
 }
 async function loadVac() {
-  const { data, error } = await sb.from('vaccines').select('*').order('given_on');
+  const { data, error } = await sb.from('vaccines').select('*').eq('baby_id', S.bid).order('given_on');
   if (error) return;
   S.vac = data; render(); if (S.tab === 'fiche') renderFiche();
 }
@@ -580,7 +637,7 @@ async function saveVac(rv) {
   if (rv !== 'ok') return;
   const f = new FormData(sheet), val = k => String(f.get(k) || '').trim() || null;
   const row = { name: val('name'), given_on: val('given_on'), dose: val('dose'), place: val('place'), lot: val('lot'), note: val('note') };
-  const { error } = id ? await sb.from('vaccines').update(row).eq('id', id) : await sb.from('vaccines').insert(row);
+  const { error } = id ? await sb.from('vaccines').update(row).eq('id', id) : await sb.from('vaccines').insert({ ...row, baby_id: S.bid });
   if (error) return toast('Échec de l\'enregistrement : ' + frErr(error));
   toast(id ? 'Vaccin modifié' : 'Vaccin ajouté'); loadVac();
 }
@@ -596,7 +653,7 @@ async function delVac(id) {
 S.ms = [];
 const MS_PICK = ['Chute du cordon', 'Premier bain', 'Premier sourire', 'Premier rire', 'Tient sa tête', 'Se retourne', 'Première dent', 'Tient assis', 'Premiers pas'];
 async function loadMs() {
-  const { data, error } = await sb.from('milestones').select('*').order('on_date');
+  const { data, error } = await sb.from('milestones').select('*').eq('baby_id', S.bid).order('on_date');
   if (error) return;
   S.ms = data; if (S.tab === 'fiche') renderMs();
 }
@@ -632,7 +689,7 @@ async function saveMs(rv) {
   if (rv !== 'ok') return;
   const f = new FormData(sheet), row = { title: String(f.get('title') || '').trim(), on_date: f.get('on_date'), note: String(f.get('note') || '').trim() || null };
   if (!row.title) return;
-  const { error } = id ? await sb.from('milestones').update(row).eq('id', id) : await sb.from('milestones').insert(row);
+  const { error } = id ? await sb.from('milestones').update(row).eq('id', id) : await sb.from('milestones').insert({ ...row, baby_id: S.bid });
   if (error) return toast('Échec de l\'enregistrement : ' + frErr(error));
   toast(id ? 'Modifié' : 'Ajouté aux premières fois'); loadMs();
 }
@@ -717,7 +774,7 @@ const num = (v, d = 1) => (+v).toLocaleString('fr-BE', { maximumFractionDigits: 
 const shortD = t => new Date(t).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' });
 const GM = { weight: { f: 'weight_g', p: 'weight', t: 'Poids', u: v => num(v, 0) + ' g' }, length: { f: 'length_cm', p: 'length', t: 'Taille', u: v => num(v) + ' cm' }, head: { f: 'head_cm', p: 'head', t: 'Périmètre crânien', u: v => num(v) + ' cm' } };
 async function loadGrowth() {
-  const { data, error } = await sb.from('growth').select('*').order('measured_on');
+  const { data, error } = await sb.from('growth').select('*').eq('baby_id', S.bid).order('measured_on');
   if (error) return;
   S.growth = data; render(); if (S.tab === 'charts') renderGrowth();
 }
@@ -848,7 +905,7 @@ async function saveGrowth(rv) {
   if ([row.weight_g, row.length_cm, row.head_cm].some(v => v !== null && Number.isNaN(v))) return toast('Valeur non comprise : utilisez des chiffres.');
   if (row.weight_g === null && row.length_cm === null && row.head_cm === null) return toast('Indiquez au moins le poids ou la taille.');
   if (row.weight_g !== null && (row.weight_g < 500 || row.weight_g > 30000)) return toast('Poids invalide : indiquez-le en grammes (ex. 4120).');
-  const { error } = id ? await sb.from('growth').update(row).eq('id', id) : await sb.from('growth').insert(row);
+  const { error } = id ? await sb.from('growth').update(row).eq('id', id) : await sb.from('growth').insert({ ...row, baby_id: S.bid });
   if (error) return toast('Échec de l\'enregistrement : ' + frErr(error));
   toast(id ? 'Mesure modifiée' : 'Mesure ajoutée'); loadGrowth();
 }
@@ -949,6 +1006,7 @@ dlg.addEventListener('close', () => {
     if (dlg.returnValue === 'ok') { const f = new FormData(sheet), n = String(f.get('rname') || '').trim(); if (n) { S.settings.reminders = [...(S.settings.reminders || []), { id: 'r' + Date.now().toString(36), name: n, time: f.get('rtime') }]; saveSettings(); toast('Rappel ajouté') } }
     dlg.returnValue = ''; return;
   }
+  if (sheet.dataset.kind === 'baby') { if (dlg.returnValue === 'ok') saveBaby(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'fiche') { if (dlg.returnValue === 'ok') saveFiche(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'gro') { saveGrowth(dlg.returnValue); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'vac') { saveVac(dlg.returnValue); dlg.returnValue = ''; return }
@@ -968,6 +1026,8 @@ function toast(m, undo) { $('#toastTxt').textContent = m; undoFn = undo; $('#und
 $('#undo').onclick = () => { undoFn && undoFn(); $('#toast').hidden = true };
 
 document.addEventListener('click', e => {
+  const bb = e.target.closest('[data-baby]'); if (bb) { switchBaby(bb.dataset.baby); return }
+  if (e.target.closest('#addBaby')) return openBaby();
   const bo = e.target.closest('[data-binok]'); if (bo) { localStorage.setItem('binOk', bo.dataset.binok); render(); return }
   const o = e.target.closest('[data-open]'); if (o) { S.stampOff = o.closest('#vLog') ? S.offset : 0; return open(o.dataset.open) }
   const gt = e.target.closest('[data-go]'); if (gt) { const [t, f] = gt.dataset.go.split(':'); if (t === 'log') { S.filter = f || 'all'; if (S.offset) { S.offset = 0; loadEvents() } } if (t === 'charts') S.sub = f || 'gro'; return setTab(t) }

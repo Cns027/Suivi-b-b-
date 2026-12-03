@@ -72,6 +72,7 @@
 
 <!-- App -->
 <div class="screen" id="scrApp" hidden>
+<nav class="babybar" id="babyBar" aria-label="Choisir le bébé" hidden></nav>
 <!-- Aujourd'hui -->
 <div class="view" id="vHome">
 <header>
@@ -193,6 +194,9 @@
   <div class="row"><label class="f" style="flex:1 1 180px">Prénom de bébé<input id="name" placeholder="Prénom"></label>
    <label class="f" style="flex:1 1 180px">Biberon toutes les<select id="interval"><option value="0">Pas de rappel</option><option value="2">2 h</option><option value="2.5">2 h 30</option><option value="3">3 h</option><option value="3.5">3 h 30</option><option value="4">4 h</option></select></label></div>
   <div class="row"><label class="f" style="flex:0 1 180px">Votre initiale dans le journal<input id="myInit" maxlength="2" autocapitalize="characters" placeholder="Ex. P ou M"></label></div>
+  <h2 style="margin-top:28px">Bébés</h2>
+  <div id="babyList"></div>
+  <div class="row"><button class="btn ghost" id="addBaby">+ Ajouter un bébé</button></div>
   <h2 style="margin-top:28px">Famille</h2>
   <p style="margin:0 0 8px">Code à donner à votre partenaire pour qu'il ou elle rejoigne le suivi :</p>
   <div class="row" style="margin-top:0"><span class="code" id="famCode">—</span><button class="btn ghost" id="copyCode">Copier</button></div>
