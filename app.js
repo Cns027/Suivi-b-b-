@@ -400,9 +400,25 @@ function ageText(p) {
   return m + ' mois' + (d ? ' et ' + d + ' jour' + (d > 1 ? 's' : '') : '');
 }
 const longD = s => new Date(s + 'T12:00').toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' });
+// Terme : âge gestationnel à la naissance (40 SA au terme) et âge corrigé si né avant 37 SA.
+function gaDays(p) {
+  if (!p.birthDate || !p.dueDate) return null;
+  return 280 - Math.round((Date.parse(p.dueDate + 'T12:00') - Date.parse(p.birthDate + 'T12:00')) / 864e5);
+}
+function termText(p) {
+  const g = gaDays(p); if (g === null) return '';
+  const diff = 280 - g, sa = Math.floor(g / 7) + ' SA' + (g % 7 ? ' + ' + (g % 7) + ' j' : '');
+  const rel = diff === 0 ? 'le jour du terme' : diff > 0 ? diff + ' jour' + (diff > 1 ? 's' : '') + ' avant le terme' : -diff + ' jour' + (diff < -1 ? 's' : '') + ' après le terme';
+  return 'Né à ' + sa + ', ' + rel + (g < 259 ? ' (prématuré)' : '');
+}
+function corrText(p) {
+  const g = gaDays(p); if (g === null || g >= 259) return '';
+  return ageText({ birthDate: p.dueDate, birthTime: '12:00' }) || 'pas encore à terme';
+}
 function ficheFacts() {
   const p = S.profile, out = [];
   const add = (l, v, o = {}) => { if (v !== undefined && v !== null && String(v).trim() !== '') out.push({ l, v: String(v), ...o }) };
+  add('Terme prévu', p.dueDate && longD(p.dueDate) + (termText(p) ? '\n' + termText(p) : ''), { wide: 1 });
   add('Groupe sanguin', p.blood, { big: 1 });
   add('Poids de naissance', p.weight && (+p.weight).toLocaleString('fr-BE') + ' g', { big: 1 });
   add('Taille de naissance', p.length && String(p.length).replace('.', ',') + ' cm');
@@ -421,7 +437,7 @@ function renderFiche() {
   const p = S.profile, name = [S.settings.name, p.lastName].filter(Boolean).join(' ') || 'Bébé';
   const born = p.birthDate ? 'Naissance : ' + longD(p.birthDate) + (p.birthTime ? ' à ' + p.birthTime : '') : '';
   const facts = ficheFacts();
-  $('#ficheCard').innerHTML = `<div class="id"><h3>${esc(name)}</h3>${born ? `<p>${esc(born)}</p><p>${esc(ageText(p))}</p>` : '<p>Touchez « Modifier » pour remplir la fiche.</p>'}</div>
+  $('#ficheCard').innerHTML = `<div class="id"><h3>${esc(name)}</h3>${born ? `<p>${esc(born)}</p><p>${esc(ageText(p))}${corrText(p) ? ' · âge corrigé : ' + esc(corrText(p)) : ''}</p>` : '<p>Touchez « Modifier » pour remplir la fiche.</p>'}</div>
   ${facts.length ? `<div class="facts">${facts.map(f => `<div class="${f.wide ? 'wide' : ''}"><small>${esc(f.l)}</small><b class="${f.big ? 'big' : ''}">${esc(f.v)}</b>${f.tel ? `<br><a href="${esc(telHref(f.tel))}">Appeler</a>` : ''}</div>`).join('')}</div>` : ''}`;
   $('#vacList').innerHTML = S.vac.length ? S.vac.map(v => {
     const d = new Date(v.given_on + 'T12:00');
@@ -437,6 +453,7 @@ function openFiche() {
   sheet.innerHTML = `<h2>Fiche de bébé</h2>
   <div class="split"><label class="f">Prénom<input name="first" value="${esc(S.settings.name || '')}" maxlength="50"></label>${f('lastName', 'Nom', 'maxlength="50"')}</div>
   <div class="split">${f('birthDate', 'Date de naissance', 'type="date"')}${f('birthTime', 'Heure', 'type="time"')}</div>
+  ${f('dueDate', 'Date du terme prévu', 'type="date"')}
   <label class="f">Sexe (pour les courbes de croissance)<select name="sex"><option value="M"${p.sex === 'M' ? ' selected' : ''}>Garçon</option><option value=""${p.sex !== 'M' ? ' selected' : ''}>Non précisé</option></select></label>
   <label class="f">Groupe sanguin<select name="blood">${BLOOD.map(b => `<option value="${b}"${b === (p.blood || '') ? ' selected' : ''}>${b || 'Pas encore connu'}</option>`).join('')}</select></label>
   <div class="split">${f('weight', 'Poids (g)', 'inputmode="numeric" maxlength="5" placeholder="3250"')}${f('length', 'Taille (cm)', 'inputmode="decimal" maxlength="5" placeholder="50"')}${f('head', 'Crâne (cm)', 'inputmode="decimal" maxlength="5" placeholder="35"')}</div>
@@ -454,7 +471,7 @@ function openFiche() {
 let savingF = Promise.resolve();
 function saveFiche() {
   const f = new FormData(sheet), p = {};
-  for (const k of ['lastName', 'birthDate', 'birthTime', 'sex', 'blood', 'weight', 'length', 'head', 'maternity', 'pedName', 'pedPhone', 'gpName', 'gpPhone', 'one', 'food', 'allergies', 'meds', 'notes']) {
+  for (const k of ['lastName', 'birthDate', 'birthTime', 'dueDate', 'sex', 'blood', 'weight', 'length', 'head', 'maternity', 'pedName', 'pedPhone', 'gpName', 'gpPhone', 'one', 'food', 'allergies', 'meds', 'notes']) {
     const v = String(f.get(k) || '').trim(); if (v) p[k] = v;
   }
   if (p.length) p.length = p.length.replace(',', '.'); if (p.head) p.head = p.head.replace(',', '.');
@@ -504,6 +521,7 @@ function ficheText() {
   const p = S.profile, name = [S.settings.name, p.lastName].filter(Boolean).join(' ') || 'Bébé';
   const L = [name];
   if (p.birthDate) L.push('Naissance : ' + longD(p.birthDate) + (p.birthTime ? ' à ' + p.birthTime : '') + ' (' + ageText(p) + ')');
+  if (corrText(p)) L.push('Âge corrigé : ' + corrText(p));
   for (const f of ficheFacts()) L.push(f.l + ' : ' + f.v.replace(/\n/g, ' — '));
   if (S.vac.length) { L.push('', 'Vaccins reçus :'); for (const v of S.vac) L.push('- ' + longD(v.given_on) + ' : ' + v.name + (v.dose ? ' (' + v.dose + ')' : '')) }
   L.push('', 'Urgences : 112 · Médecin de garde : 1733 · Centre Antipoisons : 070 245 245');
