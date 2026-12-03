@@ -78,15 +78,26 @@
   <div class="top"><div><h1 id="title">Bébé</h1><span class="age" id="age"></span></div>
    <button class="gear" data-tab="set" aria-label="Réglages"><svg><use href="#i-gear"/></svg></button></div>
   <div class="status"><span class="big" id="since">—</span><span class="sub" id="sinceTxt">Aucun biberon noté pour l'instant</span></div>
-  <div class="appert" id="appert"><div class="ap-txt"><span>Bu aujourd'hui</span><b id="apVal"></b></div><div class="ap-bar" id="apBar"><div id="apFill"></div></div><small id="apSub"></small></div>
-  <div class="temp hot" id="temp" hidden></div>
+  <div class="temp" id="temp" hidden></div>
+  <div class="stats">
+   <div class="stat"><b id="sMl">0 ml</b><small>bus aujourd'hui</small></div>
+   <div class="stat"><b id="sBib">0</b><small>biberons</small></div>
+   <div class="stat"><b id="sPipi">0</b><small>pipis</small></div>
+   <div class="stat"><b id="sCaca">0</b><small>cacas</small></div>
+  </div>
+  <div class="appert" id="appert" hidden><div class="ap-txt"><span>Repère d'Appert : </span><b id="apVal"></b></div><div class="ap-bar"><div id="apFill"></div></div><small id="apSub"></small></div>
+  <div class="alerts" id="alerts" aria-live="polite"></div>
   <div class="sync" id="sync">Connexion…</div>
  </div>
 </header>
 <main class="wrap">
- <div class="cards" id="cards"></div>
- <p class="note center">Touchez une carte pour noter. <button class="link" data-tab="log">Voir le journal du jour ›</button></p>
- <div id="todo" hidden><h2 class="h3">À faire</h2><div class="alerts" id="alerts" aria-live="polite"></div></div>
+ <div class="actions">
+  <button class="act a-bib" data-open="bib"><svg><use href="#i-bib"/></svg>Biberon</button>
+  <button class="act a-cou" data-open="cou"><svg><use href="#i-cou"/></svg>Couche</button>
+  <button class="act a-vit" data-open="vit"><svg><use href="#i-vit"/></svg>Vitamine</button>
+  <button class="act a-tmp" data-open="tmp"><svg><use href="#i-tmp"/></svg>Température</button>
+ </div>
+ <section><h2>Journal du jour</h2><ul class="log" id="homeLog"></ul></section>
 </main>
 </div>
 

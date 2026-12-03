@@ -187,8 +187,11 @@ const dayLabel = o => o === 0 ? 'Aujourd\'hui' : o === -1 ? 'Hier' : dayDate(o).
 const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
 const FILTERS = { all: 'Tout', bib: 'Biberons', cou: 'Couches', vit: 'Vitamines', tmp: 'Température' };
 const whenTxt = t => (key(new Date(t)) === key(dayDate(0)) ? '' : key(new Date(t)) === key(dayDate(-1)) ? 'hier ' : shortD(t) + ' ') + 'à ' + hm(t);
-function card(k, title, icon, value, sub, go, plusLbl, extra = '') {
-  return `<button class="card c-${k}${extra}" data-open="${k}" aria-label="${plusLbl} · ${title} : ${String(value).replace(/<[^>]*>/g, '')}"><span class="ct"><svg><use href="#i-${icon}"/></svg>${title}</span><b class="cv">${value}</b><small>${sub}</small></button>`;
+function logItem(e) {
+    const d = e.type === 'bib' ? esc(e.ml) + ' ml' : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : esc(e.name || 'Vitamine');
+    const lbl = e.type === 'bib' ? 'Biberon' : e.type === 'cou' ? 'Change' : e.type === 'tmp' ? 'Température' : 'Vitamine';
+    const ini = S.members[e.created_by];
+    return `<li><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
 }
 function render() {
   const today = evs(key(dayDate(0)));
@@ -201,35 +204,20 @@ function render() {
   const lb = lastOf('bib'), iv = +S.settings.interval;
   if (lb) { $('#since').textContent = dur(Date.now() - lb.t); $('#sinceTxt').textContent = 'depuis le dernier biberon (' + lb.ml + ' ml à ' + hm(lb.t) + ')' + (iv ? ' · prochain vers ' + hm(lb.t + iv * 3600000) : '') }
   else { $('#since').textContent = '—'; $('#sinceTxt').textContent = 'Aucun biberon noté pour l\'instant' }
+  $('#sMl').textContent = drunk + ' ml'; $('#sBib').textContent = tb.length;
+  $('#sPipi').textContent = tc.filter(e => e.kind !== 'caca').length; $('#sCaca').textContent = tc.filter(e => e.kind !== 'pipi').length;
   const ap = appert();
-  $('#apBar').hidden = !ap;
+  $('#appert').hidden = !ap;
   if (ap) {
     const pc = Math.round(drunk / ap.ml * 100);
-    $('#apVal').textContent = drunk + ' / ' + ap.ml + ' ml';
+    $('#apVal').textContent = drunk + ' / ' + ap.ml + ' ml (' + pc + ' %)';
     $('#apFill').style.width = Math.min(100, pc) + '%';
-    $('#apSub').textContent = 'Repère d\'Appert (' + num(ap.w, 0) + ' g)' + (ap.per ? ' · environ ' + ap.per + ' ml par biberon' : '');
-  } else { $('#apVal').textContent = drunk + ' ml'; $('#apSub').textContent = '' }
-  const lt = lastOf('tmp'), hot = lt && +lt.c >= FEVER;
-  $('#temp').hidden = !hot;
-  if (hot) $('#temp').textContent = 'Fièvre : ' + fmtT(lt.c) + ' ' + whenTxt(lt.t) + ' — ' + FEVER_MSG;
-  // Cartes
-  const pipi = tc.filter(e => e.kind !== 'caca').length, caca = tc.filter(e => e.kind !== 'pipi').length;
-  const lc = lastOf('cou');
-  const rs = (S.settings.reminders || []).slice().sort((a, b) => a.time.localeCompare(b.time));
-  const st = rs.map(remState), done = st.filter(x => x.cls === 'ok').length, late = st.some(x => x.due);
-  const vitV = !rs.length ? '—' : rs.length === 1 ? (st[0].cls === 'ok' ? 'Donnée' : st[0].due ? 'À donner' : 'À ' + esc(rs[0].time)) : done + ' / ' + rs.length;
-  const vitS = !rs.length ? 'Aucun rappel' : rs.length === 1 ? esc(rs[0].name) + (st[0].cls === 'ok' ? ' · ' + esc(st[0].txt.toLowerCase()) : '') : 'données aujourd\'hui';
-  const nx = S.rdv.find(r => r.at > Date.now() - 1800e3);
-  const rel = nx && relDay(nx.at);
-  const w = series('weight'), lw = w[w.length - 1];
-  const gSub = lw ? 'le ' + shortD(lw.t) + (w.length > 1 && w[0].lab === 'Naissance' ? ' · ' + (lw.v - w[0].v >= 0 ? '+' : '−') + num(Math.abs(lw.v - w[0].v), 0) + ' g depuis la naissance' : '') : 'Aucune mesure';
-  $('#cards').innerHTML =
-    card('bib', 'Biberons', 'bib', drunk + ' ml', tb.length ? plural(tb.length, 'biberon') + ' · dernier ' + hm(tb[tb.length - 1].t) : 'Aucun aujourd\'hui', 'log:bib', 'Noter un biberon') +
-    card('cou', 'Couches', 'cou', plural(tc.length, 'change'), tc.length ? plural(pipi, 'pipi') + ' · ' + plural(caca, 'caca') : lc ? 'dernier ' + whenTxt(lc.t) : 'Aucune aujourd\'hui', 'log:cou', 'Noter un change') +
-    card('vit', 'Vitamines', 'vit', vitV, vitS, 'log:vit', 'Noter une vitamine', late ? ' warn' : '') +
-    card('tmp', 'Température', 'tmp', lt ? fmtT(lt.c) : '—', lt ? whenTxt(lt.t) : 'Aucune prise récente', 'log:tmp', 'Noter une température', hot ? ' hot' : '') +
-    card('rdv', 'Agenda', 'rdv', nx ? esc(rel[0].toUpperCase() + rel.slice(1)) : '—', nx ? (rel.startsWith('dans') ? esc(shortD(nx.at)) + ' ' : '') + 'à ' + hm(nx.at) + ' · ' + esc(rdvName(nx)) : 'Aucun rendez-vous', 'rdv', 'Ajouter un rendez-vous') +
-    card('gro', 'Croissance', 'gro', lw ? esc(GM.weight.u(lw.v)) : '—', esc(gSub), 'charts:gro', 'Ajouter une mesure');
+    $('#apSub').textContent = '250 + ' + num(ap.w, 0) + ' g ÷ 10' + (ap.per ? ' · environ ' + ap.per + ' ml par biberon si ' + ap.n + ' biberons par jour' : '') + ' · poids du ' + shortD(ap.t).replace(/\.$/, '') + (S.profile.birthDate && Date.now() - birthT() < 14 * 864e5 ? '. Les 2 premières semaines, les quantités augmentent progressivement : ce repère n\'est pas encore un objectif.' : '');
+  }
+  const lt = lastOf('tmp'), te = $('#temp');
+  if (lt) { te.hidden = false; const hot = +lt.c >= FEVER; te.className = 'temp' + (hot ? ' hot' : ''); te.textContent = (hot ? 'Fièvre : ' : 'Dernière température : ') + fmtT(lt.c) + ' à ' + hm(lt.t) + (hot ? ' — ' + FEVER_MSG : '') }
+  else te.hidden = true;
+  $('#homeLog').innerHTML = today.length ? today.slice().reverse().map(logItem).join('') : '<li class="empty" style="display:block">Rien de noté aujourd\'hui. Utilisez les boutons ci-dessus.</li>';
   // Journal du jour choisi
   const list = evs(key(dayDate(S.offset)));
   $('#day').textContent = dayLabel(S.offset);
@@ -238,12 +226,7 @@ function render() {
   $('#dStats').innerHTML = [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml', plural(bibs.length, 'biberon'), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')].map(x => `<span>${x}</span>`).join('');
   $('#filters').innerHTML = Object.entries(FILTERS).map(([k, l]) => `<button data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('');
   const shown = S.filter === 'all' ? list : list.filter(e => e.type === S.filter);
-  $('#log').innerHTML = shown.length ? shown.slice().reverse().map(e => {
-    const d = e.type === 'bib' ? esc(e.ml) + ' ml' : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : esc(e.name || 'Vitamine');
-    const lbl = e.type === 'bib' ? 'Biberon' : e.type === 'cou' ? 'Change' : e.type === 'tmp' ? 'Température' : 'Vitamine';
-    const ini = S.members[e.created_by];
-    return `<li><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
-  }).join('') : `<li class="empty" style="display:block">${S.filter === 'all' ? 'Rien de noté ce jour-là.' : 'Rien dans « ' + FILTERS[S.filter] + ' » ce jour-là.'} Touchez « + Ajouter » pour noter un oubli.</li>`;
+  $('#log').innerHTML = shown.length ? shown.slice().reverse().map(logItem).join('') : `<li class="empty" style="display:block">${S.filter === 'all' ? 'Rien de noté ce jour-là.' : 'Rien dans « ' + FILTERS[S.filter] + ' » ce jour-là.'} Touchez « + Ajouter » pour noter un oubli.</li>`;
   renderRems(); checkAlerts();
   if (document.activeElement !== $('#name')) $('#name').value = S.settings.name || '';
   $('#interval').value = String(S.settings.interval);
@@ -277,7 +260,7 @@ function checkAlerts() {
     if ((d === today && r.at > Date.now()) || d === tom)
       out.push(`<div class="alert"><span>Rendez-vous ${d === today ? 'aujourd\'hui' : 'demain'} : ${esc(rdvName(r))} à ${hm(r.at)}</span><button data-tab="rdv">Voir</button></div>`);
   }
-  $('#alerts').innerHTML = out.join(''); $('#todo').hidden = !out.length;
+  $('#alerts').innerHTML = out.join('');
 }
 
 /* ---------- résumé 7 jours ---------- */
