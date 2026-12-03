@@ -268,6 +268,8 @@ function checkAlerts() {
     if (dd <= 14 && dd >= -30 && !booked) out.push(`<div class="alert"><span>Vaccins de ${esc(nv.lab.replace('sem.', 'semaines'))} ${dd > 0 ? 'vers le ' + esc(shortD(nv.date)) : 'à faire'} : prenez rendez-vous (ONE ou pédiatre)</span><button data-tab="fiche">Voir</button></div>`) }
   const pale = S.list.filter(e => e.type === 'cou' && e.color === 'pale' && Date.now() - e.t < 48 * 3600e3).pop();
   if (pale) out.push(`<div class="alert hot"><span>Selles pâles notées ${whenTxt(pale.t)} : à signaler rapidement au médecin ou à l'ONE.</span></div>`);
+  const lb0 = lastOf('bib');
+  if (lb0 && Date.now() - lb0.t < 3600e3 && localStorage.getItem('binOk') !== lb0.id) out.push(`<div class="alert"><span>Biberon entamé à ${hm(lb0.t)} : s'il en reste, à jeter vers ${hm(lb0.t + 3600e3)}</span><button data-binok="${esc(lb0.id)}">OK</button></div>`);
   const lb = lastOf('bib'), iv = +S.settings.interval;
   if (lb && iv && Date.now() - lb.t > iv * 3600000) out.push(`<div class="alert"><span>Biberon prévu vers ${hm(lb.t + iv * 3600000)}</span><button data-open="bib">Noter</button></div>`);
   for (const r of S.rdv) {
@@ -966,6 +968,7 @@ function toast(m, undo) { $('#toastTxt').textContent = m; undoFn = undo; $('#und
 $('#undo').onclick = () => { undoFn && undoFn(); $('#toast').hidden = true };
 
 document.addEventListener('click', e => {
+  const bo = e.target.closest('[data-binok]'); if (bo) { localStorage.setItem('binOk', bo.dataset.binok); render(); return }
   const o = e.target.closest('[data-open]'); if (o) { S.stampOff = o.closest('#vLog') ? S.offset : 0; return open(o.dataset.open) }
   const gt = e.target.closest('[data-go]'); if (gt) { const [t, f] = gt.dataset.go.split(':'); if (t === 'log') { S.filter = f || 'all'; if (S.offset) { S.offset = 0; loadEvents() } } if (t === 'charts') S.sub = f || 'gro'; return setTab(t) }
   const fl = e.target.closest('[data-filter]'); if (fl) { S.filter = fl.dataset.filter; render(); return }
