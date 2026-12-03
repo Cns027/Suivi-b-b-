@@ -281,3 +281,4 @@ html,body,button,a,input,select,textarea,label{touch-action:manipulation}
 .alert.medal{background:var(--med)}
 #medW{color:light-dark(#8a2a10,#f3b9a6);font-weight:700}
 .chips.flex{display:flex;flex-wrap:wrap}.chips.flex .chip{padding:0 16px}
+.chips.two{grid-template-columns:repeat(2,minmax(0,1fr))}

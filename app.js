@@ -190,7 +190,7 @@ const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
 const FILTERS = { all: 'Tout', bib: 'Biberons', cou: 'Couches', vit: 'Vitamines', tmp: 'Température', med: 'Médicaments' };
 const whenTxt = t => (key(new Date(t)) === key(dayDate(0)) ? '' : key(new Date(t)) === key(dayDate(-1)) ? 'hier ' : shortD(t) + ' ') + 'à ' + hm(t);
 function logItem(e) {
-    const d = e.type === 'bib' ? esc(e.ml) + ' ml' : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') + (e.color && STOOL[e.color] ? ' · selles ' + (e.color === 'pale' ? 'pâles' : e.color + 's') : '') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : e.type === 'med' ? esc(e.name || '') + (e.dose ? ' · ' + esc(e.dose) : '') : esc(e.name || 'Vitamine');
+    const d = e.type === 'bib' ? esc(e.ml) + ' ml' + (e.spit === 'reg' ? ' · a régurgité' : e.spit === 'vom' ? ' · a vomi' : '') : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') + (e.color && STOOL[e.color] ? ' · selles ' + (e.color === 'pale' ? 'pâles' : e.color + 's') : '') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : e.type === 'med' ? esc(e.name || '') + (e.dose ? ' · ' + esc(e.dose) : '') : esc(e.name || 'Vitamine');
     const lbl = e.type === 'bib' ? 'Biberon' : e.type === 'cou' ? 'Change' : e.type === 'tmp' ? 'Température' : e.type === 'med' ? 'Médicament' : 'Vitamine';
     const ini = S.members[e.created_by];
     return `<li><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
@@ -752,10 +752,12 @@ function open(kind) {
     const lb = lastOf('bib'); let ml = lb ? +lb.ml : 90;
     sheet.innerHTML = `<h2>Biberon</h2><div class="qty"><button type="button" data-d="-10" aria-label="Moins 10 ml">−</button><output id="ml">${ml} ml</output><button type="button" data-d="10" aria-label="Plus 10 ml">+</button></div>
     <div class="chips">${[30, 60, 90, 120, 150, 180].map(v => `<button type="button" class="chip" data-ml="${v}" aria-pressed="${v === ml}">${v} ml</button>`).join('')}</div>
-    ${timeField()}<label class="f">Note (facultatif)<input name="note" maxlength="500" placeholder="Ex. a régurgité un peu"></label>${foot}`;
+    <div class="chips two"><button type="button" class="chip" data-sp="reg" aria-pressed="false">A régurgité</button><button type="button" class="chip" data-sp="vom" aria-pressed="false">A vomi</button></div>
+    ${timeField()}<label class="f">Note (facultatif)<input name="note" maxlength="500" placeholder="Ex. n'a pas tout bu"></label>${foot}`;
+    let spit = null;
     const set = v => { ml = Math.max(0, Math.min(400, v)); $('#ml').textContent = ml + ' ml'; sheet.querySelectorAll('[data-ml]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.ml === ml)) };
-    sheet.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.d) set(ml + +b.dataset.d); if (b.dataset.ml) set(+b.dataset.ml) };
-    sheet.dataset.kind = 'bib'; sheet.get = () => ({ ml });
+    sheet.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.d) set(ml + +b.dataset.d); if (b.dataset.ml) set(+b.dataset.ml); if (b.dataset.sp) { spit = spit === b.dataset.sp ? null : b.dataset.sp; sheet.querySelectorAll('[data-sp]').forEach(x => x.setAttribute('aria-pressed', x.dataset.sp === spit)) } };
+    sheet.dataset.kind = 'bib'; sheet.get = () => ({ ml, spit });
   } else if (kind === 'cou') {
     let k = 'pipi', color = null;
     sheet.innerHTML = `<h2>Change de couche</h2><div class="chips">${Object.entries(DIAPER).map(([v, l]) => `<button type="button" class="chip" data-k="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>
