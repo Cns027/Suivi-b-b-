@@ -152,11 +152,12 @@ function startApp() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, () => loadRdv())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'vaccines' }, () => loadVac())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'questions' }, () => loadQ())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'milestones' }, () => loadMs())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'growth' }, () => loadGrowth())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => loadMembers().then(render))
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'family' }, p => { S.settings = { ...S.settings, ...p.new.settings }; S.profile = p.new.profile || S.profile; render(); if (S.tab === 'fiche') renderFiche(); if (S.tab === 'charts') renderCharts() })
     .subscribe();
-  loadEvents(); loadRdv(); loadVac(); loadGrowth(); loadQ(); updateNotifUI();
+  loadEvents(); loadRdv(); loadVac(); loadGrowth(); loadQ(); loadMs(); updateNotifUI();
   $('#who').textContent = 'Connecté avec ' + (S.user.email || '');
   setInterval(() => { render(); if (S.tab === 'charts' && S.sub === 'week') renderWeek() }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadFamily().then(render).catch(() => { }); loadEvents() } });
@@ -516,7 +517,7 @@ function renderFiche() {
     <div class="what" data-vac="${esc(v.id)}"><b><span class="kind vk">${esc(v.name)}</span>${esc(v.dose || '')}</b><span>${[v.place, v.lot && 'lot ' + v.lot, v.note].filter(Boolean).map(esc).join(' · ')}</span></div>
     <button class="del" data-vdel="${esc(v.id)}" aria-label="Supprimer le vaccin">×</button></li>`
   }).join('') : '<li class="empty" style="display:block">Aucun vaccin noté. Ajoutez-les depuis le carnet de santé.</li>';
-  renderVacPlan();
+  renderVacPlan(); renderMs();
 }
 function openFiche() {
   const p = S.profile, v = k => esc(p[k] || '');
@@ -589,6 +590,64 @@ async function delVac(id) {
   const { created_at, ...back } = v;
   toast('Vaccin supprimé', async () => { await sb.from('vaccines').insert(back); loadVac() });
 }
+/* ---------- premières fois ---------- */
+S.ms = [];
+const MS_PICK = ['Chute du cordon', 'Premier bain', 'Premier sourire', 'Premier rire', 'Tient sa tête', 'Se retourne', 'Première dent', 'Tient assis', 'Premiers pas'];
+async function loadMs() {
+  const { data, error } = await sb.from('milestones').select('*').order('on_date');
+  if (error) return;
+  S.ms = data; if (S.tab === 'fiche') renderMs();
+}
+function renderMs() {
+  $('#msList').innerHTML = S.ms.length ? S.ms.slice().reverse().map(m => {
+    const d = new Date(m.on_date + 'T12:00');
+    const at = S.profile.birthDate ? msAge(m.on_date) : '';
+    return `<li><div class="when"><b>${d.getDate()} ${d.toLocaleDateString('fr-BE', { month: 'short' })}</b><small>${d.getFullYear()}</small></div>
+    <div class="what" data-ms="${esc(m.id)}"><b>${esc(m.title)}</b><span>${[at, m.note].filter(Boolean).map(esc).join(' · ')}</span></div>
+    <button class="del" data-msdel="${esc(m.id)}" aria-label="Supprimer">×</button></li>`;
+  }).join('') : '<li class="empty" style="display:block">Notez ici les grands moments : chute du cordon, premier sourire…</li>';
+}
+function msAge(day) {
+  const b = Date.parse(S.profile.birthDate + 'T12:00'), n = Math.round((Date.parse(day + 'T12:00') - b) / 864e5);
+  if (n < 0) return '';
+  if (n < 14) return 'à ' + n + ' jour' + (n > 1 ? 's' : '');
+  if (n < 61) return 'à ' + Math.floor(n / 7) + ' semaines';
+  return 'à ' + Math.floor(n / 30.44) + ' mois';
+}
+function openMs(m) {
+  sheet.innerHTML = `<h2>${m ? 'Modifier' : 'Première fois'}</h2>
+  <div class="chips flex">${MS_PICK.map(n => `<button type="button" class="chip" data-mp="${esc(n)}" aria-pressed="${!!(m && m.title === n)}">${esc(n)}</button>`).join('')}</div>
+  <label class="f">Quoi<input name="title" required maxlength="100" value="${esc(m ? m.title : '')}" placeholder="Choisissez ci-dessus ou écrivez"></label>
+  <label class="f">Date<input type="date" name="on_date" required value="${m ? m.on_date : key(new Date())}"></label>
+  <label class="f">Souvenir (facultatif)<textarea name="note" maxlength="500" placeholder="Ex. en regardant papa, après le biberon">${esc(m ? m.note || '' : '')}</textarea></label>
+  <div class="foot">${m ? '<button class="btn ghost" value="del" formnovalidate style="margin-right:auto">Supprimer</button>' : ''}<button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
+  sheet.onclick = e => { const b = e.target.closest('[data-mp]'); if (!b) return; sheet.querySelector('[name=title]').value = b.dataset.mp; sheet.querySelectorAll('[data-mp]').forEach(x => x.setAttribute('aria-pressed', x === b)) };
+  sheet.oninput = null; sheet.dataset.kind = 'ms'; sheet.get = () => ({ id: m && m.id }); showDlg();
+}
+async function saveMs(rv) {
+  const { id } = sheet.get();
+  if (rv === 'del' && id) return delMs(id);
+  if (rv !== 'ok') return;
+  const f = new FormData(sheet), row = { title: String(f.get('title') || '').trim(), on_date: f.get('on_date'), note: String(f.get('note') || '').trim() || null };
+  if (!row.title) return;
+  const { error } = id ? await sb.from('milestones').update(row).eq('id', id) : await sb.from('milestones').insert(row);
+  if (error) return toast('Échec de l\'enregistrement : ' + frErr(error));
+  toast(id ? 'Modifié' : 'Ajouté aux premières fois'); loadMs();
+}
+async function delMs(id) {
+  const m = S.ms.find(x => x.id === id); if (!m) return;
+  const { error } = await sb.from('milestones').delete().eq('id', id);
+  if (error) return toast('Suppression impossible');
+  S.ms = S.ms.filter(x => x.id !== id); renderMs();
+  const { created_at, ...back } = m;
+  toast('Supprimé', async () => { await sb.from('milestones').insert(back); loadMs() });
+}
+$('#addMs').onclick = () => openMs(null);
+document.addEventListener('click', e => {
+  const w = e.target.closest('[data-ms]'); if (w) { openMs(S.ms.find(x => x.id === w.dataset.ms)); return }
+  const d = e.target.closest('[data-msdel]'); if (d) delMs(d.dataset.msdel);
+});
+
 /* ---------- calendrier vaccinal FW-B (depuis le 1er novembre 2026) ---------- */
 // Source : vaccination-info.be (Programme de vaccination de la Fédération Wallonie-Bruxelles), fiches mises à jour fin octobre 2026.
 const VK = { hexa: { n: 'Hexavalent', m: /hexa/i }, pneumo: { n: 'Pneumocoque', m: /pneumo|prevenar/i }, rota: { n: 'Rotavirus', m: /rota/i }, rro: { n: 'RRO', m: /rro|rougeole/i }, acwy: { n: 'Méningo ACWY', m: /m[ée]ningo|acwy|nimenrix/i } };
@@ -629,6 +688,7 @@ function ficheText() {
   if (corrText(p)) L.push('Âge corrigé : ' + corrText(p));
   for (const f of ficheFacts()) L.push(f.l + ' : ' + f.v.replace(/\n/g, ' — '));
   if (S.vac.length) { L.push('', 'Vaccins reçus :'); for (const v of S.vac) L.push('- ' + longD(v.given_on) + ' : ' + v.name + (v.dose ? ' (' + v.dose + ')' : '')) }
+  if (S.ms.length) { L.push('', 'Premières fois :'); for (const m of S.ms) L.push('- ' + longD(m.on_date) + ' : ' + m.title) }
   L.push('', 'Urgences : 112 · Médecin de garde : 1733 · Centre Antipoisons : 070 245 245');
   return L.join('\n');
 }
@@ -890,6 +950,7 @@ dlg.addEventListener('close', () => {
   if (sheet.dataset.kind === 'fiche') { if (dlg.returnValue === 'ok') saveFiche(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'gro') { saveGrowth(dlg.returnValue); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'vac') { saveVac(dlg.returnValue); dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'ms') { saveMs(dlg.returnValue); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'rdv') { saveRdvFromDialog(dlg.returnValue); dlg.returnValue = ''; return }
   if (dlg.returnValue !== 'ok') return;
   const f = new FormData(sheet), t = stampFrom(f.get('t')), k = sheet.dataset.kind, note = (f.get('note') || '').trim() || null, v = sheet.get();
