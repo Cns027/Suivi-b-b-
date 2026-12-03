@@ -437,6 +437,7 @@ function openFiche() {
   sheet.innerHTML = `<h2>Fiche de bébé</h2>
   <div class="split"><label class="f">Prénom<input name="first" value="${esc(S.settings.name || '')}" maxlength="50"></label>${f('lastName', 'Nom', 'maxlength="50"')}</div>
   <div class="split">${f('birthDate', 'Date de naissance', 'type="date"')}${f('birthTime', 'Heure', 'type="time"')}</div>
+  <label class="f">Sexe (pour les courbes de croissance)<select name="sex"><option value="M"${p.sex === 'M' ? ' selected' : ''}>Garçon</option><option value=""${p.sex !== 'M' ? ' selected' : ''}>Non précisé</option></select></label>
   <label class="f">Groupe sanguin<select name="blood">${BLOOD.map(b => `<option value="${b}"${b === (p.blood || '') ? ' selected' : ''}>${b || 'Pas encore connu'}</option>`).join('')}</select></label>
   <div class="split">${f('weight', 'Poids (g)', 'inputmode="numeric" maxlength="5" placeholder="3250"')}${f('length', 'Taille (cm)', 'inputmode="decimal" maxlength="5" placeholder="50"')}${f('head', 'Crâne (cm)', 'inputmode="decimal" maxlength="5" placeholder="35"')}</div>
   ${f('maternity', 'Lieu de naissance', 'maxlength="100" placeholder="Ex. maternité, hôpital"')}
@@ -453,7 +454,7 @@ function openFiche() {
 let savingF = Promise.resolve();
 function saveFiche() {
   const f = new FormData(sheet), p = {};
-  for (const k of ['lastName', 'birthDate', 'birthTime', 'blood', 'weight', 'length', 'head', 'maternity', 'pedName', 'pedPhone', 'gpName', 'gpPhone', 'one', 'food', 'allergies', 'meds', 'notes']) {
+  for (const k of ['lastName', 'birthDate', 'birthTime', 'sex', 'blood', 'weight', 'length', 'head', 'maternity', 'pedName', 'pedPhone', 'gpName', 'gpPhone', 'one', 'food', 'allergies', 'meds', 'notes']) {
     const v = String(f.get(k) || '').trim(); if (v) p[k] = v;
   }
   if (p.length) p.length = p.length.replace(',', '.'); if (p.head) p.head = p.head.replace(',', '.');
@@ -552,9 +553,11 @@ function renderGrowth() {
   $('#growthSum').hidden = !tiles.length;
   charts.forEach(c => c.disconnect()); charts.length = 0;
   const list = [['weight', w], ['length', l], ['head', hd]].filter(([, s]) => s.length);
-  $('#growthCharts').innerHTML = list.length ? list.map(([m, s]) => `<div class="gchart"><h3>${GM[m].t}</h3>${s.length > 1 ? `<div class="gfig" id="gf-${m}"></div>` : `<p class="note" style="margin:0">Une seule mesure (${esc(GM[m].u(s[0].v))} le ${esc(shortD(s[0].t))}) : la courbe apparaîtra dès la deuxième.</p>`}</div>`).join('')
+  const ref = whoOK();
+  $('#growthCharts').innerHTML = list.length ? list.map(([m, s]) => `<div class="gchart"><h3>${GM[m].t}</h3>${ref ? `<p class="note" style="margin:0 0 4px">${esc(pctText(m, s[s.length - 1]))}</p>` : ''}${s.length > 1 || ref ? `<div class="gfig" id="gf-${m}"></div>` : `<p class="note" style="margin:0">Une seule mesure (${esc(GM[m].u(s[0].v))} le ${esc(shortD(s[0].t))}) : la courbe apparaîtra dès la deuxième.</p>`}</div>`).join('')
     : '<div class="empty" style="margin-top:12px">Aucune mesure. Ajoutez le poids et la taille de naissance dans la fiche, puis chaque pesée (ONE, pédiatre).</div>';
-  for (const [m, s] of list) if (s.length > 1) drawLine($('#gf-' + m), s, GM[m].u);
+  if (list.length && ref) $('#growthCharts').insertAdjacentHTML('beforeend', '<p class="note">Lignes grises : courbes de croissance de l\'OMS pour les garçons (P3, P15, P50, P85, P97). Ce qui compte surtout, c\'est que la courbe d\'Eli suive régulièrement sa ligne ; parlez-en au pédiatre ou à l\'ONE en cas de doute.</p>'.replace('d\'Eli', deName()));
+  for (const [m, s] of list) if (s.length > 1 || ref) drawLine($('#gf-' + m), s, GM[m].u, ref ? m : null);
   $('#growthList').innerHTML = S.growth.length ? S.growth.slice().reverse().map(r => {
     const d = new Date(r.measured_on + 'T12:00');
     const vals = [r.weight_g != null && GM.weight.u(r.weight_g), r.length_cm != null && GM.length.u(r.length_cm), r.head_cm != null && 'crâne ' + GM.head.u(r.head_cm)].filter(Boolean).join(' · ');
@@ -564,19 +567,31 @@ function renderGrowth() {
   }).join('') : '<li class="empty" style="display:block">Aucune mesure notée.</li>';
 }
 // Courbe d'une seule mesure, dessinée à la taille réelle du cadre ; toucher ou survoler affiche la valeur.
-function drawLine(fig, pts, fmt) {
+function drawLine(fig, pts, fmt, refKey) {
   const draw = () => {
-    const W = fig.clientWidth, H = fig.clientHeight, L = 48, R = 18, T = 26, B = 26;
+    const W = fig.clientWidth, H = fig.clientHeight, L = 48, R = refKey ? 36 : 18, T = 26, B = 26;
     if (!W) return;
-    const t0 = pts[0].t, t1 = Math.max(pts[pts.length - 1].t, t0 + 7 * 864e5);
-    let lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
-    const pad0 = (hi - lo) * .15 || hi * .05; lo -= pad0; hi += pad0;
-    const step = niceStep((hi - lo) / 3); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+    const birth = refKey ? birthT() : null;
+    const t0 = refKey ? Math.min(birth, pts[0].t) : pts[0].t;
+    const t1 = refKey ? Math.max(pts[pts.length - 1].t, Date.now(), t0 + 30 * 864e5) + 7 * 864e5 : Math.max(pts[pts.length - 1].t, t0 + 7 * 864e5);
+    // Courbes OMS échantillonnées sur la période affichée
+    const refs = refKey ? Object.entries(ZP).map(([name, z]) => ({ name, pts: Array.from({ length: 41 }, (_, i) => { const t = t0 + (t1 - t0) * i / 40; return { t, v: whoVal(refKey, (t - birth) / 864e5, z) } }) })) : [];
+    const all = pts.map(p => p.v).concat(...refs.map(r => r.pts.map(p => p.v)));
+    let lo = Math.min(...all), hi = Math.max(...all);
+    const pad0 = (hi - lo) * (refKey ? .04 : .15) || hi * .05; lo -= pad0; hi += pad0;
+    const step = niceStep((hi - lo) / 4);
+    if (!refKey) { lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step }
     const x = t => L + (t - t0) / (t1 - t0) * (W - L - R), y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
     let s = '';
-    for (let v = lo; v <= hi + step / 2; v += step) s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${esc(num(v, step < 1 ? 1 : 0))}</text>`;
+    for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${esc(num(v, step < 1 ? 1 : 0))}</text>`;
     const nx = W < 360 ? 2 : 3;
     for (let i = 0; i <= nx; i++) { const t = t0 + (t1 - t0) * i / nx; s += `<text class="ax" x="${x(t)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === nx ? 'end' : 'middle'}">${esc(shortD(t))}</text>` }
+    let lastY = [];
+    for (const r of refs) {
+      s += `<path class="ref${r.name === 'P50' ? ' mid' : ''}" d="${r.pts.map((p, i) => (i ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.v).toFixed(1)).join('')}"/>`;
+      const ly = y(r.pts[r.pts.length - 1].v);
+      if (lastY.every(v => Math.abs(v - ly) > 12)) { s += `<text class="ax" x="${W - R + 4}" y="${ly + 4}">${r.name}</text>`; lastY.push(ly) }
+    }
     s += `<path class="ln" d="${pts.map((p, i) => (i ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.v).toFixed(1)).join('')}"/>`;
     s += pts.map(p => `<circle class="pt" cx="${x(p.t)}" cy="${y(p.v)}" r="4"/>`).join('');
     const last = pts[pts.length - 1];
@@ -589,7 +604,8 @@ function drawLine(fig, pts, fmt) {
       const p = pts.reduce((a, b) => Math.abs(x(b.t) - mx) < Math.abs(x(a.t) - mx) ? b : a);
       const i = pts.indexOf(p), prev = pts[i - 1];
       const delta = prev ? ` <small>${p.v - prev.v >= 0 ? '+' : '−'}${esc(fmt(Math.abs(p.v - prev.v)))} depuis le ${esc(shortD(prev.t))}</small>` : '';
-      tip.innerHTML = `${esc(shortD(p.t))} · ${esc(fmt(p.v))}${p.lab ? ' · ' + esc(p.lab) : ''}${delta}`;
+      const pc = refKey ? ` <small>${esc(pctShort(whoZ(refKey, (p.t - birthT()) / 864e5, p.v)))}</small>` : '';
+      tip.innerHTML = `${esc(shortD(p.t))} · ${esc(fmt(p.v))}${p.lab ? ' · ' + esc(p.lab) : ''}${delta}${pc}`;
       tip.hidden = false; tip.style.left = Math.max(80, Math.min(W - 80, x(p.t))) + 'px'; tip.style.top = Math.max(0, y(p.v) - 58) + 'px';
       cx.setAttribute('x1', x(p.t)); cx.setAttribute('x2', x(p.t)); cx.setAttribute('visibility', 'visible');
     };
@@ -597,6 +613,25 @@ function drawLine(fig, pts, fmt) {
     fig.onpointerleave = () => { tip.hidden = true; cx.setAttribute('visibility', 'hidden') };
   };
   const ro = new ResizeObserver(draw); ro.observe(fig); charts.push(ro);
+}
+// Courbes OMS (garçons, 0-24 mois) : interpolation des paramètres LMS mensuels.
+const deName = () => { const n = S.settings.name; return !n ? 'de bébé' : (/^[aeiouyhàâéèêëîïôöûü]/i.test(n) ? 'd\'' : 'de ') + esc(n) };
+const ZP = { P3: -1.8808, P15: -1.0364, P50: 0, P85: 1.0364, P97: 1.8808 };
+const whoOK = () => S.profile.sex === 'M' && !!S.profile.birthDate && !!window.WHO_BOYS;
+const birthT = () => Date.parse(S.profile.birthDate + 'T' + (S.profile.birthTime || '12:00'));
+function lms(m, days) {
+  const tb = window.WHO_BOYS[m], mo = Math.max(0, Math.min(24, days / 30.4375)), i = Math.min(23, Math.floor(mo)), f = mo - i;
+  return [1, 2, 3].map(k => tb[i][k] + (tb[i + 1][k] - tb[i][k]) * f);
+}
+const SCALE = { weight: 1000, length: 1, head: 1 };
+function whoVal(m, days, z) { const [L, M, Sg] = lms(m, days); return (L ? M * Math.pow(1 + L * Sg * z, 1 / L) : M * Math.exp(Sg * z)) * SCALE[m] }
+function whoZ(m, days, v) { const [L, M, Sg] = lms(m, days), r = v / SCALE[m] / M; return L ? (Math.pow(r, L) - 1) / (L * Sg) : Math.log(r) / Sg }
+function phi(z) { const t = 1 / (1 + .2316419 * Math.abs(z)), d = .3989423 * Math.exp(-z * z / 2), p = d * t * (.3193815 + t * (-.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p }
+function pctShort(z) { const p = Math.round(phi(z) * 100); return p < 1 ? 'sous le 1er percentile' : p > 99 ? 'au-dessus du 99e percentile' : (p === 1 ? '1er' : p + 'e') + ' percentile' }
+function pctText(m, pt) {
+  const days = (pt.t - birthT()) / 864e5;
+  if (days < 0 || days > 731) return 'Courbes OMS disponibles jusqu\'à 2 ans.';
+  return 'Dernière mesure (' + GM[m].u(pt.v) + ') : environ ' + pctShort(whoZ(m, days, pt.v)) + ' selon l\'OMS.';
 }
 function niceStep(raw) { const p = 10 ** Math.floor(Math.log10(raw || 1)), n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p }
 function openGrowth(r) {

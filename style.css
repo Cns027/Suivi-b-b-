@@ -170,3 +170,5 @@ textarea{font:16px Nunito,sans-serif;color:var(--ink);background:var(--bg);borde
 .tip small{display:block;font-weight:400;opacity:.8}
 .tip[hidden]{display:none}
 .gdet{margin-top:16px}.gdet summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;color:var(--deep)}
+.gfig .ref{fill:none;stroke:var(--soft);stroke-width:1;opacity:.45}
+.gfig .ref.mid{stroke-width:1.5;opacity:.7;stroke-dasharray:5 4}
