@@ -193,6 +193,15 @@ function render() {
   $('#sBib').textContent = bibs.length;
   $('#sPipi').textContent = cou.filter(e => e.kind !== 'caca').length;
   $('#sCaca').textContent = cou.filter(e => e.kind !== 'pipi').length;
+  const ap = appert(), apEl = $('#appert');
+  apEl.hidden = !ap;
+  if (ap) {
+    const drunk = bibs.reduce((s, e) => s + (+e.ml || 0), 0), pc = Math.round(drunk / ap.ml * 100);
+    $('#apTxt').textContent = 'Repère d\'Appert : ';
+    $('#apVal').textContent = drunk + ' / ' + ap.ml + ' ml (' + pc + ' %)';
+    $('#apFill').style.width = Math.min(100, pc) + '%';
+    $('#apSub').textContent = '250 + ' + num(ap.w, 0) + ' g ÷ 10' + (ap.per ? ' · environ ' + ap.per + ' ml par biberon si ' + ap.n + ' biberons par jour' : '') + ' · poids du ' + shortD(ap.t) + (S.profile.birthDate && Date.now() - birthT() < 14 * 864e5 ? '. Les 2 premières semaines, les quantités augmentent progressivement : ce repère n\'est pas encore un objectif.' : '');
+  }
   const lb = lastOf('bib'), iv = +S.settings.interval;
   if (lb) { $('#since').textContent = dur(Date.now() - lb.t); $('#sinceTxt').textContent = 'depuis le dernier biberon (' + lb.ml + ' ml à ' + hm(lb.t) + ')' + (iv ? ' · prochain vers ' + hm(lb.t + iv * 3600000) : '') }
   else { $('#since').textContent = '—'; $('#sinceTxt').textContent = 'Aucun biberon noté pour l\'instant' }
@@ -257,11 +266,11 @@ function weekDays() {
   }
   return out;
 }
-function bars(title, days, val, txt, wide) {
-  const max = Math.max(1, ...days.map(val));
-  return `<div class="chart"><h3>${title}</h3><div class="bars">${days.map(d => {
+function bars(title, days, val, txt, wide, ref, refNote) {
+  const max = Math.max(1, ref || 0, ...days.map(val));
+  return `<div class="chart"><h3>${title}</h3>${refNote ? `<p class="note" style="margin:-4px 0 8px">${refNote}</p>` : ''}<div class="bars">${days.map(d => {
     const v = val(d);
-    return `<div class="bar"${wide ? ' style="grid-template-columns:var(--lw,76px) minmax(0,1fr) 140px"' : ''} title="${esc(d.lab)} : ${esc(txt(d))}"><span class="lab${d.today ? ' now' : ''}">${esc(d.lab)}</span><div class="track"><div class="fill${d.today ? ' part' : ''}" style="width:${v ? Math.max(2, v / max * 100) : 0}%"></div></div><span class="val">${txt(d)}</span></div>`
+    return `<div class="bar"${wide ? ' style="grid-template-columns:var(--lw,76px) minmax(0,1fr) 140px"' : ''} title="${esc(d.lab)} : ${esc(txt(d))}"><span class="lab${d.today ? ' now' : ''}">${esc(d.lab)}</span><div class="track"><div class="fill${d.today ? ' part' : ''}" style="width:${v ? Math.max(2, v / max * 100) : 0}%"></div>${ref ? `<i class="refmark" style="left:${ref / max * 100}%"></i>` : ''}</div><span class="val">${txt(d)}</span></div>`
   }).join('')}</div></div>`;
 }
 function renderWeek() {
@@ -275,7 +284,7 @@ function renderWeek() {
   if (!days.some(d => d.any)) { $('#wkCharts').innerHTML = '<div class="empty" style="margin-top:14px">Pas encore de données sur ces 7 jours.</div>'; return }
   const temps = days.filter(d => d.tn);
   $('#wkCharts').innerHTML =
-    bars('Lait bu par jour', days, d => d.ml, d => d.ml ? `${d.ml} ml <small>· ${d.nb} bib.</small>` : '—') +
+    bars('Lait bu par jour', days, d => d.ml, d => d.ml ? `${d.ml} ml <small>· ${d.nb} bib.</small>` : '—', false, appert() && appert().ml, appert() ? `Trait vertical : repère d'Appert, environ ${appert().ml} ml par jour pour ${esc(num(appert().w, 0))} g.` : '') +
     bars('Couches par jour', days, d => d.pipi + d.caca, d => d.pipi + d.caca ? `${d.pipi} pipi${d.pipi > 1 ? 's' : ''} · ${d.caca} caca${d.caca > 1 ? 's' : ''}` : '—', true) +
     `<div class="chart"><h3>Température</h3>${temps.length ? `<ul class="temps">${temps.map(d => `<li><span>${esc(d.lab)}</span><span class="${d.tmax >= FEVER ? 'hot' : ''}">${d.tn > 1 ? fmtT(d.tmin) + ' – ' : ''}${fmtT(d.tmax)}${d.tmax >= FEVER ? ' · fièvre' : ''} <small>(${d.tn} relevé${d.tn > 1 ? 's' : ''})</small></span></li>`).join('')}</ul>` : '<p class="note">Aucune température notée cette semaine.</p>'}</div>`;
 }
@@ -535,6 +544,15 @@ document.addEventListener('click', e => {
   const d = e.target.closest('[data-vdel]'); if (d) delVac(d.dataset.vdel);
 });
 
+/* ---------- repère d'Appert ---------- */
+// Quantité de lait indicative par 24 h : 250 ml + poids (g) / 10, plafonnée à 1 litre. Poids : dernière mesure connue.
+function appert() {
+  const w = series('weight'); if (!w.length) return null;
+  const last = w[w.length - 1], ml = Math.min(1000, Math.round(250 + last.v / 10));
+  const iv = +S.settings.interval, n = iv ? Math.round(24 / iv) : 0;
+  return { w: last.v, t: last.t, ml, n, per: n ? Math.round(ml / n / 5) * 5 : 0 };
+}
+
 /* ---------- poids et taille ---------- */
 S.growth = [];
 const num = (v, d = 1) => (+v).toLocaleString('fr-BE', { maximumFractionDigits: d });
@@ -543,7 +561,7 @@ const GM = { weight: { f: 'weight_g', p: 'weight', t: 'Poids', u: v => num(v, 0)
 async function loadGrowth() {
   const { data, error } = await sb.from('growth').select('*').order('measured_on');
   if (error) return;
-  S.growth = data; if (S.tab === 'fiche') renderGrowth();
+  S.growth = data; render(); if (S.tab === 'fiche') renderGrowth();
 }
 // Points d'une mesure : mesures de naissance de la fiche, puis les mesures notées.
 function series(m) {

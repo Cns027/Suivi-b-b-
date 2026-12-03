@@ -172,3 +172,14 @@ textarea{font:16px Nunito,sans-serif;color:var(--ink);background:var(--bg);borde
 .gdet{margin-top:16px}.gdet summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;color:var(--deep)}
 .gfig .ref{fill:none;stroke:var(--soft);stroke-width:1;opacity:.45}
 .gfig .ref.mid{stroke-width:1.5;opacity:.7;stroke-dasharray:5 4}
+/* Repère d'Appert */
+.appert{margin:0 0 4px;padding:10px 12px;border-radius:14px;background:light-dark(rgba(255,255,255,.5),rgba(255,255,255,.06));margin-top:8px}
+.ap-txt{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:15px}
+.ap-txt b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ap-bar{height:10px;border-radius:99px;background:light-dark(rgba(58,59,47,.12),rgba(255,255,255,.1));margin:6px 0 4px;overflow:hidden}
+.ap-bar div{height:100%;background:var(--deep);border-radius:99px;transition:width .3s}
+.appert small{display:block;font-size:13px;opacity:.8}
+.appert[hidden]{display:none}
+.bar .track{position:relative}
+.refmark{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--coral);background:light-dark(#b0563b,#e7a48c);border-radius:1px}
+@media(prefers-reduced-motion:reduce){.ap-bar div{transition:none}}
