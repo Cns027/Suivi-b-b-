@@ -313,3 +313,6 @@ body.multi .pageh{padding-top:16px}
 .brow{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .brow .tag{margin-left:auto}
 .btn.sm{min-height:36px;padding:0 12px;font-size:14px;margin-left:auto}
+.btn.danger{background:light-dark(#a8432a,#c4644a);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.brow .del{margin-left:0}

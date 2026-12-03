@@ -113,7 +113,7 @@ function renderBabyBar() {
   bar.hidden = !multi; document.body.classList.toggle('multi', multi);
   bar.innerHTML = S.babies.map(b => `<button data-baby="${esc(b.id)}" aria-pressed="${b.id === S.bid}">${esc(b.name || 'Bébé')}</button>`).join('');
   const bl = $('#babyList');
-  if (bl) bl.innerHTML = S.babies.map(b => `<div class="brow"><b>${esc(b.name || 'Bébé')}</b><span class="note" style="margin:0">${esc(ageText(b.profile || {}))}</span>${b.id === S.bid ? '<span class="tag ok">Affiché</span>' : `<button class="btn ghost sm" data-baby="${esc(b.id)}">Afficher</button>`}</div>`).join('');
+  if (bl) bl.innerHTML = S.babies.map(b => `<div class="brow"><b>${esc(b.name || 'Bébé')}</b><span class="note" style="margin:0">${esc(ageText(b.profile || {}))}</span>${b.id === S.bid ? '<span class="tag ok">Affiché</span>' : `<button class="btn ghost sm" data-baby="${esc(b.id)}">Afficher</button>`}${multi ? `<button class="del" data-bdel="${esc(b.id)}" aria-label="Retirer ${esc(b.name || 'ce bébé')}">×</button>` : ''}</div>`).join('');
 }
 function switchBaby(id) {
   if (id === S.bid || !S.babies.some(b => b.id === id)) return;
@@ -130,6 +130,25 @@ function openBaby() {
   <p class="note" style="margin:0">Chaque bébé a son propre journal, ses courbes, son agenda, sa fiche et ses rappels. Les pastilles en haut de l'écran permettent de passer de l'un à l'autre.</p>
   <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Ajouter</button></div>`;
   sheet.onclick = null; sheet.oninput = null; sheet.dataset.kind = 'baby'; sheet.get = () => ({}); showDlg();
+}
+function openDelBaby(id) {
+  const b = S.babies.find(x => x.id === id); if (!b) return;
+  const n = b.name || 'Bébé';
+  sheet.innerHTML = `<h2>Retirer ${esc(n)} ?</h2>
+  <p style="margin:0">Tout ce qui concerne ${esc(n)} sera effacé définitivement, sur vos deux téléphones : journal, courbes, agenda, questions, fiche, vaccins, premières fois et rappels. Ce n'est pas possible d'annuler.</p>
+  <label class="f">Pour confirmer, écrivez le prénom<input name="confirm" autocomplete="off" placeholder="${esc(n)}"></label>
+  <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn danger" value="ok" disabled>Retirer définitivement</button></div>`;
+  const ok = sheet.querySelector('[value=ok]');
+  sheet.oninput = () => { ok.disabled = sheet.querySelector('[name=confirm]').value.trim().toLowerCase() !== n.toLowerCase() };
+  sheet.onclick = null; sheet.dataset.kind = 'delbaby'; sheet.get = () => ({ id }); showDlg();
+}
+async function delBaby() {
+  const { id } = sheet.get(), b = S.babies.find(x => x.id === id); if (!b || S.babies.length < 2) return;
+  const { error } = await sb.from('babies').delete().eq('id', id);
+  if (error) return toast('Suppression impossible : ' + frErr(error));
+  S.babies = S.babies.filter(x => x.id !== id);
+  toast((b.name || 'Bébé') + ' a été retiré' + (b.profile && b.profile.sex === 'F' ? 'e' : ''));
+  if (S.bid === id) { S.bid = ''; switchBaby(S.babies[0].id) } else renderBabyBar();
 }
 async function saveBaby() {
   const f = new FormData(sheet), name = String(f.get('bname') || '').trim(); if (!name) return;
@@ -539,7 +558,8 @@ function termText(p) {
   const g = gaDays(p); if (g === null) return '';
   const diff = 280 - g, sa = Math.floor(g / 7) + ' SA' + (g % 7 ? ' + ' + (g % 7) + ' j' : '');
   const rel = diff === 0 ? 'le jour du terme' : diff > 0 ? diff + ' jour' + (diff > 1 ? 's' : '') + ' avant le terme' : -diff + ' jour' + (diff < -1 ? 's' : '') + ' après le terme';
-  return 'Né à ' + sa + ', ' + rel + (g < 259 ? ' (prématuré)' : '');
+  const e = p.sex === 'F' ? 'e' : '';
+  return 'Né' + e + ' à ' + sa + ', ' + rel + (g < 259 ? ' (prématuré' + e + ')' : '');
 }
 function corrText(p) {
   const g = gaDays(p); if (g === null || g >= 259) return '';
@@ -585,7 +605,7 @@ function openFiche() {
   ${f('lastName', 'Nom', 'maxlength="50"')}
   <div class="split">${f('birthDate', 'Date de naissance', 'type="date"')}${f('birthTime', 'Heure', 'type="time"')}</div>
   ${f('dueDate', 'Date du terme prévu', 'type="date"')}
-  <label class="f">Sexe (pour les courbes de croissance)<select name="sex"><option value="M"${p.sex === 'M' ? ' selected' : ''}>Garçon</option><option value=""${p.sex !== 'M' ? ' selected' : ''}>Non précisé</option></select></label>
+  <label class="f">Sexe (pour les courbes de croissance)<select name="sex"><option value="M"${p.sex === 'M' ? ' selected' : ''}>Garçon</option><option value="F"${p.sex === 'F' ? ' selected' : ''}>Fille</option><option value=""${!p.sex ? ' selected' : ''}>Non précisé</option></select></label>
   <label class="f">Groupe sanguin<select name="blood">${BLOOD.map(b => `<option value="${b}"${b === (p.blood || '') ? ' selected' : ''}>${b || 'Pas encore connu'}</option>`).join('')}</select></label>
   <div class="split">${f('weight', 'Poids (g)', 'inputmode="numeric" maxlength="5" placeholder="3250"')}${f('length', 'Taille (cm)', 'inputmode="decimal" maxlength="5" placeholder="50"')}${f('head', 'Crâne (cm)', 'inputmode="decimal" maxlength="5" placeholder="35"')}</div>
   ${f('maternity', 'Lieu de naissance', 'maxlength="100" placeholder="Ex. maternité, hôpital"')}
@@ -807,7 +827,7 @@ function renderGrowth() {
   const ref = whoOK();
   $('#growthCharts').innerHTML = list.length ? list.map(([m, s]) => `<div class="gchart"><h3>${GM[m].t}</h3>${ref ? `<p class="note" style="margin:0 0 4px">${esc(pctText(m, s[s.length - 1]))}</p>` : ''}${s.length > 1 || ref ? `<div class="gfig" id="gf-${m}"></div>` : `<p class="note" style="margin:0">Une seule mesure (${esc(GM[m].u(s[0].v))} le ${esc(shortD(s[0].t))}) : la courbe apparaîtra dès la deuxième.</p>`}</div>`).join('')
     : '<div class="empty" style="margin-top:12px">Aucune mesure. Ajoutez le poids et la taille de naissance dans la fiche, puis chaque pesée (ONE, pédiatre).</div>';
-  if (list.length && ref) $('#growthCharts').insertAdjacentHTML('beforeend', '<p class="note">Lignes grises : courbes de croissance de l\'OMS pour les garçons (P3, P15, P50, P85, P97). Ce qui compte surtout, c\'est que la courbe d\'Eli suive régulièrement sa ligne ; parlez-en au pédiatre ou à l\'ONE en cas de doute.</p>'.replace('d\'Eli', deName()));
+  if (list.length && ref) $('#growthCharts').insertAdjacentHTML('beforeend', '<p class="note">Lignes grises : courbes de croissance de l\'OMS pour les ' + (S.profile.sex === 'F' ? 'filles' : 'garçons') + ' (P3, P15, P50, P85, P97). Ce qui compte surtout, c\'est que la courbe d\'Eli suive régulièrement sa ligne ; parlez-en au pédiatre ou à l\'ONE en cas de doute.</p>'.replace('d\'Eli', deName()));
   for (const [m, s] of list) if (s.length > 1 || ref) drawLine($('#gf-' + m), s, GM[m].u, ref ? m : null);
   $('#growthList').innerHTML = S.growth.length ? S.growth.slice().reverse().map(r => {
     const d = new Date(r.measured_on + 'T12:00');
@@ -865,13 +885,14 @@ function drawLine(fig, pts, fmt, refKey) {
   };
   const ro = new ResizeObserver(draw); ro.observe(fig); charts.push(ro);
 }
-// Courbes OMS (garçons, 0-24 mois) : interpolation des paramètres LMS mensuels.
+// Courbes OMS (garçons et filles, 0-24 mois) : interpolation des paramètres LMS mensuels.
 const deName = () => { const n = S.settings.name; return !n ? 'de bébé' : (/^[aeiouyhàâéèêëîïôöûü]/i.test(n) ? 'd\'' : 'de ') + esc(n) };
 const ZP = { P3: -1.8808, P15: -1.0364, P50: 0, P85: 1.0364, P97: 1.8808 };
-const whoOK = () => S.profile.sex === 'M' && !!S.profile.birthDate && !!window.WHO_BOYS;
+const whoTab = () => S.profile.sex === 'F' ? window.WHO_GIRLS : S.profile.sex === 'M' ? window.WHO_BOYS : null;
+const whoOK = () => !!S.profile.birthDate && !!whoTab();
 const birthT = () => Date.parse(S.profile.birthDate + 'T' + (S.profile.birthTime || '12:00'));
 function lms(m, days) {
-  const tb = window.WHO_BOYS[m], mo = Math.max(0, Math.min(24, days / 30.4375)), i = Math.min(23, Math.floor(mo)), f = mo - i;
+  const tb = whoTab()[m], mo = Math.max(0, Math.min(24, days / 30.4375)), i = Math.min(23, Math.floor(mo)), f = mo - i;
   return [1, 2, 3].map(k => tb[i][k] + (tb[i + 1][k] - tb[i][k]) * f);
 }
 const SCALE = { weight: 1000, length: 1, head: 1 };
@@ -1006,6 +1027,7 @@ dlg.addEventListener('close', () => {
     if (dlg.returnValue === 'ok') { const f = new FormData(sheet), n = String(f.get('rname') || '').trim(); if (n) { S.settings.reminders = [...(S.settings.reminders || []), { id: 'r' + Date.now().toString(36), name: n, time: f.get('rtime') }]; saveSettings(); toast('Rappel ajouté') } }
     dlg.returnValue = ''; return;
   }
+  if (sheet.dataset.kind === 'delbaby') { if (dlg.returnValue === 'ok') delBaby(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'baby') { if (dlg.returnValue === 'ok') saveBaby(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'fiche') { if (dlg.returnValue === 'ok') saveFiche(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'gro') { saveGrowth(dlg.returnValue); dlg.returnValue = ''; return }
@@ -1028,6 +1050,7 @@ $('#undo').onclick = () => { undoFn && undoFn(); $('#toast').hidden = true };
 document.addEventListener('click', e => {
   const bb = e.target.closest('[data-baby]'); if (bb) { switchBaby(bb.dataset.baby); return }
   if (e.target.closest('#addBaby')) return openBaby();
+  const bd = e.target.closest('[data-bdel]'); if (bd) return openDelBaby(bd.dataset.bdel);
   const bo = e.target.closest('[data-binok]'); if (bo) { localStorage.setItem('binOk', bo.dataset.binok); render(); return }
   const o = e.target.closest('[data-open]'); if (o) { S.stampOff = o.closest('#vLog') ? S.offset : 0; return open(o.dataset.open) }
   const gt = e.target.closest('[data-go]'); if (gt) { const [t, f] = gt.dataset.go.split(':'); if (t === 'log') { S.filter = f || 'all'; if (S.offset) { S.offset = 0; loadEvents() } } if (t === 'charts') S.sub = f || 'gro'; return setTab(t) }
