@@ -21,7 +21,6 @@
 <symbol id="i-bib" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4M10.5 2v2.5M13.5 2v2.5"/><path d="M8.5 7.5c0-1.7 1.6-3 3.5-3s3.5 1.3 3.5 3"/><rect x="7.5" y="7.5" width="9" height="14" rx="2.5"/><path d="M7.5 12h3M7.5 15.5h3"/></symbol>
 <symbol id="i-cou" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18v3a9 9 0 0 1-18 0z"/><path d="M7 7v3M17 7v3"/></symbol>
 <symbol id="i-vit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3 4 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-7 6-11z"/></symbol>
-<symbol id="i-slp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
 <symbol id="i-rdv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
 <symbol id="i-tmp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v8"/></symbol>
 </svg>
@@ -71,12 +70,10 @@
   <div class="top"><h1 id="title">Suivi de bébé</h1>
    <div class="nav"><button id="prev" aria-label="Jour précédent">‹</button><span id="day">Aujourd'hui</span><button id="next" aria-label="Jour suivant">›</button></div></div>
   <div class="status"><span class="big" id="since">—</span><span class="sub" id="sinceTxt">Aucun biberon noté pour l'instant</span></div>
-  <div class="sleepbar" id="sleepBar" hidden><span><svg><use href="#i-slp"/></svg><b id="sleepTxt"></b></span><button id="wake">Réveillé</button></div>
   <div class="temp" id="temp" hidden></div>
   <div class="stats">
    <div class="stat"><b id="sMl">0 ml</b><small>bus ce jour</small></div>
    <div class="stat"><b id="sBib">0</b><small>biberons</small></div>
-   <div class="stat"><b id="sSlp">0 h</b><small>de sommeil</small></div>
    <div class="stat"><b id="sPipi">0</b><small>pipis</small></div>
    <div class="stat"><b id="sCaca">0</b><small>cacas</small></div>
   </div>
@@ -89,7 +86,6 @@
  <div id="viewDay">
  <div class="actions">
   <button class="act a-bib" data-open="bib"><svg><use href="#i-bib"/></svg>Biberon</button>
-  <button class="act a-slp" data-open="slp" id="actSlp"><svg><use href="#i-slp"/></svg><span>Sommeil</span></button>
   <button class="act a-cou" data-open="cou"><svg><use href="#i-cou"/></svg>Couche</button>
   <button class="act a-vit" data-open="vit"><svg><use href="#i-vit"/></svg>Vitamine</button>
   <button class="act a-tmp" data-open="tmp"><svg><use href="#i-tmp"/></svg>Température</button>
@@ -130,6 +126,10 @@
   <section>
    <div class="wkhead"><h2 style="margin:0">Fiche de bébé</h2><div class="split" style="flex:0 1 auto"><button class="btn ghost" id="copyFiche">Copier</button><button class="btn" id="editFiche">Modifier</button></div></div>
    <div id="ficheCard"></div>
+   <div class="wkhead" style="padding-top:26px"><h2 style="margin:0">Poids et taille</h2><button class="btn" id="addGrowth">Ajouter une mesure</button></div>
+   <div class="avg" id="growthSum"></div>
+   <div id="growthCharts"></div>
+   <details class="gdet"><summary>Toutes les mesures</summary><ul class="rdvs" id="growthList"></ul></details>
    <div class="wkhead" style="padding-top:26px"><h2 style="margin:0">Vaccins reçus</h2><button class="btn" id="addVac">Ajouter</button></div>
    <ul class="rdvs" id="vacList"></ul>
    <h2 style="margin-top:28px">Numéros utiles en Belgique</h2>

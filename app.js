@@ -5,7 +5,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const pad = n => String(n).padStart(2, '0');
 const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) };
-const COL = { bib: 'var(--coral)', cou: 'var(--sage)', vit: 'var(--vit)', tmp: 'var(--tmp)', slp: 'var(--slp)' };
+const COL = { bib: 'var(--coral)', cou: 'var(--sage)', vit: 'var(--vit)', tmp: 'var(--tmp)' };
 const DIAPER = { pipi: 'Pipi', caca: 'Caca', both: 'Pipi + caca' };
 const fmtT = v => (+v).toFixed(1).replace('.', ',') + ' °C';
 const FEVER = 38;
@@ -149,15 +149,16 @@ function startApp() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, reload)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, () => loadRdv())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'vaccines' }, () => loadVac())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'growth' }, () => loadGrowth())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => loadMembers().then(render))
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'family' }, p => { S.settings = { ...S.settings, ...p.new.settings }; S.profile = p.new.profile || S.profile; render(); if (S.tab === 'fiche') renderFiche() })
     .subscribe();
-  loadEvents(); loadRdv(); loadVac(); updateNotifUI();
+  loadEvents(); loadRdv(); loadVac(); loadGrowth(); updateNotifUI();
   $('#who').textContent = 'Connecté avec ' + (S.user.email || '');
   setInterval(() => { render(); if (S.tab === 'week') renderWeek() }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadFamily().then(render).catch(() => { }); loadEvents() } });
 }
-const evs = k => S.list.filter(e => key(new Date(e.t)) === k).sort((a, b) => a.t - b.t);
+const evs = k => S.list.filter(e => e.type !== 'slp' && key(new Date(e.t)) === k).sort((a, b) => a.t - b.t);
 async function addEvent(ev) {
   const row = { ...ev, t: new Date(ev.t).toISOString(), t_end: ev.t_end ? new Date(ev.t_end).toISOString() : null };
   const { error } = await sb.from('events').insert(row);
@@ -182,20 +183,8 @@ const setSync = t => { $('#sync').textContent = t };
 /* ---------- affichage ---------- */
 function lastOf(type) { const all = [...evs(key(dayDate(-1))), ...evs(key(dayDate(0)))].filter(e => e.type === type); return all[all.length - 1] }
 function dur(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + pad(m % 60) }
-// Sommeil : durée passée à dormir pendant une journée donnée (siestes à cheval sur minuit comptées pour leur part).
-function sleepMs(list, o) {
-  const a = startOf(o).getTime(), b = startOf(o + 1).getTime();
-  return list.filter(e => e.type === 'slp').reduce((s, e) => s + Math.max(0, Math.min(e.t_end || Date.now(), b) - Math.max(e.t, a)), 0);
-}
-const hmDur = ms => { const m = Math.round(ms / 60000); return Math.floor(m / 60) + ' h ' + pad(m % 60) };
-const sleeping = () => S.list.filter(e => e.type === 'slp' && !e.t_end).sort((a, b) => b.t - a.t)[0];
 function render() {
   const k = key(dayDate(S.offset)), list = evs(k);
-  $('#sSlp').textContent = hmDur(sleepMs(S.list, S.offset));
-  const zz = sleeping();
-  $('#sleepBar').hidden = !zz;
-  if (zz) $('#sleepTxt').textContent = 'Dort depuis ' + dur(Date.now() - zz.t) + ' (' + hm(zz.t) + ')';
-  $('#actSlp span').textContent = zz ? 'Réveil' : 'Sommeil';
   $('#title').textContent = S.settings.name ? 'Suivi de ' + S.settings.name : 'Suivi de bébé';
   $('#day').textContent = S.offset === 0 ? 'Aujourd\'hui' : S.offset === -1 ? 'Hier' : dayDate(S.offset).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' });
   $('#next').disabled = S.offset >= 0; $('#next').style.opacity = S.offset >= 0 ? .35 : 1;
@@ -211,8 +200,8 @@ function render() {
   if (lt) { te.hidden = false; const hot = +lt.c >= FEVER; te.className = 'temp' + (hot ? ' hot' : ''); te.textContent = (hot ? 'Fièvre : ' : 'Dernière température : ') + fmtT(lt.c) + ' à ' + hm(lt.t) + (hot ? ' — ' + FEVER_MSG : '') }
   else te.hidden = true;
   $('#log').innerHTML = list.length ? list.slice().reverse().map(e => {
-    const d = e.type === 'slp' ? (e.t_end ? hmDur(e.t_end - e.t) + ' (jusqu\'à ' + hm(e.t_end) + ')' : 'en cours') : e.type === 'bib' ? esc(e.ml) + ' ml' : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : esc(e.name || 'Vitamine');
-    const lbl = e.type === 'bib' ? 'Biberon' : e.type === 'cou' ? 'Change' : e.type === 'tmp' ? 'Température' : e.type === 'slp' ? 'Sommeil' : 'Vitamine';
+    const d = e.type === 'bib' ? esc(e.ml) + ' ml' : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : esc(e.name || 'Vitamine');
+    const lbl = e.type === 'bib' ? 'Biberon' : e.type === 'cou' ? 'Change' : e.type === 'tmp' ? 'Température' : 'Vitamine';
     const ini = S.members[e.created_by];
     return `<li><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
   }).join('') : '<li class="empty" style="display:block">Rien de noté ce jour-là. Utilisez les boutons ci-dessus.</li>';
@@ -261,7 +250,7 @@ function weekDays() {
     out.push({
       o, k, today: o === 0, any: l.length > 0,
       lab: o === 0 ? 'Aujourd\'hui' : dayDate(o).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric' }),
-      ml: bib.reduce((s, e) => s + (+e.ml || 0), 0), nb: bib.length, slp: sleepMs(S.week, o),
+      ml: bib.reduce((s, e) => s + (+e.ml || 0), 0), nb: bib.length,
       pipi: cou.filter(e => e.kind !== 'caca').length, caca: cou.filter(e => e.kind !== 'pipi').length,
       tmin: tmp.length ? Math.min(...tmp) : null, tmax: tmp.length ? Math.max(...tmp) : null, tn: tmp.length,
     });
@@ -278,16 +267,15 @@ function bars(title, days, val, txt, wide) {
 function renderWeek() {
   const days = weekDays(), full = days.filter(d => !d.today && d.any), n = full.length;
   const avg = f => n ? full.reduce((s, d) => s + f(d), 0) / n : null;
-  const a = { ml: avg(d => d.ml), nb: avg(d => d.nb), slp: avg(d => d.slp), cou: avg(d => d.pipi + d.caca) };
+  const a = { ml: avg(d => d.ml), nb: avg(d => d.nb), cou: avg(d => d.pipi + d.caca) };
   $('#wkAvg').innerHTML = n ? [
     [Math.round(a.ml) + ' ml', 'bus par jour'], [a.nb.toFixed(1).replace('.', ','), 'biberons par jour'],
-    [hmDur(a.slp), 'de sommeil par jour'], [a.cou.toFixed(1).replace('.', ','), 'couches par jour'],
+    [a.cou.toFixed(1).replace('.', ','), 'couches par jour'],
   ].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('') : '';
   if (!days.some(d => d.any)) { $('#wkCharts').innerHTML = '<div class="empty" style="margin-top:14px">Pas encore de données sur ces 7 jours.</div>'; return }
   const temps = days.filter(d => d.tn);
   $('#wkCharts').innerHTML =
     bars('Lait bu par jour', days, d => d.ml, d => d.ml ? `${d.ml} ml <small>· ${d.nb} bib.</small>` : '—') +
-    bars('Sommeil par jour', days, d => d.slp, d => d.slp ? hmDur(d.slp) : '—') +
     bars('Couches par jour', days, d => d.pipi + d.caca, d => d.pipi + d.caca ? `${d.pipi} pipi${d.pipi > 1 ? 's' : ''} · ${d.caca} caca${d.caca > 1 ? 's' : ''}` : '—', true) +
     `<div class="chart"><h3>Température</h3>${temps.length ? `<ul class="temps">${temps.map(d => `<li><span>${esc(d.lab)}</span><span class="${d.tmax >= FEVER ? 'hot' : ''}">${d.tn > 1 ? fmtT(d.tmin) + ' – ' : ''}${fmtT(d.tmax)}${d.tmax >= FEVER ? ' · fièvre' : ''} <small>(${d.tn} relevé${d.tn > 1 ? 's' : ''})</small></span></li>`).join('')}</ul>` : '<p class="note">Aucune température notée cette semaine.</p>'}</div>`;
 }
@@ -296,7 +284,7 @@ function weekText() {
   const lines = [`Résumé des 7 derniers jours — ${name}`, ''];
   for (const d of days) {
     if (!d.any) { lines.push(`${d.lab} : rien de noté`); continue }
-    const p = [`${d.ml} ml en ${d.nb} biberon${d.nb > 1 ? 's' : ''}`, `sommeil ${hmDur(d.slp)}`, `${d.pipi} pipi${d.pipi > 1 ? 's' : ''}, ${d.caca} caca${d.caca > 1 ? 's' : ''}`];
+    const p = [`${d.ml} ml en ${d.nb} biberon${d.nb > 1 ? 's' : ''}`, `${d.pipi} pipi${d.pipi > 1 ? 's' : ''}, ${d.caca} caca${d.caca > 1 ? 's' : ''}`];
     if (d.tn) p.push(`température ${d.tn > 1 ? fmtT(d.tmin) + ' à ' : ''}${fmtT(d.tmax)}`);
     lines.push(`${d.lab}${d.today ? ' (en cours)' : ''} : ${p.join(' · ')}`);
   }
@@ -441,6 +429,7 @@ function renderFiche() {
     <div class="what" data-vac="${esc(v.id)}"><b><span class="kind vk">${esc(v.name)}</span>${esc(v.dose || '')}</b><span>${[v.place, v.lot && 'lot ' + v.lot, v.note].filter(Boolean).map(esc).join(' · ')}</span></div>
     <button class="del" data-vdel="${esc(v.id)}" aria-label="Supprimer le vaccin">×</button></li>`
   }).join('') : '<li class="empty" style="display:block">Aucun vaccin noté. Ajoutez-les depuis le carnet de santé.</li>';
+  renderGrowth();
 }
 function openFiche() {
   const p = S.profile, v = k => esc(p[k] || '');
@@ -527,22 +516,133 @@ document.addEventListener('click', e => {
   const d = e.target.closest('[data-vdel]'); if (d) delVac(d.dataset.vdel);
 });
 
+/* ---------- poids et taille ---------- */
+S.growth = [];
+const num = (v, d = 1) => (+v).toLocaleString('fr-BE', { maximumFractionDigits: d });
+const shortD = t => new Date(t).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' });
+const GM = { weight: { f: 'weight_g', p: 'weight', t: 'Poids', u: v => num(v, 0) + ' g' }, length: { f: 'length_cm', p: 'length', t: 'Taille', u: v => num(v) + ' cm' }, head: { f: 'head_cm', p: 'head', t: 'Périmètre crânien', u: v => num(v) + ' cm' } };
+async function loadGrowth() {
+  const { data, error } = await sb.from('growth').select('*').order('measured_on');
+  if (error) return;
+  S.growth = data; if (S.tab === 'fiche') renderGrowth();
+}
+// Points d'une mesure : mesures de naissance de la fiche, puis les mesures notées.
+function series(m) {
+  const g = GM[m], pts = [], p = S.profile;
+  if (p.birthDate && p[g.p] && !S.growth.some(r => r.measured_on === p.birthDate && r[g.f] != null))
+    pts.push({ t: Date.parse(p.birthDate + 'T12:00'), v: +p[g.p], lab: 'Naissance' });
+  for (const r of S.growth) if (r[g.f] != null) pts.push({ t: Date.parse(r.measured_on + 'T12:00'), v: +r[g.f], lab: r.place || '' });
+  return pts.sort((a, b) => a.t - b.t);
+}
+const charts = [];
+function renderGrowth() {
+  const w = series('weight'), l = series('length'), hd = series('head');
+  const tiles = [];
+  if (w.length) {
+    const last = w[w.length - 1];
+    tiles.push([GM.weight.u(last.v), 'le ' + shortD(last.t)]);
+    if (w.length > 1) {
+      const prev = w[w.length - 2], days = (last.t - prev.t) / 864e5, diff = last.v - w[0].v;
+      tiles.push([(diff >= 0 ? '+' : '−') + num(Math.abs(diff), 0) + ' g', w[0].lab === 'Naissance' ? 'depuis la naissance' : 'depuis le ' + shortD(w[0].t)]);
+      if (days >= 1) { const r = (last.v - prev.v) / days; tiles.push([(r >= 0 ? '+' : '−') + num(Math.abs(r), 0) + ' g/j', 'depuis le ' + shortD(prev.t)]) }
+    }
+  }
+  if (l.length && tiles.length < 3) tiles.push([GM.length.u(l[l.length - 1].v), 'taille, le ' + shortD(l[l.length - 1].t)]);
+  $('#growthSum').innerHTML = tiles.slice(0, 3).map(([v, s]) => `<div><b>${esc(v)}</b><small>${esc(s)}</small></div>`).join('');
+  $('#growthSum').hidden = !tiles.length;
+  charts.forEach(c => c.disconnect()); charts.length = 0;
+  const list = [['weight', w], ['length', l], ['head', hd]].filter(([, s]) => s.length);
+  $('#growthCharts').innerHTML = list.length ? list.map(([m, s]) => `<div class="gchart"><h3>${GM[m].t}</h3>${s.length > 1 ? `<div class="gfig" id="gf-${m}"></div>` : `<p class="note" style="margin:0">Une seule mesure (${esc(GM[m].u(s[0].v))} le ${esc(shortD(s[0].t))}) : la courbe apparaîtra dès la deuxième.</p>`}</div>`).join('')
+    : '<div class="empty" style="margin-top:12px">Aucune mesure. Ajoutez le poids et la taille de naissance dans la fiche, puis chaque pesée (ONE, pédiatre).</div>';
+  for (const [m, s] of list) if (s.length > 1) drawLine($('#gf-' + m), s, GM[m].u);
+  $('#growthList').innerHTML = S.growth.length ? S.growth.slice().reverse().map(r => {
+    const d = new Date(r.measured_on + 'T12:00');
+    const vals = [r.weight_g != null && GM.weight.u(r.weight_g), r.length_cm != null && GM.length.u(r.length_cm), r.head_cm != null && 'crâne ' + GM.head.u(r.head_cm)].filter(Boolean).join(' · ');
+    return `<li><div class="when"><b>${d.getDate()} ${d.toLocaleDateString('fr-BE', { month: 'short' })}</b><small>${d.getFullYear()}</small></div>
+    <div class="what" data-gro="${esc(r.id)}"><b>${esc(vals)}</b><span>${[r.place, r.note].filter(Boolean).map(esc).join(' · ')}</span></div>
+    <button class="del" data-gdel="${esc(r.id)}" aria-label="Supprimer la mesure">×</button></li>`
+  }).join('') : '<li class="empty" style="display:block">Aucune mesure notée.</li>';
+}
+// Courbe d'une seule mesure, dessinée à la taille réelle du cadre ; toucher ou survoler affiche la valeur.
+function drawLine(fig, pts, fmt) {
+  const draw = () => {
+    const W = fig.clientWidth, H = fig.clientHeight, L = 48, R = 18, T = 26, B = 26;
+    if (!W) return;
+    const t0 = pts[0].t, t1 = Math.max(pts[pts.length - 1].t, t0 + 7 * 864e5);
+    let lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
+    const pad0 = (hi - lo) * .15 || hi * .05; lo -= pad0; hi += pad0;
+    const step = niceStep((hi - lo) / 3); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+    const x = t => L + (t - t0) / (t1 - t0) * (W - L - R), y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    let s = '';
+    for (let v = lo; v <= hi + step / 2; v += step) s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${esc(num(v, step < 1 ? 1 : 0))}</text>`;
+    const nx = W < 360 ? 2 : 3;
+    for (let i = 0; i <= nx; i++) { const t = t0 + (t1 - t0) * i / nx; s += `<text class="ax" x="${x(t)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === nx ? 'end' : 'middle'}">${esc(shortD(t))}</text>` }
+    s += `<path class="ln" d="${pts.map((p, i) => (i ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.v).toFixed(1)).join('')}"/>`;
+    s += pts.map(p => `<circle class="pt" cx="${x(p.t)}" cy="${y(p.v)}" r="4"/>`).join('');
+    const last = pts[pts.length - 1];
+    s += `<text class="lbl" x="${Math.min(x(last.t), W - R)}" y="${y(last.v) - 12}" text-anchor="end">${esc(fmt(last.v))}</text>`;
+    s += `<line class="cross" id="cx" x1="0" x2="0" y1="${T}" y2="${H - B}" visibility="hidden"/>`;
+    fig.innerHTML = `<svg role="img" aria-label="Courbe, dernière valeur ${esc(fmt(last.v))}">${s}</svg><div class="tip" hidden></div>`;
+    const tip = fig.querySelector('.tip'), cx = fig.querySelector('#cx');
+    const show = e => {
+      const r = fig.getBoundingClientRect(), mx = e.clientX - r.left;
+      const p = pts.reduce((a, b) => Math.abs(x(b.t) - mx) < Math.abs(x(a.t) - mx) ? b : a);
+      const i = pts.indexOf(p), prev = pts[i - 1];
+      const delta = prev ? ` <small>${p.v - prev.v >= 0 ? '+' : '−'}${esc(fmt(Math.abs(p.v - prev.v)))} depuis le ${esc(shortD(prev.t))}</small>` : '';
+      tip.innerHTML = `${esc(shortD(p.t))} · ${esc(fmt(p.v))}${p.lab ? ' · ' + esc(p.lab) : ''}${delta}`;
+      tip.hidden = false; tip.style.left = Math.max(80, Math.min(W - 80, x(p.t))) + 'px'; tip.style.top = Math.max(0, y(p.v) - 58) + 'px';
+      cx.setAttribute('x1', x(p.t)); cx.setAttribute('x2', x(p.t)); cx.setAttribute('visibility', 'visible');
+    };
+    fig.onpointermove = show; fig.onpointerdown = show;
+    fig.onpointerleave = () => { tip.hidden = true; cx.setAttribute('visibility', 'hidden') };
+  };
+  const ro = new ResizeObserver(draw); ro.observe(fig); charts.push(ro);
+}
+function niceStep(raw) { const p = 10 ** Math.floor(Math.log10(raw || 1)), n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p }
+function openGrowth(r) {
+  sheet.innerHTML = `<h2>${r ? 'Modifier la mesure' : 'Nouvelle mesure'}</h2>
+  <label class="f">Date<input type="date" name="measured_on" required value="${r ? r.measured_on : key(new Date())}"></label>
+  <div class="split"><label class="f">Poids (g)<input name="weight" inputmode="decimal" maxlength="6" value="${r && r.weight_g != null ? r.weight_g : ''}" placeholder="Ex. 4120"></label><label class="f">Taille (cm)<input name="length" inputmode="decimal" maxlength="5" value="${r && r.length_cm != null ? String(r.length_cm).replace('.', ',') : ''}" placeholder="Ex. 54,5"></label></div>
+  <label class="f">Périmètre crânien (cm, facultatif)<input name="head" inputmode="decimal" maxlength="5" value="${r && r.head_cm != null ? String(r.head_cm).replace('.', ',') : ''}"></label>
+  <div class="split"><label class="f">Lieu<input name="place" maxlength="200" value="${esc(r ? r.place || '' : '')}" placeholder="Ex. ONE, pédiatre, maison"></label><label class="f">Note<input name="note" maxlength="500" value="${esc(r ? r.note || '' : '')}" placeholder="Facultatif"></label></div>
+  <p class="note" style="margin:0">Remplissez au moins le poids ou la taille. Un poids écrit en kilos (ex. 4,12) est converti en grammes.</p>
+  <div class="foot">${r ? '<button class="btn ghost" value="del" formnovalidate style="margin-right:auto">Supprimer</button>' : ''}<button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
+  sheet.onclick = null; sheet.dataset.kind = 'gro'; sheet.get = () => ({ id: r && r.id }); dlg.showModal();
+}
+async function saveGrowth(rv) {
+  const { id } = sheet.get();
+  if (rv === 'del' && id) return delGrowth(id);
+  if (rv !== 'ok') return;
+  const f = new FormData(sheet), n = k => { const v = String(f.get(k) || '').trim().replace(',', '.').replace(/\s/g, ''); return v === '' ? null : +v };
+  let wg = n('weight'); if (wg !== null && wg < 30) wg = Math.round(wg * 1000);
+  const row = { measured_on: f.get('measured_on'), weight_g: wg === null ? null : Math.round(wg), length_cm: n('length'), head_cm: n('head'), place: String(f.get('place') || '').trim() || null, note: String(f.get('note') || '').trim() || null };
+  if ([row.weight_g, row.length_cm, row.head_cm].some(v => v !== null && Number.isNaN(v))) return toast('Valeur non comprise : utilisez des chiffres.');
+  if (row.weight_g === null && row.length_cm === null && row.head_cm === null) return toast('Indiquez au moins le poids ou la taille.');
+  if (row.weight_g !== null && (row.weight_g < 500 || row.weight_g > 30000)) return toast('Poids invalide : indiquez-le en grammes (ex. 4120).');
+  const { error } = id ? await sb.from('growth').update(row).eq('id', id) : await sb.from('growth').insert(row);
+  if (error) return toast('Échec de l\'enregistrement : ' + frErr(error));
+  toast(id ? 'Mesure modifiée' : 'Mesure ajoutée'); loadGrowth();
+}
+async function delGrowth(id) {
+  const r = S.growth.find(x => x.id === id); if (!r) return;
+  const { error } = await sb.from('growth').delete().eq('id', id);
+  if (error) return toast('Suppression impossible');
+  S.growth = S.growth.filter(x => x.id !== id); renderGrowth();
+  const { created_at, ...back } = r;
+  toast('Mesure supprimée', async () => { await sb.from('growth').insert(back); loadGrowth() });
+}
+$('#addGrowth').onclick = () => openGrowth(null);
+document.addEventListener('click', e => {
+  const w = e.target.closest('[data-gro]'); if (w) { openGrowth(S.growth.find(x => x.id === w.dataset.gro)); return }
+  const d = e.target.closest('[data-gdel]'); if (d) delGrowth(d.dataset.gdel);
+});
+
 /* ---------- saisie ---------- */
 const dlg = $('#dlg'), sheet = $('#sheet');
 const timeField = () => `<label class="f">Heure<input type="time" name="t" value="${hm(Date.now())}" required></label>`;
 function stampFrom(v) { const d = dayDate(S.offset); const [h, m] = v.split(':').map(Number); d.setHours(h, m, 0, 0); return d.getTime() }
 const foot = `<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
 function open(kind) {
-  if (kind === 'slp') {
-    const zz = sleeping();
-    if (zz) return wake(zz);
-    sheet.innerHTML = `<h2>Sommeil</h2>
-    <label class="f">Endormi à<input type="time" name="t" value="${hm(Date.now())}" required></label>
-    <label class="f">Réveillé à (laisser vide s'il dort encore)<input type="time" name="te"></label>
-    <label class="f">Note (facultatif)<input name="note" maxlength="500" placeholder="Ex. dans le cosy, en voiture"></label>${foot}`;
-    sheet.onclick = null; sheet.dataset.kind = 'slp'; sheet.get = () => ({});
-    return dlg.showModal();
-  }
   if (kind === 'bib') {
     const lb = lastOf('bib'); let ml = lb ? +lb.ml : 90;
     sheet.innerHTML = `<h2>Biberon</h2><div class="qty"><button type="button" data-d="-10" aria-label="Moins 10 ml">−</button><output id="ml">${ml} ml</output><button type="button" data-d="10" aria-label="Plus 10 ml">+</button></div>
@@ -577,16 +677,12 @@ function open(kind) {
 }
 dlg.addEventListener('close', () => {
   if (sheet.dataset.kind === 'fiche') { if (dlg.returnValue === 'ok') saveFiche(); dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'gro') { saveGrowth(dlg.returnValue); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'vac') { saveVac(dlg.returnValue); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'rdv') { saveRdvFromDialog(dlg.returnValue); dlg.returnValue = ''; return }
   if (dlg.returnValue !== 'ok') return;
   const f = new FormData(sheet), t = stampFrom(f.get('t')), k = sheet.dataset.kind, note = (f.get('note') || '').trim() || null, v = sheet.get();
-  if (k === 'slp') {
-    let te = f.get('te') ? stampFrom(f.get('te')) : null;
-    if (te !== null && te < t) te += 86400000;
-    if (te !== null && te > Date.now() + 60000) return toast('L\'heure de réveil est dans le futur.');
-    addEvent({ type: 'slp', t, t_end: te, note });
-  } else if (k === 'vit') {
+  if (k === 'vit') {
     const other = (f.get('other') || '').trim(), r = (S.settings.reminders || []).find(x => x.id === v.rid);
     if (other) addEvent({ type: 'vit', t, name: other }); else if (r) addEvent({ type: 'vit', t, name: r.name, rid: r.id });
   } else addEvent({ type: k, t, note, ...v });
@@ -603,12 +699,6 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-give]'); if (g) { const r = S.settings.reminders.find(x => x.id === g.dataset.give); if (r) addEvent({ type: 'vit', t: Date.now(), name: r.name, rid: r.id }); return }
   const rd = e.target.closest('[data-rdel]'); if (rd) { S.settings.reminders = S.settings.reminders.filter(r => r.id !== rd.dataset.rdel); saveSettings() }
 });
-async function wake(e) {
-  const { error } = await sb.from('events').update({ t_end: new Date().toISOString() }).eq('id', e.id);
-  if (error) return toast('Échec : ' + frErr(error));
-  toast('Réveil noté après ' + hmDur(Date.now() - e.t)); reload();
-}
-$('#wake').onclick = () => { const z = sleeping(); if (z) wake(z) };
 let it; $('#myInit').oninput = () => { clearTimeout(it); it = setTimeout(async () => {
   const v = $('#myInit').value.trim().toUpperCase().slice(0, 2); if (!v) return;
   const { error } = await sb.from('members').update({ initial: v }).eq('user_id', S.user.id);

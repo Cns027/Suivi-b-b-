@@ -85,18 +85,7 @@ header{padding-top:calc(18px + env(safe-area-inset-top))}
 .code{font:700 28px "Baloo 2",sans-serif;letter-spacing:.12em;background:var(--card);border-radius:14px;padding:8px 14px;display:inline-block}
 .split{display:flex;gap:8px;flex-wrap:wrap}.split>*{flex:1 1 140px}
 /* Sommeil, initiales, onglets, résumé 7 jours */
-:root{--slp:light-dark(#d9d3e6,#36324a)}
-.a-slp{background:var(--slp)}
-.actions{grid-template-columns:repeat(5,minmax(0,1fr))}
-.stats{grid-template-columns:repeat(5,minmax(0,1fr))}
-@media(max-width:480px){.actions{grid-template-columns:repeat(3,minmax(0,1fr))}.act{min-height:84px;flex-direction:column;font-size:15px}
- .stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:420px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.stat b{font-size:21px}}
-.sleepbar{background:var(--slp);border-radius:14px;padding:8px 8px 8px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-6px 0 14px}
-.sleepbar span{display:flex;align-items:center;gap:8px}.sleepbar svg{width:20px;height:20px}
-.sleepbar button,.wkhead .btn{white-space:nowrap}
-.sleepbar button{background:var(--deep);color:var(--onDeep);border:0;border-radius:10px;min-height:40px;padding:0 14px;font:700 15px Nunito,sans-serif;cursor:pointer}
-.sleepbar[hidden]{display:none}
+.wkhead .btn{white-space:nowrap}
 .who{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:99px;background:var(--card);color:var(--soft);font-size:12px;font-weight:700;margin-left:6px;vertical-align:1px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--card);border-radius:14px;padding:4px;margin-top:16px}
 .tabs button{border:0;background:none;border-radius:10px;min-height:44px;font:700 16px Nunito,sans-serif;color:var(--soft);cursor:pointer}
@@ -165,3 +154,19 @@ dialog{max-height:calc(100svh - 32px);overflow:auto}
 textarea{font:16px Nunito,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-height:72px;resize:vertical}
 .vk{background:var(--sage)!important}
 .wkhead .split{flex-wrap:nowrap}.wkhead .split>*{flex:0 0 auto}
+/* Poids et taille */
+.avg{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:480px){.avg{grid-template-columns:repeat(3,minmax(0,1fr))}.avg b{font-size:19px}}
+.gchart{margin-top:18px}.gchart h3{font:700 18px "Baloo 2",sans-serif;margin:0 0 4px}
+.gfig{position:relative;height:220px;touch-action:pan-y}
+.gfig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.gfig .ax{fill:var(--soft);font:12px Nunito,sans-serif}
+.gfig .grid{stroke:var(--line);stroke-width:1}
+.gfig .ln{fill:none;stroke:var(--deep);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.gfig .pt{fill:var(--deep);stroke:var(--bg);stroke-width:2}
+.gfig .lbl{fill:var(--ink);font:700 13px Nunito,sans-serif}
+.gfig .cross{stroke:var(--soft);stroke-width:1;stroke-dasharray:3 3}
+.tip{position:absolute;top:0;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700;white-space:nowrap;pointer-events:none;z-index:2}
+.tip small{display:block;font-weight:400;opacity:.8}
+.tip[hidden]{display:none}
+.gdet{margin-top:16px}.gdet summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;color:var(--deep)}
