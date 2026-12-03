@@ -212,7 +212,7 @@ function render() {
     const pc = Math.round(drunk / ap.ml * 100);
     $('#apVal').textContent = drunk + ' / ' + ap.ml + ' ml (' + pc + ' %)';
     $('#apFill').style.width = Math.min(100, pc) + '%';
-    $('#apSub').textContent = '250 + ' + num(ap.w, 0) + ' g ÷ 10' + (ap.per ? ' · environ ' + ap.per + ' ml par biberon si ' + ap.n + ' biberons par jour' : '') + ' · poids du ' + shortD(ap.t).replace(/\.$/, '') + (S.profile.birthDate && Date.now() - birthT() < 14 * 864e5 ? '. Les 2 premières semaines, les quantités augmentent progressivement : ce repère n\'est pas encore un objectif.' : '');
+    $('#apSub').textContent = 'Quantité de lait indicative par 24 h : 250 ml + poids en grammes ÷ 10. Avec ' + num(ap.w, 0) + ' g (pesée du ' + shortD(ap.t).replace(/\.$/, '') + ') : ' + ap.ml + ' ml.' + (ap.per ? ' Soit environ ' + ap.per + ' ml par biberon pour ' + ap.n + ' biberons par jour.' : '') + (S.profile.birthDate && Date.now() - birthT() < 14 * 864e5 ? ' Les 2 premières semaines, les quantités augmentent progressivement : ce n\'est pas encore un objectif.' : '');
   }
   const lt = lastOf('tmp'), te = $('#temp');
   if (lt) { te.hidden = false; const hot = +lt.c >= FEVER; te.className = 'temp' + (hot ? ' hot' : ''); te.textContent = (hot ? 'Fièvre : ' : 'Dernière température : ') + fmtT(lt.c) + ' à ' + hm(lt.t) + (hot ? ' — ' + FEVER_MSG : '') }
@@ -312,6 +312,8 @@ function weekText() {
   }
   return lines.join('\n');
 }
+$('#apInfo').onclick = e => { e.stopPropagation(); const b = $('#apSub'); b.hidden = !b.hidden; $('#apInfo').setAttribute('aria-expanded', !b.hidden) };
+document.addEventListener('click', e => { if (!e.target.closest('#apSub') && !$('#apSub').hidden) { $('#apSub').hidden = true; $('#apInfo').setAttribute('aria-expanded', false) } });
 $('#copyWeek').onclick = async () => { try { await navigator.clipboard.writeText(weekText()); toast('Résumé copié : collez-le dans un message ou une note.') } catch { toast('Copie impossible sur cet appareil') } };
 
 /* ---------- rendez-vous ---------- */

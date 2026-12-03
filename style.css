@@ -245,3 +245,9 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .c-bib{background:var(--coral)}.c-cou{background:var(--sage)}.c-vit{background:var(--vit)}.c-tmp{background:var(--tmp)}.c-rdv{background:var(--rdv)}.c-gro{background:var(--card)}
 .card .ct{padding-right:0}
 #vHome .appert{margin-top:10px}
+.appert{position:relative}
+.info{border:0;width:24px;height:24px;border-radius:50%;background:var(--deep);color:var(--onDeep);font:italic 700 14px Georgia,serif;cursor:pointer;vertical-align:1px;margin-left:4px;padding:0;position:relative}
+.info::after{content:"";position:absolute;inset:-10px}
+.bubble{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:4;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 12px;font-size:14px!important;opacity:1!important;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.bubble::before{content:"";position:absolute;top:-6px;left:148px;border:6px solid transparent;border-top:0;border-bottom-color:var(--ink)}
+.bubble[hidden]{display:none}
