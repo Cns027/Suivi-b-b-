@@ -458,7 +458,7 @@ function ficheFacts() {
   return out;
 }
 function renderFiche() {
-  const p = S.profile, name = [S.settings.name, p.lastName].filter(Boolean).join(' ') || 'Bébé';
+  const p = S.profile, name = [S.settings.name, p.middleName, p.lastName].filter(Boolean).join(' ') || 'Bébé';
   const born = p.birthDate ? 'Naissance : ' + longD(p.birthDate) + (p.birthTime ? ' à ' + p.birthTime : '') : '';
   const facts = ficheFacts();
   $('#ficheCard').innerHTML = `<div class="id"><h3>${esc(name)}</h3>${born ? `<p>${esc(born)}</p><p>${esc(ageText(p))}${corrText(p) ? ' · âge corrigé : ' + esc(corrText(p)) : ''}</p>` : '<p>Touchez « Modifier » pour remplir la fiche.</p>'}</div>
@@ -474,7 +474,8 @@ function openFiche() {
   const p = S.profile, v = k => esc(p[k] || '');
   const f = (k, l, extra = '') => `<label class="f">${l}<input name="${k}" value="${v(k)}" ${extra}></label>`;
   sheet.innerHTML = `<h2>Fiche de bébé</h2>
-  <div class="split"><label class="f">Prénom<input name="first" value="${esc(S.settings.name || '')}" maxlength="50"></label>${f('lastName', 'Nom', 'maxlength="50"')}</div>
+  <div class="split"><label class="f">Prénom<input name="first" value="${esc(S.settings.name || '')}" maxlength="50"></label>${f('middleName', 'Deuxième prénom', 'maxlength="80" placeholder="Facultatif"')}</div>
+  ${f('lastName', 'Nom', 'maxlength="50"')}
   <div class="split">${f('birthDate', 'Date de naissance', 'type="date"')}${f('birthTime', 'Heure', 'type="time"')}</div>
   ${f('dueDate', 'Date du terme prévu', 'type="date"')}
   <label class="f">Sexe (pour les courbes de croissance)<select name="sex"><option value="M"${p.sex === 'M' ? ' selected' : ''}>Garçon</option><option value=""${p.sex !== 'M' ? ' selected' : ''}>Non précisé</option></select></label>
@@ -494,7 +495,7 @@ function openFiche() {
 let savingF = Promise.resolve();
 function saveFiche() {
   const f = new FormData(sheet), p = {};
-  for (const k of ['lastName', 'birthDate', 'birthTime', 'dueDate', 'sex', 'blood', 'weight', 'length', 'head', 'maternity', 'pedName', 'pedPhone', 'gpName', 'gpPhone', 'one', 'food', 'allergies', 'meds', 'notes']) {
+  for (const k of ['middleName', 'lastName', 'birthDate', 'birthTime', 'dueDate', 'sex', 'blood', 'weight', 'length', 'head', 'maternity', 'pedName', 'pedPhone', 'gpName', 'gpPhone', 'one', 'food', 'allergies', 'meds', 'notes']) {
     const v = String(f.get(k) || '').trim(); if (v) p[k] = v;
   }
   if (p.length) p.length = p.length.replace(',', '.'); if (p.head) p.head = p.head.replace(',', '.');
@@ -541,7 +542,7 @@ async function delVac(id) {
   toast('Vaccin supprimé', async () => { await sb.from('vaccines').insert(back); loadVac() });
 }
 function ficheText() {
-  const p = S.profile, name = [S.settings.name, p.lastName].filter(Boolean).join(' ') || 'Bébé';
+  const p = S.profile, name = [S.settings.name, p.middleName, p.lastName].filter(Boolean).join(' ') || 'Bébé';
   const L = [name];
   if (p.birthDate) L.push('Naissance : ' + longD(p.birthDate) + (p.birthTime ? ' à ' + p.birthTime : '') + ' (' + ageText(p) + ')');
   if (corrText(p)) L.push('Âge corrigé : ' + corrText(p));
