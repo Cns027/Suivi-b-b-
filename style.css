@@ -257,7 +257,7 @@ html,body,button,a,input,select,textarea,label{touch-action:manipulation}
 .tabbar button[aria-current=page]{color:var(--deep);background:var(--teal)}
 .tabbar button[aria-current=page] svg{stroke-width:2.6}
 .tabbar button[aria-current=page]::before{content:"";position:absolute;top:-7px;left:28%;right:28%;height:3px;border-radius:0 0 3px 3px;background:var(--deep)}
-.tabbar button[aria-current=page]{background:light-dark(#c9d4bb,#43523c)}.tabbar button:not([aria-current=page]){opacity:.85}
+.tabbar button[aria-current=page]{background:color-mix(in srgb,var(--teal),var(--deep) 16%)}.tabbar button:not([aria-current=page]){opacity:.85}
 .fab{position:fixed;right:max(18px,calc(50vw - 302px));bottom:calc(84px + env(safe-area-inset-bottom));z-index:6;border:0;border-radius:99px;background:var(--deep);color:var(--onDeep);font:700 16px Nunito,sans-serif;padding:0 20px 0 16px;height:54px;display:flex;align-items:center;gap:8px;cursor:pointer;box-shadow:0 6px 18px rgba(40,50,30,.3)}
 .fab b{font-size:26px;line-height:1;margin-top:-3px}
 .fab:active{transform:translateY(2px)}
