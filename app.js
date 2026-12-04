@@ -304,6 +304,9 @@ const filters = () => {
   else { if (feeding() === 'bib') delete f.sei; if (feeding() === 'sein') delete f.bib }
   return f;
 };
+// Mode enfant : peu de boutons visibles, le reste derrière « Plus ».
+const kidQuick = () => [['eau', 'Eau'], ['col', 'Collation'], ...(kidMilk() ? [['bib', 'Lait']] : kidSein() ? [['sei', 'Tétée']] : [])];
+const kidMore = () => kidList().filter(([k]) => !kidQuick().some(([q]) => q === k));
 const kidList = () => [['eau', 'Eau'], ['col', 'Collation'], ...(kidSein() ? [['sei', 'Tétée'], ['tir', 'Tire-lait']] : []), ...(kidMilk() ? [['bib', 'Lait']] : []), ['tmp', 'Température'], ['med', 'Médicament'], ['vit', 'Vitamine']];
 const whenTxt = t => (key(new Date(t)) === key(dayDate(0)) ? '' : key(new Date(t)) === key(dayDate(-1)) ? 'hier ' : shortD(t) + ' ') + 'à ' + hm(t);
 function logItem(e) {
@@ -351,8 +354,8 @@ function render() {
     : [[['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']], [['med', 'Médicament'], ...(showTir() ? [['tir', 'Tire-lait']] : [])]];
   const la = lay[0].map(A).join('') + '|' + lay[1].map(M).join('');
   if ($('#babyActs').dataset.lay !== la) { $('#babyActs').dataset.lay = la; $('#babyActs').innerHTML = lay[0].map(A).join(''); $('#babyMinis').innerHTML = lay[1].map(M).join(''); $('#babyMinis').classList.toggle('one', lay[1].length === 1); $('#babyMinis').classList.toggle('three', lay[1].length === 3) }
-  const kl = kidList(), kla = kl.map(([k]) => k).join();
-  if ($('#kidMinis').dataset.lay !== kla) { $('#kidMinis').dataset.lay = kla; $('#kidMinis').innerHTML = kl.map(M).join(''); $('#kidMinis').classList.toggle('three', kl.length !== 4) }
+  const kl = [...kidQuick(), ['more', 'Plus']], kla = kl.map(([k]) => k).join();
+  if ($('#kidMinis').dataset.lay !== kla) { $('#kidMinis').dataset.lay = kla; $('#kidMinis').innerHTML = kl.map(M).join(''); $('#kidMinis').classList.toggle('three', kl.length === 3) }
   if (big) {
     const zz = sleeping(), lr = [...evs(key(dayDate(-1))), ...today].filter(e => e.type === 'rep').pop(), tp = today.filter(e => e.type === 'pot');
     if (zz) { $('#since').textContent = dur(Date.now() - zz.t); $('#sinceTxt').textContent = 'de ' + (SLP[zz.kind] || 'sommeil').toLowerCase() + ' en cours, depuis ' + hm(zz.t) }
@@ -383,7 +386,7 @@ function render() {
   const bibs = list.filter(e => e.type === 'bib'), cou = list.filter(e => e.type === 'cou'), pots = list.filter(e => e.type === 'pot');
   const tsl = list.filter(e => e.type === 'sei'), tirMl = list.filter(e => e.type === 'tir').reduce((s, e) => s + (+e.ml || 0), 0);
   $('#dStats').innerHTML = (!big && feeding() !== 'bib' ? [plural(tsl.length, 'tétée'), durM(seiMin(list)) + ' au sein', ...(feeding() === 'mixte' ? [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml en ' + plural(bibs.length, 'biberon')] : []), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')] : big ? [plural(list.filter(e => e.type === 'rep' && e.kind !== 'collation').length, 'repas').replace('repass', 'repas'), ...(list.some(e => e.kind === 'collation' && e.type === 'rep') ? [plural(list.filter(e => e.type === 'rep' && e.kind === 'collation').length, 'collation')] : []), ...(list.some(e => e.type === 'eau') ? [list.filter(e => e.type === 'eau').reduce((s, e) => s + (+e.ml || 0), 0) + ' ml d\'eau'] : []), durM(siesteMin(list)) + ' de sieste', pots.filter(e => e.kind !== 'acc').length + ' au pot', plural(pots.filter(e => e.kind === 'acc').length, 'accident')] : [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml', plural(bibs.length, 'biberon'), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')]).concat(tirMl ? [tirMl + ' ml tirés'] : []).map(x => `<span>${x}</span>`).join('');
-  $('#filters').innerHTML = Object.entries(filters()).map(([k, l]) => `<button data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('');
+  $('#filters').innerHTML = Object.entries(filters()).filter(([k]) => k === 'all' || k === S.filter || list.some(e => (e.type === 'rep' && e.kind === 'collation' ? 'rep' : e.type) === k)).map(([k, l]) => `<button data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('');
   const shown = S.filter === 'all' ? list : list.filter(e => e.type === S.filter);
   $('#log').innerHTML = shown.length ? shown.slice().reverse().map(logItem).join('') : `<li class="empty" style="display:block">${S.filter === 'all' ? 'Rien de noté ce jour-là.' : 'Rien dans « ' + filters()[S.filter] + ' » ce jour-là.'} Touchez « + Ajouter » en bas pour noter un oubli.</li>`;
   renderRems(); checkAlerts();
@@ -1063,13 +1066,20 @@ const showDlg = () => { if (!dlg.open) dlg.showModal() };
 const timeField = () => `<label class="f">Heure<input type="time" name="t" value="${hm(Date.now())}" required></label>`;
 function stampFrom(v) { const d = dayDate(S.stampOff); const [h, m] = v.split(':').map(Number); d.setHours(h, m, 0, 0); return d.getTime() }
 const foot = `<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
+const moreHtml = (l, big) => big ? `<div class="pick">${l.map(([k, n]) => `<button type="button" class="act a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${n}</button>`).join('')}</div>`
+  : `<div class="more"><h3>Autres</h3><div class="minis${l.length === 3 || l.length > 4 ? ' three' : ''}">${l.map(([k, n]) => `<button type="button" class="mini a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${n}</button>`).join('')}</div></div>`;
 function open(kind) {
   sheet.oninput = null;
   let preset = null; if (kind === 'col') { kind = 'rep'; preset = 'collation' }
   if (kind === 'rdv') return openRdv(null);
   if (kind === 'gro') return openGrowth(null);
   if (kind === 'pick') {
-    sheet.innerHTML = `<h2>Ajouter${S.stampOff ? ' · ' + esc(dayLabel(S.stampOff).toLowerCase()) : ''}</h2><div class="pick">${(isBig() ? [['rep', 'Repas'], ['slp', 'Sommeil'], ['pot', 'Pot'], ['cou', 'Couche'], ...kidList()] : [...(feeding() !== 'bib' ? [['sei', 'Tétée']] : []), ...(feeding() !== 'sein' ? [['bib', 'Biberon']] : []), ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température'], ['med', 'Médicament'], ['tir', 'Tire-lait']]).map(([k, l]) => `<button type="button" class="act a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`).join('')}</div><div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
+    sheet.innerHTML = `<h2>Ajouter${S.stampOff ? ' · ' + esc(dayLabel(S.stampOff).toLowerCase()) : ''}</h2><div class="pick">${(isBig() ? [['rep', 'Repas'], ['col', 'Collation'], ['eau', 'Eau'], ['slp', 'Sommeil'], ['pot', 'Pot'], ['cou', 'Couche']] : [...(feeding() !== 'bib' ? [['sei', 'Tétée']] : []), ...(feeding() !== 'sein' ? [['bib', 'Biberon']] : []), ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température'], ['med', 'Médicament'], ['tir', 'Tire-lait']]).map(([k, l]) => `<button type="button" class="act a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`).join('')}</div>${isBig() ? moreHtml(kidList().filter(([k]) => !['eau', 'col'].includes(k))) : ''}<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
+    sheet.onclick = e => { const b = e.target.closest('[data-pick]'); if (b) open(b.dataset.pick) };
+    sheet.dataset.kind = 'pick'; showDlg(); return;
+  }
+  if (kind === 'more') {
+    sheet.innerHTML = `<h2>Autres</h2>${moreHtml(kidMore(), true)}<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
     sheet.onclick = e => { const b = e.target.closest('[data-pick]'); if (b) open(b.dataset.pick) };
     sheet.dataset.kind = 'pick'; showDlg(); return;
   }
@@ -1319,4 +1329,22 @@ $('#testNotif').onclick = async () => {
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 if (/type=recovery/.test(location.hash)) recovering = true;
 route();
+
+/* ---------- apparence (propre à ce téléphone) ---------- */
+const PALS = [['sauge', 'Sauge', '#c9d4bb', '#566a4b', '#2d3729'], ['ocean', 'Océan', '#c5dbe3', '#3d6b80', '#22343b'], ['lavande', 'Lavande', '#dcd3ea', '#685a8a', '#322c40'], ['peche', 'Pêche', '#f1d4c4', '#a0583a', '#42302a'], ['miel', 'Miel', '#ecdca6', '#82641c', '#3c3421'], ['rose', 'Rose', '#efd0d8', '#9a4a62', '#412c33']];
+function applyLook() {
+  const pal = localStorage.getItem('pal') || 'sauge', mode = localStorage.getItem('mode') || 'auto', d = document.documentElement;
+  if (pal === 'sauge') delete d.dataset.pal; else d.dataset.pal = pal;
+  if (mode === 'auto') delete d.dataset.theme; else d.dataset.theme = mode;
+  const p = PALS.find(x => x[0] === pal) || PALS[0], dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelector('meta[name=theme-color]').setAttribute('content', dark ? p[4] : p[2]);
+  $('#pals').innerHTML = PALS.map(([k, n, h, a]) => `<button class="pal" data-pal="${k}" aria-pressed="${k === pal}"><span><i style="background:${h}"></i><i style="background:${a}"></i></span>${n}</button>`).join('');
+  document.querySelectorAll('#modes [data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+}
+document.addEventListener('click', e => {
+  const p = e.target.closest('[data-pal]'); if (p) { localStorage.setItem('pal', p.dataset.pal); applyLook(); return }
+  const m = e.target.closest('[data-mode]'); if (m) { localStorage.setItem('mode', m.dataset.mode); applyLook() }
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);
+applyLook();
 }

@@ -329,3 +329,17 @@ body.kid .baby-only,body:not(.kid) .big-only{display:none!important}
 .minis.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .minis.three .mini{font-size:14px;gap:6px;padding:0 6px}
 .a-eau{background:var(--eau)}.a-col{background:var(--rep)}
+
+/* thèmes de couleurs (fond, bandeau, accent) */
+:root[data-pal=ocean]{--bg:light-dark(#f1f4f5,#161c1f);--teal:light-dark(#c5dbe3,#22343b);--deep:light-dark(#3d6b80,#a6cbdb);--onDeep:light-dark(#fff,#161c1f);--line:light-dark(#d9e3e7,#2b363b);--card:light-dark(#e3ebee,#202a2e)}
+:root[data-pal=lavande]{--bg:light-dark(#f5f2f7,#1b1920);--teal:light-dark(#dcd3ea,#322c40);--deep:light-dark(#685a8a,#c6b8e2);--onDeep:light-dark(#fff,#1b1920);--line:light-dark(#e3dbea,#332f3c);--card:light-dark(#ebe5f1,#25222c)}
+:root[data-pal=peche]{--bg:light-dark(#f9f2ed,#201916);--teal:light-dark(#f1d4c4,#42302a);--deep:light-dark(#a0583a,#e8b59d);--onDeep:light-dark(#fff,#201916);--line:light-dark(#eddcd1,#3a2d27);--card:light-dark(#f1e4dc,#2a211d)}
+:root[data-pal=miel]{--bg:light-dark(#f8f4e8,#1e1b13);--teal:light-dark(#ecdca6,#3c3421);--deep:light-dark(#82641c,#e0c680);--onDeep:light-dark(#fff,#1e1b13);--line:light-dark(#e8dec4,#35301f);--card:light-dark(#efe7d1,#28241a)}
+:root[data-pal=rose]{--bg:light-dark(#f9f1f3,#1f181a);--teal:light-dark(#efd0d8,#412c33);--deep:light-dark(#9a4a62,#e9b1c1);--onDeep:light-dark(#fff,#1f181a);--line:light-dark(#ecd8de,#3a2b30);--card:light-dark(#f2e3e7,#2a2023)}
+.pals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pal{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:10px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;font:700 14px Nunito,sans-serif;cursor:pointer}
+.pal[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
+.pal span{display:flex}.pal i{width:22px;height:22px;border-radius:50%;margin:0 -3px;border:2px solid var(--card)}
+.a-more{background:var(--card)}
+.pick+.more{margin-top:14px}.more h3{font-size:15px;margin:0 0 8px;color:var(--soft)}
+.more .minis{margin:0}
