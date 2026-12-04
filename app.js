@@ -945,13 +945,21 @@ function renderGrowth() {
     : '<div class="empty" style="margin-top:12px">Aucune mesure. Ajoutez le poids et la taille de naissance dans la fiche, puis chaque pesée (ONE, pédiatre).</div>';
   if (list.length && ref) $('#growthCharts').insertAdjacentHTML('beforeend', '<p class="note">Lignes grises : courbes de croissance de l\'OMS pour les ' + (S.profile.sex === 'F' ? 'filles' : 'garçons') + ' (P3, P15, P50, P85, P97). Ce qui compte surtout, c\'est que la courbe d\'Eli suive régulièrement sa ligne ; parlez-en au pédiatre ou à l\'ONE en cas de doute.</p>'.replace('d\'Eli', deName()));
   for (const [m, s] of list) if (s.length > 1 || ref) drawLine($('#gf-' + m), s, GM[m].u, ref ? m : null);
-  $('#growthList').innerHTML = S.growth.length ? S.growth.slice().reverse().map(r => {
+  const pb = S.profile, hasBirth = pb.birthDate && (pb.weight || pb.length || pb.head) && !S.growth.some(r => r.measured_on === pb.birthDate);
+  const rows = S.growth.slice().reverse();
+  const birthRow = hasBirth ? (() => { const d = new Date(pb.birthDate + 'T12:00'), vals = [pb.weight && GM.weight.u(+pb.weight), pb.length && GM.length.u(+pb.length), pb.head && 'crâne ' + GM.head.u(+pb.head)].filter(Boolean).join(' · ');
+    return `<li><div class="when"><b>${d.getDate()} ${d.toLocaleDateString('fr-BE', { month: 'short' })}</b><small>${d.getFullYear()}</small></div>
+    <div class="what" data-birthedit><b>${esc(vals)}<i class="ed">Modifier ›</i></b><span>Naissance · dans la fiche</span></div><span></span></li>` })() : '';
+  const items = rows.map(r => [r.measured_on, (() => {
     const d = new Date(r.measured_on + 'T12:00');
     const vals = [r.weight_g != null && GM.weight.u(r.weight_g), r.length_cm != null && GM.length.u(r.length_cm), r.head_cm != null && 'crâne ' + GM.head.u(r.head_cm)].filter(Boolean).join(' · ');
     return `<li><div class="when"><b>${d.getDate()} ${d.toLocaleDateString('fr-BE', { month: 'short' })}</b><small>${d.getFullYear()}</small></div>
-    <div class="what" data-gro="${esc(r.id)}"><b>${esc(vals)}</b><span>${[r.place, r.note].filter(Boolean).map(esc).join(' · ')}</span></div>
+    <div class="what" data-gro="${esc(r.id)}"><b>${esc(vals)}<i class="ed">Modifier ›</i></b><span>${[r.place, r.note].filter(Boolean).map(esc).join(' · ')}</span></div>
     <button class="del" data-gdel="${esc(r.id)}" aria-label="Supprimer la mesure">×</button></li>`
-  }).join('') : '<li class="empty" style="display:block">Aucune mesure notée.</li>';
+  })()]);
+  if (birthRow) items.push([pb.birthDate, birthRow]);
+  items.sort((a, b) => b[0].localeCompare(a[0]));
+  $('#growthList').innerHTML = items.length ? items.map(x => x[1]).join('') : '<li class="empty" style="display:block">Aucune mesure notée.</li>';
 }
 // Courbe d'une seule mesure, dessinée à la taille réelle du cadre ; toucher ou survoler affiche la valeur.
 function drawLine(fig, pts, fmt, refKey) {
@@ -1023,8 +1031,8 @@ function pctText(m, pt) {
 }
 function niceStep(raw) { const p = 10 ** Math.floor(Math.log10(raw || 1)), n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p }
 function openGrowth(r) {
-  sheet.innerHTML = `<h2>${r ? 'Modifier la mesure' : 'Nouvelle mesure'}</h2>
-  <label class="f">Date<input type="date" name="measured_on" required value="${r ? r.measured_on : key(new Date())}"></label>
+  sheet.innerHTML = `<h2>${r ? 'Modifier la mesure du ' + esc(shortD(Date.parse(r.measured_on + 'T12:00')).replace(/\.$/, '')) : 'Nouvelle mesure'}</h2>
+  <label class="f">Date de la mesure<input type="date" name="measured_on" required max="${key(new Date())}" value="${r ? r.measured_on : key(new Date())}"></label>
   <div class="split"><label class="f">Poids (g)<input name="weight" inputmode="decimal" maxlength="6" value="${r && r.weight_g != null ? r.weight_g : ''}" placeholder="Ex. 4120"></label><label class="f">Taille (cm)<input name="length" inputmode="decimal" maxlength="5" value="${r && r.length_cm != null ? String(r.length_cm).replace('.', ',') : ''}" placeholder="Ex. 54,5"></label></div>
   <label class="f">Périmètre crânien (cm, facultatif)<input name="head" inputmode="decimal" maxlength="5" value="${r && r.head_cm != null ? String(r.head_cm).replace('.', ',') : ''}"></label>
   <div class="split"><label class="f">Lieu<input name="place" maxlength="200" value="${esc(r ? r.place || '' : '')}" placeholder="Ex. ONE, pédiatre, maison"></label><label class="f">Note<input name="note" maxlength="500" value="${esc(r ? r.note || '' : '')}" placeholder="Facultatif"></label></div>
@@ -1056,6 +1064,7 @@ async function delGrowth(id) {
 }
 $('#addGrowth').onclick = () => openGrowth(null);
 document.addEventListener('click', e => {
+  if (e.target.closest('[data-birthedit]')) { openFiche(); return }
   const w = e.target.closest('[data-gro]'); if (w) { openGrowth(S.growth.find(x => x.id === w.dataset.gro)); return }
   const d = e.target.closest('[data-gdel]'); if (d) delGrowth(d.dataset.gdel);
 });

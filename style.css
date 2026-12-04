@@ -348,3 +348,5 @@ html,body{overscroll-behavior:none}
 body:has(#scrApp:not([hidden])){overflow:hidden;padding-bottom:0}
 #scrApp:not([hidden]){position:fixed;inset:0;overflow-y:auto;overflow-x:clip;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .tabbar{transform:translateZ(0)}
+.rdvs .what .ed{float:right;font-style:normal;font-size:13px;font-weight:700;color:var(--deep);margin-left:8px}
+.gdet h2{margin-top:22px}
