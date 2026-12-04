@@ -49,6 +49,7 @@ function setMode(s) {
   $('#authBtn').textContent = s ? 'Créer mon compte' : 'Se connecter';
   $('#toggleMode').textContent = s ? 'Déjà un compte ? Se connecter' : 'Pas encore de compte ? Créer un compte';
   $('#pw').autocomplete = s ? 'new-password' : 'current-password';
+  $('#consentWrap').hidden = !s; $('#consent').required = s;
   msg('#authMsg', '');
 }
 $('#toggleMode').onclick = () => setMode(!signup);
@@ -81,7 +82,16 @@ $('#resetForm').onsubmit = async e => {
   msg('#resetMsg', 'Mot de passe changé. Vous pouvez maintenant vous connecter dans l\'app.', 'info');
   setTimeout(route, 1500);
 };
-document.addEventListener('click', async e => { if (e.target.closest('[data-logout]')) { await sb.auth.signOut(); location.reload() } });
+// À la déconnexion, ce téléphone ne reçoit plus les rappels de ce compte (utile si le téléphone change de mains).
+async function forgetPush() {
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 1500))]);
+    const sub = reg && reg.pushManager && await reg.pushManager.getSubscription();
+    if (sub) { await sb.from('push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe() }
+  } catch { }
+}
+document.addEventListener('click', async e => { if (e.target.closest('[data-logout]')) { await forgetPush(); await sb.auth.signOut(); location.reload() } });
 
 /* ---------- famille ---------- */
 async function loadFamily() {
@@ -167,11 +177,14 @@ async function saveBaby() {
 $('#joinForm').onsubmit = async e => {
   e.preventDefault();
   const { error } = await sb.rpc('join_family', { p_code: $('#code').value });
-  if (error) return msg('#famMsg', /incorrect/i.test(error.message) ? 'Code famille incorrect.' : frErr(error));
+  if (error) return msg('#famMsg', /incorrect/i.test(error.message) ? 'Code famille incorrect.' : /essais|déjà/i.test(error.message) ? error.message : frErr(error));
   route();
 };
-$('#createFam').onclick = async () => {
-  const { error } = await sb.rpc('create_family');
+$('#createForm').onsubmit = async e => {
+  e.preventDefault();
+  const btn = $('#createFam'); btn.disabled = true;
+  const { error } = await sb.rpc('create_family', { p_name: $('#newName').value.trim(), p_birth: $('#newBirth').value || null });
+  btn.disabled = false;
   if (error) return msg('#famMsg', frErr(error));
   route();
 };
@@ -184,10 +197,6 @@ async function route() {
   S.user = session.user;
   try {
     if (!(await loadFamily())) {
-      const { data: exists } = await sb.rpc('family_exists');
-      $('#createWrap').hidden = !!exists;
-      $('#famIntro').textContent = exists ? 'Entrez le code famille affiché dans les réglages de l\'app de votre partenaire.' : 'Créez la famille, puis donnez le code à votre partenaire pour qu\'il ou elle vous rejoigne.';
-      $('#joinForm').hidden = !exists;
       show('scrFamily'); return;
     }
   } catch (err) { show('scrFamily'); msg('#famMsg', frErr(err)); return }
@@ -1217,6 +1226,7 @@ dlg.addEventListener('close', () => {
     dlg.returnValue = ''; return;
   }
   if (sheet.dataset.kind === 'delbaby') { if (dlg.returnValue === 'ok') delBaby(); dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'delacct') { if (dlg.returnValue === 'ok') delAccount(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'baby') { if (dlg.returnValue === 'ok') saveBaby(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'fiche') { if (dlg.returnValue === 'ok') saveFiche(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'gro') { saveGrowth(dlg.returnValue); dlg.returnValue = ''; return }
@@ -1352,6 +1362,50 @@ $('#testNotif').onclick = async () => {
   const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg.key, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ action: 'test' }) });
   toast(r.ok ? 'Test envoyé : la notification arrive dans quelques secondes.' : 'Le test a échoué.');
 };
+
+/* ---------- vos données : export et suppression du compte ---------- */
+$('#exportData').onclick = async () => {
+  const btn = $('#exportData'); btn.disabled = true;
+  try {
+    const out = { exporte_le: new Date().toISOString(), app: 'Suivi de bébé' };
+    const one = async (t, q) => { const { data, error } = await q; if (error) throw error; out[t] = data };
+    await one('famille', sb.from('family').select('settings,profile,created_at').maybeSingle());
+    await one('membres', sb.from('members').select('initial,joined_at'));
+    await one('bebes', sb.from('babies').select('*'));
+    for (const t of ['events', 'growth', 'vaccines', 'milestones', 'appointments', 'questions']) {
+      const rows = [];
+      for (let i = 0; ; i += 1000) { const { data, error } = await sb.from(t).select('*').order('created_at').range(i, i + 999); if (error) throw error; rows.push(...data); if (data.length < 1000) break }
+      out[{ events: 'journal', growth: 'mesures', vaccines: 'vaccins', milestones: 'premieres_fois', appointments: 'rendez_vous', questions: 'questions' }[t]] = rows;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
+    a.download = 'suivi-bebe-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('Fichier téléchargé');
+  } catch (err) { toast('Téléchargement impossible : ' + frErr(err)) }
+  btn.disabled = false;
+};
+$('#delAccount').onclick = () => {
+  const alone = Object.keys(S.members || {}).length <= 1;
+  sheet.innerHTML = `<h2>Supprimer votre compte ?</h2>
+  <p style="margin:0">${alone ? 'Vous êtes la seule personne de cette famille : <b>toutes les données seront effacées définitivement</b> (bébés, journal, courbes, agenda, fiche, vaccins, rappels).' : 'Votre compte sera supprimé. Les données restent disponibles pour les autres membres de la famille.'} Pensez à télécharger vos données avant si vous voulez les garder. Ce n'est pas possible d'annuler.</p>
+  <label class="f">Pour confirmer, écrivez SUPPRIMER<input name="confirm" autocomplete="off" autocapitalize="characters"></label>
+  <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn danger" value="ok" disabled>Supprimer définitivement</button></div>`;
+  const ok = sheet.querySelector('[value=ok]');
+  sheet.oninput = () => { ok.disabled = sheet.querySelector('[name=confirm]').value.trim().toUpperCase() !== 'SUPPRIMER' };
+  sheet.onclick = null; sheet.dataset.kind = 'delacct'; sheet.get = () => ({}); showDlg();
+};
+async function delAccount() {
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg.key, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ action: 'delete_account' }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'erreur ' + r.status);
+    await forgetPush()
+    localStorage.removeItem('bid');
+    await sb.auth.signOut().catch(() => { });
+    alert('Votre compte a été supprimé.'); location.reload();
+  } catch (err) { toast('Suppression impossible : ' + frErr(err)) }
+}
 
 /* ---------- démarrage ---------- */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });

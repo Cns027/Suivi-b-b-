@@ -360,3 +360,10 @@ body:has(#scrApp:not([hidden])){overflow:hidden;padding-bottom:0}
 body:has(#scrApp[hidden]) #chrome{display:none}
 .fabs[hidden]{display:none}
 html:has(#scrApp:not([hidden])),body:has(#scrApp:not([hidden])){height:100%;overflow:hidden}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45;color:var(--soft);cursor:pointer}
+.chk input{width:22px!important;height:22px;flex:none;margin:1px 0 0;accent-color:var(--deep)}
+.chk[hidden]{display:none}
+.card-form{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.card-form h2{margin:0;font-size:18px}
+.disclaimer{border-left:3px solid var(--line);padding-left:10px}
+.note a,.chk a,.doc a{color:var(--deep);font-weight:700}

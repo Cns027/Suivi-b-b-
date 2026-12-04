@@ -50,6 +50,7 @@
   <form id="authForm">
    <label class="f">Adresse e-mail<input id="email" type="email" autocomplete="email" required></label>
    <label class="f" id="pwWrap">Mot de passe<input id="pw" type="password" autocomplete="current-password" minlength="6" required></label>
+   <label class="chk" id="consentWrap" hidden><input type="checkbox" id="consent"><span>J'ai lu la <a href="confidentialite.html" target="_blank" rel="noopener">politique de confidentialité</a> et j'accepte que les informations notées sur mon enfant soient enregistrées pour le suivi. Je comprends que cette app ne remplace pas un avis médical.</span></label>
    <button class="btn" id="authBtn">Se connecter</button>
   </form>
   <div class="msg" id="authMsg"></div>
@@ -71,10 +72,19 @@
 <div class="screen" id="scrFamily" hidden>
  <div class="gate">
   <img class="logo" src="icons/icon-180.png" alt="">
-  <h1>Rejoindre la famille</h1>
-  <p id="famIntro">Entrez le code famille affiché dans les réglages de l'app de votre partenaire.</p>
-  <form id="joinForm"><label class="f">Code famille<input id="code" autocomplete="off" autocapitalize="characters" required placeholder="Ex. 3FA9C21B"></label><button class="btn">Rejoindre</button></form>
-  <div id="createWrap" hidden><p class="note">Vous êtes le premier compte ?</p><button class="btn ghost" id="createFam" style="width:100%">Créer la famille</button></div>
+  <h1>Bienvenue</h1>
+  <p style="margin:0">Commencez le suivi de votre bébé, ou rejoignez celui de votre partenaire avec son code famille.</p>
+  <form id="createForm" class="card-form">
+   <h2>Commencer le suivi</h2>
+   <label class="f">Prénom du bébé<input id="newName" autocomplete="off" maxlength="60" placeholder="Facultatif"></label>
+   <label class="f">Date de naissance (ou prévue)<input id="newBirth" type="date"></label>
+   <button class="btn" id="createFam">Commencer</button>
+  </form>
+  <form id="joinForm" class="card-form">
+   <h2>Rejoindre mon ou ma partenaire</h2>
+   <label class="f">Code famille<input id="code" autocomplete="off" autocapitalize="characters" required placeholder="Dans Réglages › Famille, sur son téléphone"></label>
+   <button class="btn ghost">Rejoindre</button>
+  </form>
   <div class="msg" id="famMsg"></div>
   <button class="link" data-logout>Se déconnecter</button>
  </div>
@@ -221,6 +231,12 @@
   <div class="row" style="margin-top:0"><span class="code" id="famCode">—</span><button class="btn ghost" id="copyCode">Copier</button></div>
   <p class="note" id="who"></p>
   <div class="row"><button class="btn ghost" data-logout>Se déconnecter</button></div>
+  <h2 style="margin-top:28px">Vos données</h2>
+  <p class="note" style="margin-top:0">Vous pouvez télécharger tout ce qui a été noté (fichier à garder ou à transmettre), ou supprimer votre compte. Si vous êtes la dernière personne de la famille, toutes les données de la famille sont effacées.</p>
+  <div class="row"><button class="btn ghost" id="exportData">Télécharger mes données</button></div>
+  <div class="row"><button class="btn danger" id="delAccount">Supprimer mon compte</button></div>
+  <p class="note"><a href="confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a></p>
+  <p class="note disclaimer">Cette app sert à noter et à retrouver des informations. Elle ne pose pas de diagnostic et ne remplace pas l'avis d'un médecin, d'un pédiatre ou de l'ONE. Les repères et les courbes sont donnés à titre indicatif. En cas de doute ou d'urgence, appelez votre médecin, ou le 112.</p>
  </main>
  <button class="fab" id="addRem" aria-label="Ajouter un rappel de vitamine"><b>+</b>Rappel</button>
 </div>

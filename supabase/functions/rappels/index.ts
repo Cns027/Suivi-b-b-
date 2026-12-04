@@ -1,4 +1,5 @@
-// Fonction « rappels » : clé publique des notifications, rappels planifiés (vitamines, biberon, rendez-vous ; toutes les 5 min) et notification de test.
+// Fonction « rappels » : clé publique des notifications, rappels planifiés par famille (vitamines, repas, rendez-vous ;
+// toutes les 5 min), notification de test et suppression de compte.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -31,10 +32,10 @@ async function vapid() {
   return pub!;
 }
 
-async function send(payload: Record<string, string>, userId?: string) {
-  let q = admin.from("push_subs").select("endpoint, sub");
-  if (userId) q = q.eq("user_id", userId);
-  const { data: subs } = await q;
+// Envoie une notification aux téléphones donnés : un compte (test) ou les membres d'une famille (rappels).
+async function send(payload: Record<string, string>, userIds: string[]) {
+  if (!userIds.length) return 0;
+  const { data: subs } = await admin.from("push_subs").select("endpoint, sub").in("user_id", userIds);
   let ok = 0;
   for (const s of subs ?? []) {
     try {
@@ -62,24 +63,34 @@ function parts(d: Date, tz: string) {
   return { day: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute, hm: `${p.hour}:${p.minute}` };
 }
 
+// Chaque famille ne reçoit que les rappels de ses propres bébés.
 async function runReminders() {
-  const { data: fam } = await admin.from("family").select("settings").maybeSingle();
-  if (!fam) return { sent: 0 };
-  const tz = fam.settings?.tz || "Europe/Brussels";
-  const { data: babies } = await admin.from("babies").select("id,name,settings,profile").order("sort").order("created_at");
-  const multi = (babies ?? []).length > 1;
+  const [{ data: fams }, { data: mems }, { data: babies }] = await Promise.all([
+    admin.from("family").select("id,settings"),
+    admin.from("members").select("user_id,family_id"),
+    admin.from("babies").select("id,name,settings,profile,family_id").order("sort").order("created_at"),
+  ]);
   let sent = 0;
-  for (const b of babies ?? []) sent += await remindBaby(b, tz, multi);
+  for (const f of fams ?? []) {
+    const users = (mems ?? []).filter((m) => m.family_id === f.id).map((m) => m.user_id);
+    if (!users.length) continue;
+    const tz = f.settings?.tz || "Europe/Brussels";
+    const mine = (babies ?? []).filter((b) => b.family_id === f.id);
+    for (const b of mine) {
+      try { sent += await remindBaby(b, tz, mine.length > 1, users); } catch (e) { console.error("rappel", b.id, (e as Error).message); }
+    }
+  }
   await admin.from("sent_notifs").delete().lt("sent_at", new Date(Date.now() - 3 * 86400e3).toISOString());
   return { sent };
 }
 
 // Rappels d'un bébé : vitamines, biberon, rendez-vous. Avec plusieurs bébés, le prénom est ajouté au titre.
-async function remindBaby(b: { id: string; name: string; settings: Record<string, unknown>; profile: Record<string, string> }, tz: string, multi: boolean) {
+async function remindBaby(b: { id: string; name: string; settings: Record<string, unknown>; profile: Record<string, string> }, tz: string, multi: boolean, users: string[]) {
   const st = (b.settings ?? {}) as { reminders?: { id: string; name: string; time: string }[]; interval?: number; stage?: string; feeding?: string };
   // Enfant de 1 à 3 ans (choisi, ou automatique à partir d'1 an) : pas de rappel biberon.
   const born = b.profile?.birthDate ? Date.parse(b.profile.birthDate + "T12:00") : NaN;
   const big = st.stage === "grand" || (st.stage !== "bebe" && Date.now() - born >= 365 * 864e5);
+  const push = (p: Record<string, string>) => send(p, users);
   const who = (t: string) => multi && b.name ? `${b.name} · ${t}` : t;
   const now = new Date(), np = parts(now, tz);
   const { data: evs } = await admin.from("events").select("id,type,t,t_end,rid,ml,kind").eq("baby_id", b.id)
@@ -95,9 +106,9 @@ async function remindBaby(b: { id: string; name: string; settings: Record<string
     const given = list.some((e) => e.type === "vit" && e.rid === r.id && parts(new Date(e.t), tz).day === np.day);
     if (given) continue;
     if (np.min < due + 60) {
-      if (await claim(`vit:${r.id}:${np.day}`)) sent += await send({ title: who(r.name), body: `À donner (prévue à ${r.time})`, tag: `vit-${r.id}` });
+      if (await claim(`vit:${b.id}:${r.id}:${np.day}`)) sent += await push({ title: who(r.name), body: `À donner (prévue à ${r.time})`, tag: `vit-${r.id}` });
     } else if (np.min < due + 180) {
-      if (await claim(`vit2:${r.id}:${np.day}`)) sent += await send({ title: who(`${r.name} — pas encore notée`), body: `Elle était prévue à ${r.time}.`, tag: `vit-${r.id}` });
+      if (await claim(`vit2:${b.id}:${r.id}:${np.day}`)) sent += await push({ title: who(`${r.name} — pas encore notée`), body: `Elle était prévue à ${r.time}.`, tag: `vit-${r.id}` });
     }
   }
 
@@ -116,7 +127,7 @@ async function remindBaby(b: { id: string; name: string; settings: Record<string
       const what = lb.type === "sei" ? `Dernière tétée il y a ${since} (${SIDE[lb.kind] ?? "sein"} à ${parts(new Date(lb.t), tz).hm})`
         : `Dernier biberon il y a ${since} (${lb.ml} ml à ${parts(new Date(lb.t), tz).hm})`;
       const next = lb.type === "sei" && (lb.kind === "g" || lb.kind === "d") ? ` · prochain sein : ${lb.kind === "g" ? "droit" : "gauche"}` : "";
-      sent += await send({ title: who(fd === "sein" ? "Tétée" : fd === "mixte" ? "Repas" : "Biberon"), body: what + next, tag: `bib-${b.id}` });
+      sent += await push({ title: who(fd === "sein" ? "Tétée" : fd === "mixte" ? "Repas" : "Biberon"), body: what + next, tag: `bib-${b.id}` });
     }
   }
   // Rendez-vous : la veille à partir de 19 h, puis 1 h avant.
@@ -130,9 +141,9 @@ async function remindBaby(b: { id: string; name: string; settings: Record<string
     const where = r.place ? ` · ${r.place}` : "";
     const left = at.getTime() - now.getTime();
     if (left <= 65 * 60000) {
-      if (await claim(`rdv2:${r.id}`)) sent += await send({ title: who(`Rendez-vous dans ${Math.max(1, Math.round(left / 60000))} min`), body: `${name} à ${rp.hm}${where}`, tag: `rdv-${r.id}` });
+      if (await claim(`rdv2:${r.id}`)) sent += await push({ title: who(`Rendez-vous dans ${Math.max(1, Math.round(left / 60000))} min`), body: `${name} à ${rp.hm}${where}`, tag: `rdv-${r.id}` });
     } else if (rp.day === tomorrow && np.min >= 19 * 60) {
-      if (await claim(`rdv1:${r.id}`)) sent += await send({ title: who("Rendez-vous demain"), body: `${name} à ${rp.hm}${where}`, tag: `rdv-${r.id}` });
+      if (await claim(`rdv1:${r.id}`)) sent += await push({ title: who("Rendez-vous demain"), body: `${name} à ${rp.hm}${where}`, tag: `rdv-${r.id}` });
     }
   }
   return sent;
@@ -159,8 +170,22 @@ Deno.serve(async (req) => {
     const { data: { user } } = await admin.auth.getUser(token);
     if (!user) return json({ error: "unauthorized" }, 401);
     if (body.action === "test") {
-      const n = await send({ title: "Suivi de bébé", body: "Les notifications fonctionnent sur ce téléphone.", tag: "test" }, user.id);
+      const n = await send({ title: "Suivi de bébé", body: "Les notifications fonctionnent sur ce téléphone.", tag: "test" }, [user.id]);
       return json({ sent: n });
+    }
+    // Suppression du compte : si c'est le dernier membre, la famille et toutes ses données sont effacées.
+    if (body.action === "delete_account") {
+      const { data: me } = await admin.from("members").select("family_id").eq("user_id", user.id).maybeSingle();
+      if (me) {
+        const { count } = await admin.from("members").select("user_id", { count: "exact", head: true }).eq("family_id", me.family_id);
+        if ((count ?? 0) <= 1) {
+          const { error } = await admin.from("family").delete().eq("id", me.family_id);
+          if (error) throw error;
+        }
+      }
+      const { error } = await admin.auth.admin.deleteUser(user.id);
+      if (error) throw error;
+      return json({ deleted: true });
     }
     return json({ error: "unknown action" }, 400);
   } catch (e) {
