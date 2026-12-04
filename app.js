@@ -949,7 +949,7 @@ function renderGrowth() {
   const rows = S.growth.slice().reverse();
   const birthRow = hasBirth ? (() => { const d = new Date(pb.birthDate + 'T12:00'), vals = [pb.weight && GM.weight.u(+pb.weight), pb.length && GM.length.u(+pb.length), pb.head && 'crâne ' + GM.head.u(+pb.head)].filter(Boolean).join(' · ');
     return `<li><div class="when"><b>${d.getDate()} ${d.toLocaleDateString('fr-BE', { month: 'short' })}</b><small>${d.getFullYear()}</small></div>
-    <div class="what" data-birthedit><b>${esc(vals)}<i class="ed">Modifier ›</i></b><span>Naissance · dans la fiche</span></div><span></span></li>` })() : '';
+    <div class="what" data-birthedit><b>${esc(vals)}<i class="ed">Modifier ›</i></b><span>Naissance · dans la fiche</span></div><button class="del" data-birthdel aria-label="Supprimer les mesures de naissance">×</button></li>` })() : '';
   const items = rows.map(r => [r.measured_on, (() => {
     const d = new Date(r.measured_on + 'T12:00');
     const vals = [r.weight_g != null && GM.weight.u(r.weight_g), r.length_cm != null && GM.length.u(r.length_cm), r.head_cm != null && 'crâne ' + GM.head.u(r.head_cm)].filter(Boolean).join(' · ');
@@ -1054,6 +1054,15 @@ async function saveGrowth(rv) {
   if (error) return toast('Échec de l\'enregistrement : ' + frErr(error));
   toast(id ? 'Mesure modifiée' : 'Mesure ajoutée'); loadGrowth();
 }
+// Retire poids, taille et périmètre crânien de naissance de la fiche (avec « Annuler »).
+async function delBirthMeasure() {
+  const bid = S.bid, b = babyRow(), old = { ...S.profile }, p = { ...S.profile };
+  delete p.weight; delete p.length; delete p.head;
+  const put = async v => { S.profile = v; if (b) b.profile = v; renderGrowth(); render(); return sb.from('babies').update({ profile: v }).eq('id', bid) };
+  const { error } = await put(p);
+  if (error) { await put(old); return toast('Suppression impossible') }
+  toast('Mesures de naissance retirées', () => put(old));
+}
 async function delGrowth(id) {
   const r = S.growth.find(x => x.id === id); if (!r) return;
   const { error } = await sb.from('growth').delete().eq('id', id);
@@ -1065,6 +1074,7 @@ async function delGrowth(id) {
 $('#addGrowth').onclick = () => openGrowth(null);
 document.addEventListener('click', e => {
   if (e.target.closest('[data-birthedit]')) { openFiche(); return }
+  if (e.target.closest('[data-birthdel]')) { delBirthMeasure(); return }
   const w = e.target.closest('[data-gro]'); if (w) { openGrowth(S.growth.find(x => x.id === w.dataset.gro)); return }
   const d = e.target.closest('[data-gdel]'); if (d) delGrowth(d.dataset.gdel);
 });

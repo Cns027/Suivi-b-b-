@@ -350,3 +350,4 @@ body:has(#scrApp:not([hidden])){overflow:hidden;padding-bottom:0}
 .tabbar{transform:translateZ(0)}
 .rdvs .what .ed{float:right;font-style:normal;font-size:13px;font-weight:700;color:var(--deep);margin-left:8px}
 .gdet h2{margin-top:22px}
+.foot button[value=del]{color:light-dark(#a8432a,#f0a58c);border:1.5px solid currentColor;background:transparent}
