@@ -949,12 +949,12 @@ function renderGrowth() {
   const rows = S.growth.slice().reverse();
   const birthRow = hasBirth ? (() => { const d = new Date(pb.birthDate + 'T12:00'), vals = [pb.weight && GM.weight.u(+pb.weight), pb.length && GM.length.u(+pb.length), pb.head && 'crâne ' + GM.head.u(+pb.head)].filter(Boolean).join(' · ');
     return `<li><div class="when"><b>${d.getDate()} ${d.toLocaleDateString('fr-BE', { month: 'short' })}</b><small>${d.getFullYear()}</small></div>
-    <div class="what" data-birthedit><b>${esc(vals)}<i class="ed">Modifier ›</i></b><span>Naissance · dans la fiche</span></div><button class="del" data-birthdel aria-label="Supprimer les mesures de naissance">×</button></li>` })() : '';
+    <div class="what" data-birthedit><b>${esc(vals)}</b><span>Naissance · dans la fiche</span></div><button class="del" data-birthdel aria-label="Supprimer les mesures de naissance">×</button></li>` })() : '';
   const items = rows.map(r => [r.measured_on, (() => {
     const d = new Date(r.measured_on + 'T12:00');
     const vals = [r.weight_g != null && GM.weight.u(r.weight_g), r.length_cm != null && GM.length.u(r.length_cm), r.head_cm != null && 'crâne ' + GM.head.u(r.head_cm)].filter(Boolean).join(' · ');
     return `<li><div class="when"><b>${d.getDate()} ${d.toLocaleDateString('fr-BE', { month: 'short' })}</b><small>${d.getFullYear()}</small></div>
-    <div class="what" data-gro="${esc(r.id)}"><b>${esc(vals)}<i class="ed">Modifier ›</i></b><span>${[r.place, r.note].filter(Boolean).map(esc).join(' · ')}</span></div>
+    <div class="what" data-gro="${esc(r.id)}"><b>${esc(vals)}</b><span>${[r.place, r.note].filter(Boolean).map(esc).join(' · ')}</span></div>
     <button class="del" data-gdel="${esc(r.id)}" aria-label="Supprimer la mesure">×</button></li>`
   })()]);
   if (birthRow) items.push([pb.birthDate, birthRow]);
@@ -1072,6 +1072,16 @@ async function delGrowth(id) {
   toast('Mesure supprimée', async () => { await sb.from('growth').insert(back); loadGrowth() });
 }
 $('#addGrowth').onclick = () => openGrowth(null);
+// « Modifier » : choisir la mesure à corriger ou supprimer (la naissance renvoie à la fiche).
+$('#editGrowth').onclick = () => {
+  const pb = S.profile, rows = S.growth.map(r => ({ d: r.measured_on, attr: `data-gro="${esc(r.id)}"`, vals: [r.weight_g != null && GM.weight.u(r.weight_g), r.length_cm != null && GM.length.u(r.length_cm), r.head_cm != null && 'crâne ' + GM.head.u(r.head_cm)].filter(Boolean).join(' · '), sub: r.place || '' }));
+  if (pb.birthDate && (pb.weight || pb.length || pb.head) && !S.growth.some(r => r.measured_on === pb.birthDate)) rows.push({ d: pb.birthDate, attr: 'data-birthedit', vals: [pb.weight && GM.weight.u(+pb.weight), pb.length && GM.length.u(+pb.length)].filter(Boolean).join(' · '), sub: 'Naissance (fiche)' });
+  rows.sort((a, b) => b.d.localeCompare(a.d));
+  if (!rows.length) return toast('Aucune mesure à modifier pour l\'instant');
+  sheet.innerHTML = `<h2>Quelle mesure modifier ?</h2><div class="mlist">${rows.map(r => { const dt = new Date(r.d + 'T12:00'); return `<button type="button" ${r.attr}><b>${dt.getDate()} ${dt.toLocaleDateString('fr-BE', { month: 'short' })}<small>${dt.getFullYear()}</small></b><span>${esc(r.vals)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span><i>›</i></button>` }).join('')}</div>
+  <p class="note" style="margin:0">Vous pourrez ensuite changer la date, les valeurs, ou supprimer la mesure.</p><div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
+  sheet.onclick = null; sheet.oninput = null; sheet.dataset.kind = 'pick'; showDlg();
+};
 document.addEventListener('click', e => {
   if (e.target.closest('[data-birthedit]')) { openFiche(); return }
   if (e.target.closest('[data-birthdel]')) { delBirthMeasure(); return }

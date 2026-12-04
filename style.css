@@ -351,3 +351,10 @@ body:has(#scrApp:not([hidden])){overflow:hidden;padding-bottom:0}
 .rdvs .what .ed{float:right;font-style:normal;font-size:13px;font-weight:700;color:var(--deep);margin-left:8px}
 .gdet h2{margin-top:22px}
 .foot button[value=del]{color:light-dark(#a8432a,#f0a58c);border:1.5px solid currentColor;background:transparent}
+.fabs{position:fixed;right:max(18px,calc(50vw - 302px));bottom:calc(84px + env(safe-area-inset-bottom));z-index:6;display:flex;gap:10px}
+.fabs .fab{position:static}
+.fab.alt{background:var(--card);color:var(--ink);box-shadow:0 6px 18px rgba(40,50,30,.22);border:1.5px solid var(--line)}
+.fab.alt svg{width:20px;height:20px}
+.mlist{display:grid;gap:8px}
+.mlist button{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:10px 12px;min-height:56px;font:16px Nunito,sans-serif;cursor:pointer}
+.mlist b{font-weight:800}.mlist small{display:block;color:var(--soft);font-size:13px}.mlist i{font-style:normal;color:var(--deep);font-weight:700}
