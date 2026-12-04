@@ -1250,7 +1250,7 @@ document.addEventListener('click', e => {
   const bd = e.target.closest('[data-bdel]'); if (bd) return openDelBaby(bd.dataset.bdel);
   const wk = e.target.closest('[data-wake]'); if (wk) { wake(wk.dataset.wake); return }
   const bo = e.target.closest('[data-binok]'); if (bo) { localStorage.setItem('binOk', bo.dataset.binok); render(); return }
-  const o = e.target.closest('[data-open]'); if (o) { S.stampOff = o.closest('#vLog') ? S.offset : 0; return open(o.dataset.open) }
+  const o = e.target.closest('[data-open]'); if (o) { S.stampOff = o.closest('#vLog,[data-for=log]') ? S.offset : 0; return open(o.dataset.open) }
   const gt = e.target.closest('[data-go]'); if (gt) { const [t, f] = gt.dataset.go.split(':'); if (t === 'log') { S.filter = f || 'all'; if (S.offset) { S.offset = 0; loadEvents() } } if (t === 'charts') S.sub = f || 'gro'; return setTab(t) }
   const fl = e.target.closest('[data-filter]'); if (fl) { S.filter = fl.dataset.filter; render(); return }
   const sb2 = e.target.closest('[data-sub]'); if (sb2) { S.sub = sb2.dataset.sub; renderCharts(); return }
@@ -1271,7 +1271,18 @@ function setTab(t) {
   if (t === 'fiche') renderFiche();
   if (t === 'rdv') renderRdv();
   if (t === 'charts') renderCharts();
+  for (const f of document.querySelectorAll('#chrome [data-for]')) f.hidden = f.dataset.for !== t;
   render(); $("#scrApp").scrollTo(0, 0);
+}
+// La barre d'onglets et les boutons flottants sont sortis de la zone qui défile :
+// sur certains téléphones, après une rotation, ils ne répondaient plus au toucher.
+{
+  const chrome = document.createElement('div'); chrome.id = 'chrome';
+  for (const [k, sel] of Object.entries(VIEWS)) for (const f of $(sel).querySelectorAll('.fabs, .fab:not(.fabs .fab)')) { f.dataset.for = k; f.hidden = k !== (S.tab || 'home'); chrome.append(f) }
+  chrome.append($('.tabbar')); document.body.append(chrome);
+  // Après une rotation, on remet la page en place pour que les zones de toucher suivent l'écran.
+  const fix = () => { window.scrollTo(0, 0); chrome.style.display = 'none'; void chrome.offsetHeight; chrome.style.display = '' };
+  addEventListener('orientationchange', () => setTimeout(fix, 300));
 }
 function renderCharts() {
   for (const b of document.querySelectorAll('[data-sub]')) b.setAttribute('aria-selected', b.dataset.sub === S.sub);

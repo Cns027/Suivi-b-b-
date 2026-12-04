@@ -356,3 +356,6 @@ body:has(#scrApp:not([hidden])){overflow:hidden;padding-bottom:0}
 .mlist{display:grid;gap:8px}
 .mlist button{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:10px 12px;min-height:56px;font:16px Nunito,sans-serif;cursor:pointer}
 .mlist b{font-weight:800}.mlist small{display:block;color:var(--soft);font-size:13px}.mlist i{font-style:normal;color:var(--deep);font-weight:700}
+
+body:has(#scrApp[hidden]) #chrome{display:none}
+.fabs[hidden]{display:none}
