@@ -343,3 +343,8 @@ body.kid .baby-only,body:not(.kid) .big-only{display:none!important}
 .a-more{background:var(--card)}
 .pick+.more{margin-top:14px}.more h3{font-size:15px;margin:0 0 8px;color:var(--soft)}
 .more .minis{margin:0}
+/* L'app défile dans sa propre zone : la page ne bouge plus, la barre d'onglets reste collée en bas (iPhone). */
+html,body{overscroll-behavior:none}
+body:has(#scrApp:not([hidden])){overflow:hidden;padding-bottom:0}
+#scrApp:not([hidden]){position:fixed;inset:0;overflow-y:auto;overflow-x:clip;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.tabbar{transform:translateZ(0)}

@@ -1268,7 +1268,7 @@ function setTab(t) {
   if (t === 'fiche') renderFiche();
   if (t === 'rdv') renderRdv();
   if (t === 'charts') renderCharts();
-  render(); scrollTo(0, 0);
+  render(); $("#scrApp").scrollTo(0, 0);
 }
 function renderCharts() {
   for (const b of document.querySelectorAll('[data-sub]')) b.setAttribute('aria-selected', b.dataset.sub === S.sub);
