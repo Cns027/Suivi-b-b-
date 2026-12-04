@@ -169,7 +169,6 @@ textarea{font:16px Nunito,sans-serif;color:var(--ink);background:var(--bg);borde
 .tip{position:absolute;top:0;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700;white-space:nowrap;pointer-events:none;z-index:2}
 .tip small{display:block;font-weight:400;opacity:.8}
 .tip[hidden]{display:none}
-.gdet{margin-top:16px}.gdet summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;color:var(--deep)}
 .gfig .ref{fill:none;stroke:var(--soft);stroke-width:1;opacity:.45}
 .gfig .ref.mid{stroke-width:1.5;opacity:.7;stroke-dasharray:5 4}
 /* Repère d'Appert */
@@ -349,7 +348,6 @@ body:has(#scrApp:not([hidden])){overflow:hidden;padding-bottom:0}
 #scrApp:not([hidden]){position:fixed;inset:0;overflow-y:auto;overflow-x:clip;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .tabbar{transform:translateZ(0)}
 .rdvs .what .ed{float:right;font-style:normal;font-size:13px;font-weight:700;color:var(--deep);margin-left:8px}
-.gdet h2{margin-top:22px}
 .foot button[value=del]{color:light-dark(#a8432a,#f0a58c);border:1.5px solid currentColor;background:transparent}
 .fabs{position:fixed;right:max(18px,calc(50vw - 302px));bottom:calc(84px + env(safe-area-inset-bottom));z-index:6;display:flex;gap:10px}
 .fabs .fab{position:static}
