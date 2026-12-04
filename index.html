@@ -104,12 +104,7 @@
   <button class="act a-pot" data-open="pot"><svg><use href="#i-pot"/></svg>Pot</button>
   <button class="act a-cou" data-open="cou"><svg><use href="#i-cou"/></svg>Couche</button>
  </div>
- <div class="minis big-only">
-  <button class="mini a-bib" id="kidMilk" data-open="bib"><svg><use href="#i-bib"/></svg>Lait</button>
-  <button class="mini a-tmp" data-open="tmp"><svg><use href="#i-tmp"/></svg>Température</button>
-  <button class="mini a-med" data-open="med"><svg><use href="#i-med"/></svg>Médicament</button>
-  <button class="mini a-vit" data-open="vit"><svg><use href="#i-vit"/></svg>Vitamine</button>
- </div>
+ <div class="minis big-only" id="kidMinis"></div>
  <div class="actions baby-only" id="babyActs"></div>
  <div class="minis baby-only" id="babyMinis"></div>
  <section><h2>Journal du jour</h2><ul class="log" id="homeLog"></ul></section>
@@ -204,7 +199,7 @@
   <div class="split"><button class="btn" id="notif">Activer sur ce téléphone</button><button class="btn ghost" id="testNotif" hidden>Envoyer un test</button></div>
   <h2 style="margin-top:28px">Biberons et journal</h2>
   <div class="row"><label class="f" style="flex:1 1 180px">Prénom de bébé<input id="name" placeholder="Prénom"></label>
-   <label class="f" style="flex:1 1 180px">Biberon toutes les<select id="interval"><option value="0">Pas de rappel</option><option value="2">2 h</option><option value="2.5">2 h 30</option><option value="3">3 h</option><option value="3.5">3 h 30</option><option value="4">4 h</option></select></label></div>
+   <label class="f baby-only" style="flex:1 1 180px">Biberon toutes les<select id="interval"><option value="0">Pas de rappel</option><option value="2">2 h</option><option value="2.5">2 h 30</option><option value="3">3 h</option><option value="3.5">3 h 30</option><option value="4">4 h</option></select></label></div>
   <div class="row"><label class="f" style="flex:1 1 180px">Alimentation<select id="feeding"><option value="bib">Biberon seul</option><option value="sein">Allaitement seul</option><option value="mixte">Allaitement et biberon</option></select></label></div>
   <div class="row"><label class="f" style="flex:1 1 180px">Affichage<select id="stage"><option value="auto">Automatique (selon l'âge)</option><option value="bebe">Nourrisson</option><option value="grand">Enfant de 1 à 3 ans</option></select></label></div>
   <p class="note" style="margin-top:4px">« Enfant de 1 à 3 ans » remplace les gros boutons par Repas, Sommeil, Pot et Couche, et masque le repère d'Appert. En automatique, ce mode s'active à 1 an.</p>
