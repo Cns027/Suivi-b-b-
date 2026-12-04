@@ -4,7 +4,7 @@
    COLOUR and TYPE: beige lin dominant, sauge pastel en soutien, rose poudré et miel en accents doux; Baloo 2 + Nunito.
    LAYOUT: une colonne de 640px max, gros boutons d'action, journal à heures suspendues. */
 :root{color-scheme:light dark;--bg:light-dark(#f6f1e7,#1b1f19);--ink:light-dark(#3a3b2f,#ece6d8);--soft:light-dark(#6f6e5c,#b3ad9c);
---teal:light-dark(#c9d4bb,#2d3729);--deep:light-dark(#566a4b,#b9c9a8);--onDeep:light-dark(#ffffff,#1b1f19);--coral:light-dark(#efd3c4,#4a3a33);--sun:light-dark(#efe0b4,#4a4430);--line:light-dark(#e6dccb,#30362c);--card:light-dark(#ede5d6,#252b22);--sage:light-dark(#cdd8c0,#34402f);--vit:light-dark(#e3dcae,#424030);--hd:light-dark(#3a3b2f,#ece6d8);--tmp:light-dark(#d5dfe3,#2f3a3f);--rep:light-dark(#f0dcb8,#4a3e2c);--slp:light-dark(#d9d6ea,#35334a);--pot:light-dark(#d6e6df,#2c3d37);--sei:light-dark(#f2d6dc,#4a3238);--tir:light-dark(#e8dcef,#3d3346)}
+--teal:light-dark(#c9d4bb,#2d3729);--deep:light-dark(#566a4b,#b9c9a8);--onDeep:light-dark(#ffffff,#1b1f19);--coral:light-dark(#efd3c4,#4a3a33);--sun:light-dark(#efe0b4,#4a4430);--line:light-dark(#e6dccb,#30362c);--card:light-dark(#ede5d6,#252b22);--sage:light-dark(#cdd8c0,#34402f);--vit:light-dark(#e3dcae,#424030);--hd:light-dark(#3a3b2f,#ece6d8);--tmp:light-dark(#d5dfe3,#2f3a3f);--rep:light-dark(#f0dcb8,#4a3e2c);--slp:light-dark(#d9d6ea,#35334a);--pot:light-dark(#d6e6df,#2c3d37);--sei:light-dark(#f2d6dc,#4a3238);--tir:light-dark(#e8dcef,#3d3346);--eau:light-dark(#d3e6f0,#2a3c46)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
@@ -328,3 +328,4 @@ body.kid .baby-only,body:not(.kid) .big-only{display:none!important}
 .a-tir{background:var(--tir)}
 .minis.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .minis.three .mini{font-size:14px;gap:6px;padding:0 6px}
+.a-eau{background:var(--eau)}.a-col{background:var(--rep)}

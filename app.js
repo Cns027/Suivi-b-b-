@@ -5,7 +5,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const pad = n => String(n).padStart(2, '0');
 const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) };
-const COL = { bib: 'var(--coral)', cou: 'var(--sage)', vit: 'var(--vit)', tmp: 'var(--tmp)', med: 'var(--med)', rep: 'var(--rep)', slp: 'var(--slp)', pot: 'var(--pot)', sei: 'var(--sei)', tir: 'var(--tir)' };
+const COL = { bib: 'var(--coral)', cou: 'var(--sage)', vit: 'var(--vit)', tmp: 'var(--tmp)', med: 'var(--med)', rep: 'var(--rep)', slp: 'var(--slp)', pot: 'var(--pot)', sei: 'var(--sei)', tir: 'var(--tir)', eau: 'var(--eau)', col: 'var(--rep)' };
 const SIDE = { g: 'Gauche', d: 'Droit', gd: 'Les deux' };
 const SIDE_TXT = { g: 'sein gauche', d: 'sein droit', gd: 'les deux seins' };
 const MEAL = { pdj: 'Petit-déjeuner', diner: 'Dîner', gouter: 'Goûter', souper: 'Souper', collation: 'Collation' };
@@ -295,7 +295,7 @@ function dur(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 
 const dayLabel = o => o === 0 ? 'Aujourd\'hui' : o === -1 ? 'Hier' : dayDate(o).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' });
 const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
 const FILTERS_BEBE = { all: 'Tout', sei: 'Tétées', bib: 'Biberons', cou: 'Couches', vit: 'Vitamines', tmp: 'Température', med: 'Médicaments' };
-const FILTERS_GRAND = { all: 'Tout', rep: 'Repas', slp: 'Sommeil', pot: 'Pot', cou: 'Couches', bib: 'Lait', tmp: 'Température', med: 'Médicaments', vit: 'Vitamines' };
+const FILTERS_GRAND = { all: 'Tout', rep: 'Repas', eau: 'Eau', slp: 'Sommeil', pot: 'Pot', cou: 'Couches', bib: 'Lait', tmp: 'Température', med: 'Médicaments', vit: 'Vitamines' };
 const showTir = () => (isBig() ? kidSein() : feeding() !== 'bib') || S.list.some(e => e.type === 'tir');
 const filters = () => {
   const f = { ...(isBig() ? FILTERS_GRAND : FILTERS_BEBE) }, has = t => S.list.some(e => e.type === t);
@@ -304,22 +304,25 @@ const filters = () => {
   else { if (feeding() === 'bib') delete f.sei; if (feeding() === 'sein') delete f.bib }
   return f;
 };
-const kidList = () => [...(kidSein() ? [['sei', 'Tétée'], ['tir', 'Tire-lait']] : []), ...(kidMilk() ? [['bib', 'Lait']] : []), ['tmp', 'Température'], ['med', 'Médicament'], ['vit', 'Vitamine']];
+const kidList = () => [['eau', 'Eau'], ['col', 'Collation'], ...(kidSein() ? [['sei', 'Tétée'], ['tir', 'Tire-lait']] : []), ...(kidMilk() ? [['bib', 'Lait']] : []), ['tmp', 'Température'], ['med', 'Médicament'], ['vit', 'Vitamine']];
 const whenTxt = t => (key(new Date(t)) === key(dayDate(0)) ? '' : key(new Date(t)) === key(dayDate(-1)) ? 'hier ' : shortD(t) + ' ') + 'à ' + hm(t);
 function logItem(e) {
-    if (e.type === 'rep' || e.type === 'slp' || e.type === 'pot' || e.type === 'sei' || e.type === 'tir') return logItem2(e);
+    if (e.type === 'rep' || e.type === 'slp' || e.type === 'pot' || e.type === 'sei' || e.type === 'tir' || e.type === 'eau') return logItem2(e);
     const d = e.type === 'bib' ? esc(e.ml) + ' ml' + (e.spit === 'reg' ? ' · a régurgité' : e.spit === 'vom' ? ' · a vomi' : '') : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') + (e.color && STOOL[e.color] ? ' · selles ' + (e.color === 'pale' ? 'pâles' : e.color + 's') : '') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : e.type === 'med' ? esc(e.name || '') + (e.dose ? ' · ' + esc(e.dose) : '') : esc(e.name || 'Vitamine');
     const lbl = e.type === 'bib' ? (isBig() ? 'Lait' : 'Biberon') : e.type === 'cou' ? 'Change' : e.type === 'tmp' ? 'Température' : e.type === 'med' ? 'Médicament' : 'Vitamine';
     const ini = S.members[e.created_by];
     return `<li><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
 }
 function logItem2(e) {
-  const d = e.type === 'rep' ? esc(MEAL[e.kind] || 'Repas') + (e.qty ? ' · ' + QTY[e.qty].toLowerCase() : '') + (e.name ? ' · ' + esc(e.name) : '')
+  if (e.type === 'rep' && e.kind === 'collation') e = { ...e, type: 'col', kind: null };
+  const d = e.type === 'col' ? [e.qty ? QTY[e.qty] : '', e.name ? esc(e.name) : ''].filter(Boolean).join(' · ').replace(/^$/, 'notée')
+    : e.type === 'rep' ? esc(MEAL[e.kind] || 'Repas') + (e.qty ? ' · ' + QTY[e.qty].toLowerCase() : '') + (e.name ? ' · ' + esc(e.name) : '')
     : e.type === 'slp' ? esc(SLP[e.kind] || 'Sommeil') + ' · ' + (e.t_end ? 'jusqu\'à ' + hm(e.t_end) + ' (' + dur(e.t_end - e.t) + ')' : 'en cours')
     : e.type === 'sei' ? esc(SIDE_TXT[e.kind] || 'sein') + ' · ' + (e.t_end ? durM(Math.round((e.t_end - e.t) / 60000)) : 'en cours')
+    : e.type === 'eau' ? esc(e.ml) + ' ml'
     : e.type === 'tir' ? esc(e.ml) + ' ml' + (e.kind ? ' · ' + esc(SIDE_TXT[e.kind]) : '')
     : esc(POT[e.kind] || 'Pot');
-  const lbl = e.type === 'rep' ? 'Repas' : e.type === 'slp' ? 'Sommeil' : e.type === 'sei' ? 'Tétée' : e.type === 'tir' ? 'Tire-lait' : 'Pot', ini = S.members[e.created_by];
+  const lbl = e.type === 'col' ? 'Collation' : e.type === 'rep' ? 'Repas' : e.type === 'slp' ? 'Sommeil' : e.type === 'sei' ? 'Tétée' : e.type === 'tir' ? 'Tire-lait' : e.type === 'eau' ? 'Eau' : 'Pot', ini = S.members[e.created_by];
   return `<li><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
 }
 function render() {
@@ -355,9 +358,12 @@ function render() {
     if (zz) { $('#since').textContent = dur(Date.now() - zz.t); $('#sinceTxt').textContent = 'de ' + (SLP[zz.kind] || 'sommeil').toLowerCase() + ' en cours, depuis ' + hm(zz.t) }
     else if (lr) { $('#since').textContent = dur(Date.now() - lr.t); $('#sinceTxt').textContent = 'depuis le dernier repas (' + (MEAL[lr.kind] || 'repas').toLowerCase() + ' à ' + hm(lr.t) + ')' }
     else { $('#since').textContent = '—'; $('#sinceTxt').textContent = 'Aucun repas noté pour l\'instant' }
-    const st = [[today.filter(e => e.type === 'rep').length, 'repas'], [durM(siesteMin(today)), 'de sieste'], [tp.filter(e => e.kind !== 'acc').length, 'au pot'], [tp.filter(e => e.kind === 'acc').length, 'accident' + (tp.filter(e => e.kind === 'acc').length > 1 ? 's' : '')]];
+    const nCol = today.filter(e => e.type === 'rep' && e.kind === 'collation').length, ml = today.filter(e => e.type === 'eau').reduce((s, e) => s + (+e.ml || 0), 0);
+    $('#kidLine').hidden = !(nCol || ml); $('#kidLine').textContent = [ml ? 'Eau : ' + ml + ' ml' : '', nCol ? plural(nCol, 'collation') : ''].filter(Boolean).join(' · ');
+    const st = [[today.filter(e => e.type === 'rep' && e.kind !== 'collation').length, 'repas'], [durM(siesteMin(today)), 'de sieste'], [tp.filter(e => e.kind !== 'acc').length, 'au pot'], [tp.filter(e => e.kind === 'acc').length, 'accident' + (tp.filter(e => e.kind === 'acc').length > 1 ? 's' : '')]];
     [['sMl', 'lMl'], ['sBib', 'lBib'], ['sPipi', 'lPipi'], ['sCaca', 'lCaca']].forEach(([v, l], i) => { $('#' + v).textContent = st[i][0]; $('#' + l).textContent = st[i][1] });
   }
+  if (!big) $('#kidLine').hidden = true;
   const ap = big || feeding() !== 'bib' ? null : appert();
   $('#appert').hidden = !ap;
   if (ap) {
@@ -376,7 +382,7 @@ function render() {
   $('#next').disabled = S.offset >= 0; $('#next').style.opacity = S.offset >= 0 ? .35 : 1;
   const bibs = list.filter(e => e.type === 'bib'), cou = list.filter(e => e.type === 'cou'), pots = list.filter(e => e.type === 'pot');
   const tsl = list.filter(e => e.type === 'sei'), tirMl = list.filter(e => e.type === 'tir').reduce((s, e) => s + (+e.ml || 0), 0);
-  $('#dStats').innerHTML = (!big && feeding() !== 'bib' ? [plural(tsl.length, 'tétée'), durM(seiMin(list)) + ' au sein', ...(feeding() === 'mixte' ? [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml en ' + plural(bibs.length, 'biberon')] : []), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')] : big ? [plural(list.filter(e => e.type === 'rep').length, 'repas').replace('repass', 'repas'), durM(siesteMin(list)) + ' de sieste', pots.filter(e => e.kind !== 'acc').length + ' au pot', plural(pots.filter(e => e.kind === 'acc').length, 'accident')] : [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml', plural(bibs.length, 'biberon'), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')]).concat(tirMl ? [tirMl + ' ml tirés'] : []).map(x => `<span>${x}</span>`).join('');
+  $('#dStats').innerHTML = (!big && feeding() !== 'bib' ? [plural(tsl.length, 'tétée'), durM(seiMin(list)) + ' au sein', ...(feeding() === 'mixte' ? [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml en ' + plural(bibs.length, 'biberon')] : []), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')] : big ? [plural(list.filter(e => e.type === 'rep' && e.kind !== 'collation').length, 'repas').replace('repass', 'repas'), ...(list.some(e => e.kind === 'collation' && e.type === 'rep') ? [plural(list.filter(e => e.type === 'rep' && e.kind === 'collation').length, 'collation')] : []), ...(list.some(e => e.type === 'eau') ? [list.filter(e => e.type === 'eau').reduce((s, e) => s + (+e.ml || 0), 0) + ' ml d\'eau'] : []), durM(siesteMin(list)) + ' de sieste', pots.filter(e => e.kind !== 'acc').length + ' au pot', plural(pots.filter(e => e.kind === 'acc').length, 'accident')] : [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml', plural(bibs.length, 'biberon'), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')]).concat(tirMl ? [tirMl + ' ml tirés'] : []).map(x => `<span>${x}</span>`).join('');
   $('#filters').innerHTML = Object.entries(filters()).map(([k, l]) => `<button data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('');
   const shown = S.filter === 'all' ? list : list.filter(e => e.type === S.filter);
   $('#log').innerHTML = shown.length ? shown.slice().reverse().map(logItem).join('') : `<li class="empty" style="display:block">${S.filter === 'all' ? 'Rien de noté ce jour-là.' : 'Rien dans « ' + filters()[S.filter] + ' » ce jour-là.'} Touchez « + Ajouter » en bas pour noter un oubli.</li>`;
@@ -449,7 +455,7 @@ function weekDays() {
       ml: bib.reduce((s, e) => s + (+e.ml || 0), 0), nb: bib.length,
       pipi: cou.filter(e => e.kind !== 'caca').length, caca: cou.filter(e => e.kind !== 'pipi').length,
       sei: l.filter(e => e.type === 'sei').length, seim: seiMin(l), tir: l.filter(e => e.type === 'tir').reduce((s, e) => s + (+e.ml || 0), 0),
-      rep: l.filter(e => e.type === 'rep').length, sieste: siesteMin(l), pot: l.filter(e => e.type === 'pot' && e.kind !== 'acc').length, acc: l.filter(e => e.type === 'pot' && e.kind === 'acc').length,
+      rep: l.filter(e => e.type === 'rep' && e.kind !== 'collation').length, col: l.filter(e => e.type === 'rep' && e.kind === 'collation').length, eau: l.filter(e => e.type === 'eau').reduce((s, e) => s + (+e.ml || 0), 0), sieste: siesteMin(l), pot: l.filter(e => e.type === 'pot' && e.kind !== 'acc').length, acc: l.filter(e => e.type === 'pot' && e.kind === 'acc').length,
       nuit: Math.round(l.filter(e => e.type === 'slp' && e.kind === 'nuit' && e.t_end).reduce((s, e) => s + (e.t_end - e.t), 0) / 60000),
       tmin: tmp.length ? Math.min(...tmp) : null, tmax: tmp.length ? Math.max(...tmp) : null, tn: tmp.length,
     });
@@ -470,6 +476,7 @@ function renderWeek() {
   $('#wkAvg').innerHTML = n && big ? [
     [avg(d => d.rep).toFixed(1).replace('.', ','), 'repas par jour'], [durM(Math.round(avg(d => d.sieste))), 'de sieste par jour'],
     [avg(d => d.pot).toFixed(1).replace('.', ','), 'pots par jour'],
+    ...(full.some(d => d.eau) ? [[Math.round(avg(d => d.eau)) + ' ml', 'd\'eau par jour']] : []),
   ].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('') : n ? [
     ...(feeding() !== 'bib' ? [[avg(d => d.sei).toFixed(1).replace('.', ','), 'tétées par jour'], [durM(Math.round(avg(d => d.seim))), 'au sein par jour']] : []),
     ...(feeding() !== 'sein' ? [[Math.round(a.ml) + ' ml', 'bus par jour'], [a.nb.toFixed(1).replace('.', ','), 'biberons par jour']] : []),
@@ -480,7 +487,8 @@ function renderWeek() {
   const tempHtml = `<div class="chart"><h3>Température</h3>${temps.length ? `<ul class="temps">${temps.map(d => `<li><span>${esc(d.lab)}</span><span class="${d.tmax >= FEVER ? 'hot' : ''}">${d.tn > 1 ? fmtT(d.tmin) + ' – ' : ''}${fmtT(d.tmax)}${d.tmax >= FEVER ? ' · fièvre' : ''} <small>(${d.tn} relevé${d.tn > 1 ? 's' : ''})</small></span></li>`).join('')}</ul>` : '<p class="note">Aucune température notée cette semaine.</p>'}</div>`;
   if (big) {
     $('#wkCharts').innerHTML =
-      bars('Repas par jour', days, d => d.rep, d => d.rep ? d.rep + ' repas' : '—') +
+      bars('Repas par jour', days, d => d.rep + d.col, d => d.rep + d.col ? d.rep + ' repas' + (d.col ? ` <small>· ${d.col} coll.</small>` : '') : '—') +
+      (days.some(d => d.eau) ? bars('Eau par jour', days, d => d.eau, d => d.eau ? d.eau + ' ml' : '—') : '') +
       bars('Sieste par jour', days, d => d.sieste, d => d.sieste ? durM(d.sieste) : '—') +
       (days.some(d => d.nuit) ? bars('Nuits', days, d => d.nuit, d => d.nuit ? durM(d.nuit) : '—', false, 0, 'La nuit est comptée le jour où elle commence, une fois le réveil noté.') : '') +
       bars('Pot par jour', days, d => d.pot + d.acc, d => d.pot + d.acc ? `${d.pot} au pot${d.acc ? ` · ${d.acc} accident${d.acc > 1 ? 's' : ''}` : ''}` : '—', true) +
@@ -501,7 +509,7 @@ function weekText() {
   const lines = [`Résumé des 7 derniers jours — ${name}`, ''];
   for (const d of days) {
     if (!d.any) { lines.push(`${d.lab} : rien de noté`); continue }
-    const p = isBig() ? [`${d.rep} repas`, `sieste ${d.sieste ? durM(d.sieste) : 'aucune'}`, ...(d.nuit ? [`nuit ${durM(d.nuit)}`] : []), `${d.pot} au pot${d.acc ? `, ${d.acc} accident${d.acc > 1 ? 's' : ''}` : ''}`, ...(d.ml ? [`${d.ml} ml de lait`] : [])]
+    const p = isBig() ? [`${d.rep} repas`, ...(d.col ? [`${d.col} collation${d.col > 1 ? 's' : ''}`] : []), ...(d.eau ? [`${d.eau} ml d'eau`] : []), `sieste ${d.sieste ? durM(d.sieste) : 'aucune'}`, ...(d.nuit ? [`nuit ${durM(d.nuit)}`] : []), `${d.pot} au pot${d.acc ? `, ${d.acc} accident${d.acc > 1 ? 's' : ''}` : ''}`, ...(d.ml ? [`${d.ml} ml de lait`] : [])]
       : [...(feeding() !== 'bib' ? [`${d.sei} tétée${d.sei > 1 ? 's' : ''} (${durM(d.seim)} au sein)`] : []), ...(feeding() !== 'sein' || d.ml ? [`${d.ml} ml en ${d.nb} biberon${d.nb > 1 ? 's' : ''}`] : []), `${d.pipi} pipi${d.pipi > 1 ? 's' : ''}, ${d.caca} caca${d.caca > 1 ? 's' : ''}`];
     if (d.tir) p.push(`${d.tir} ml tirés`);
     if (d.tn) p.push(`température ${d.tn > 1 ? fmtT(d.tmin) + ' à ' : ''}${fmtT(d.tmax)}`);
@@ -1057,6 +1065,7 @@ function stampFrom(v) { const d = dayDate(S.stampOff); const [h, m] = v.split(':
 const foot = `<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
 function open(kind) {
   sheet.oninput = null;
+  let preset = null; if (kind === 'col') { kind = 'rep'; preset = 'collation' }
   if (kind === 'rdv') return openRdv(null);
   if (kind === 'gro') return openGrowth(null);
   if (kind === 'pick') {
@@ -1069,7 +1078,16 @@ function open(kind) {
     sheet.onclick = e => { const b = e.target.closest('[data-pick]'); if (b) open(b.dataset.pick) };
     sheet.dataset.kind = 'pick'; showDlg(); return;
   }
-  if (kind === 'tir') {
+  if (kind === 'eau') {
+    const le = lastOf('eau'); let ml = le ? +le.ml : 100;
+    sheet.innerHTML = `<h2>Eau</h2><div class="qty"><button type="button" data-d="-10" aria-label="Moins 10 ml">−</button><output id="eml">${ml} ml</output><button type="button" data-d="10" aria-label="Plus 10 ml">+</button></div>
+    <div class="chips">${[50, 80, 100, 150, 200, 250].map(v => `<button type="button" class="chip" data-ml="${v}" aria-pressed="${v === ml}">${v} ml</button>`).join('')}</div>
+    <p class="note" style="margin:0">Repère : un petit verre fait environ 100 ml, une gourde d'enfant 250 à 350 ml.</p>
+    ${timeField()}<label class="f">Note (facultatif)<input name="note" maxlength="500" placeholder="Ex. à la gourde, après la sieste"></label>${foot}`;
+    const set = v => { ml = Math.max(0, Math.min(1000, v)); $('#eml').textContent = ml + ' ml'; sheet.querySelectorAll('[data-ml]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.ml === ml)) };
+    sheet.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.d) set(ml + +b.dataset.d); if (b.dataset.ml) set(+b.dataset.ml) };
+    sheet.dataset.kind = 'eau'; sheet.get = () => ({ ml });
+  } else if (kind === 'tir') {
     const lt = lastOf('tir'); let ml = lt ? +lt.ml : 90, side = lt && lt.kind ? lt.kind : 'gd';
     sheet.innerHTML = `<h2>Tire-lait</h2><div class="chips">${Object.entries(SIDE).map(([v, l]) => `<button type="button" class="chip" data-side="${v}" aria-pressed="${v === side}">${l}</button>`).join('')}</div>
     <div class="qty"><button type="button" data-d="-10" aria-label="Moins 10 ml">−</button><output id="tml">${ml} ml</output><button type="button" data-d="10" aria-label="Plus 10 ml">+</button></div>
@@ -1093,7 +1111,7 @@ function open(kind) {
     sheet.dataset.kind = 'sei'; sheet.get = () => ({ kind: side, m });
   } else if (kind === 'rep') {
     const h = new Date().getHours() + new Date().getMinutes() / 60;
-    let k = h < 10.5 ? 'pdj' : h < 14.5 ? 'diner' : h < 17.5 ? 'gouter' : 'souper', q = null;
+    let k = preset || (h < 10.5 ? 'pdj' : h < 14.5 ? 'diner' : h < 17.5 ? 'gouter' : 'souper'), q = null;
     sheet.innerHTML = `<h2>Repas</h2><div class="chips flex">${Object.entries(MEAL).map(([v, l]) => `<button type="button" class="chip" data-mk="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>
     <label class="f" style="margin-bottom:4px">A mangé</label><div class="chips four">${Object.entries(QTY).map(([v, l]) => `<button type="button" class="chip" data-q="${v}" aria-pressed="false">${l}</button>`).join('')}</div>
     <label class="f">Quoi (facultatif)<input name="food" maxlength="100" placeholder="Ex. pâtes, compote"></label>
