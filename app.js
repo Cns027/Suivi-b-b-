@@ -1281,8 +1281,22 @@ function setTab(t) {
   for (const [k, sel] of Object.entries(VIEWS)) for (const f of $(sel).querySelectorAll('.fabs, .fab:not(.fabs .fab)')) { f.dataset.for = k; f.hidden = k !== (S.tab || 'home'); chrome.append(f) }
   chrome.append($('.tabbar')); document.body.append(chrome);
   // Après une rotation, on remet la page en place pour que les zones de toucher suivent l'écran.
-  const fix = () => { window.scrollTo(0, 0); chrome.style.display = 'none'; void chrome.offsetHeight; chrome.style.display = '' };
-  addEventListener('orientationchange', () => setTimeout(fix, 300));
+  // Sur iPhone, au retour en portrait, la page peut rester zoomée ou décalée : on réapplique le zoom normal,
+  // on remet la page à zéro et on fait recalculer la position des boutons, plusieurs fois pendant la rotation.
+  const meta = document.querySelector('meta[name=viewport]'), vp = meta.content;
+  const fix = () => {
+    meta.content = vp + ',minimum-scale=1'; meta.content = vp;
+    window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0;
+    const sc = $('#scrApp'), y = sc.scrollTop; sc.scrollTop = y + 1; sc.scrollTop = y;
+    chrome.style.display = 'none'; void chrome.offsetHeight; chrome.style.display = '';
+  };
+  let tm = [];
+  const typing = () => document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  const later = () => { if (typing()) return; tm.forEach(clearTimeout); tm = [50, 300, 700, 1200].map(d => setTimeout(fix, d)) };
+  addEventListener('orientationchange', later);
+  addEventListener('resize', later);
+  if (window.visualViewport) visualViewport.addEventListener('resize', later);
+  screen.orientation && screen.orientation.addEventListener && screen.orientation.addEventListener('change', later);
 }
 function renderCharts() {
   for (const b of document.querySelectorAll('[data-sub]')) b.setAttribute('aria-selected', b.dataset.sub === S.sub);

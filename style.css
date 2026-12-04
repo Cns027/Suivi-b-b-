@@ -359,3 +359,4 @@ body:has(#scrApp:not([hidden])){overflow:hidden;padding-bottom:0}
 
 body:has(#scrApp[hidden]) #chrome{display:none}
 .fabs[hidden]{display:none}
+html:has(#scrApp:not([hidden])),body:has(#scrApp:not([hidden])){height:100%;overflow:hidden}
