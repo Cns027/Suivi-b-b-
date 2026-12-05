@@ -421,6 +421,11 @@ html:has(#scrApp:not([hidden])),body:has(#scrApp:not([hidden])){height:100%;over
  .smile .mo{animation:f-smile 2s ease both}
  .smile .ck circle{animation:f-ck 2s ease both}
  /* câlin : le visage se blottit d'un côté puis de l'autre */
+ /* thermomètre : la colonne monte, la boule gonfle, les graduations clignotent, puis tout redescend */
+ .hg,.bu{transform-box:fill-box}.hg{transform-origin:50% 100%}.bu{transform-origin:center}
+ .measure .hg{animation:f-hg 2.2s cubic-bezier(.4,0,.3,1) both}
+ .measure .bu{animation:f-bu 2.2s ease both}
+ .measure .tk{animation:f-tk 2.2s ease both}
  svg.snug{animation:f-snug 2s ease both}
  .snug .ck circle{animation:f-ck 2s ease both}
  .dot.tap svg{transform-origin:50% 70%}
@@ -477,3 +482,6 @@ html:has(#scrApp:not([hidden])),body:has(#scrApp:not([hidden])){height:100%;over
  :root:not([data-theme=light]) .mini>svg{padding:4px}
  :root:not([data-theme=light]) :is(.dot,.gico){background:#efe8da!important;color:#3a3b2f}
 }
+@keyframes f-hg{0%,100%{transform:none}40%,62%{transform:scaleY(1.55)}}
+@keyframes f-bu{0%,100%{transform:none}20%{transform:scale(1.25)}40%,62%{transform:scale(1.1)}}
+@keyframes f-tk{0%,30%,100%{opacity:1}38%{opacity:.2}46%{opacity:1}54%{opacity:.2}62%{opacity:1}}

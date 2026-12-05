@@ -1481,9 +1481,10 @@ applyLook();
     ['viewBox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin'].forEach(n => s.hasAttribute(n) && svg.setAttribute(n, s.getAttribute(n)));
     svg.replaceChildren(...[...s.childNodes].map(n => n.cloneNode(true))); return svg;
   };
-  const MOODS = ['wake', 'peek', 'yawn', 'snore', 'smile', 'snug'];
+  const MOODS = ['wake', 'peek', 'yawn', 'snore', 'smile', 'snug', 'measure'];
   const wake = (svg, how = 'wake') => {
-    if (calm.matches || !svg) return; inline(svg); if (!svg.querySelector('.fc')) return;
+    if (calm.matches || !svg) return; inline(svg); if (!svg.querySelector('.fc, .hg')) return;
+    if (!svg.querySelector('.fc')) how = 'measure'; // le thermomètre n'a pas de visage : il prend la température
     svg.classList.remove(...MOODS); clearTimeout(svg._mood); void svg.getBoundingClientRect(); svg.classList.add(how);
     svg._mood = setTimeout(() => svg.classList.remove(how), 2600);
     // Ronflement : deux petits « z » s'envolent au-dessus de l'icône.
@@ -1506,7 +1507,7 @@ applyLook();
     if (document.hidden || calm.matches || document.querySelector('dialog[open]')) return;
     const l = [...document.querySelectorAll('#scrApp .view:not([hidden]) .act > svg')].filter(s => {
       const u = s.querySelector('use'), id = u ? (u.getAttribute('href') || '').slice(1) : '';
-      return s.querySelector('.fc') || (id && document.getElementById(id)?.querySelector('.fc'));
+      return s.querySelector('.fc, .hg') || (id && document.getElementById(id)?.querySelector('.fc, .hg'));
     }).filter(s => { const r = s.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight });
     if (!l.length) return;
     const moods = IDLE.filter(m => m !== lastMood), mood = moods[Math.floor(Math.random() * moods.length)]; lastMood = mood;
