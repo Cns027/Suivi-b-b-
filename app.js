@@ -248,6 +248,7 @@ function startApp() {
     .subscribe();
   loadEvents(); loadRdv(); loadVac(); loadGrowth(); loadQ(); loadMs(); updateNotifUI();
   $('#who').textContent = 'Connecté avec ' + (S.user.email || '');
+  setInterval(() => { const a = $('#age'), t = liveAge(S.profile || {}); if (a.textContent !== t) a.textContent = t }, 5000);
   setInterval(() => { render(); if (S.tab === 'charts' && S.sub === 'week') renderWeek() }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadFamily().then(render).catch(() => { }); loadEvents() } });
 }
@@ -343,7 +344,7 @@ function render() {
   const today = evs(key(dayDate(0)));
   const name = S.settings.name;
   $('#title').textContent = name || 'Bébé';
-  $('#age').textContent = ageText(S.profile || {});
+  $('#age').textContent = liveAge(S.profile || {});
   // Aujourd'hui : statut et lait bu
   const tb = today.filter(e => e.type === 'bib'), tc = today.filter(e => e.type === 'cou');
   const drunk = tb.reduce((s, e) => s + (+e.ml || 0), 0);
@@ -672,6 +673,18 @@ function ageText(p) {
   let m = (now.getFullYear() - b.getFullYear()) * 12 + now.getMonth() - b.getMonth(); if (now.getDate() < b.getDate()) m--;
   const ref = new Date(b); ref.setMonth(b.getMonth() + m); const d = Math.floor((now - ref) / 864e5);
   return m + ' mois' + (d ? ' et ' + d + ' jour' + (d > 1 ? 's' : '') : '');
+}
+// Âge en temps réel pour le bandeau (avec les heures, si l'heure de naissance est connue).
+function liveAge(p) {
+  if (!p.birthDate || !p.birthTime) return ageText(p);
+  const b = new Date(p.birthDate + 'T' + p.birthTime), now = new Date(), ms = now - b;
+  if (ms < 0) return '';
+  const mins = Math.floor(ms / 6e4), h = Math.floor(mins / 60) % 24, mn = mins % 60, days = Math.floor(mins / 1440);
+  const j = n => n + ' jour' + (n > 1 ? 's' : ''), hm2 = h ? h + ' h ' + String(mn).padStart(2, '0') : mn + ' min';
+  if (days < 1) return hm2;
+  if (days < 14) return j(days) + ' et ' + hm2;
+  if (days < 61) { const w = Math.floor(days / 7), d = days % 7; return w + ' semaines' + (d ? ', ' + j(d) : '') + ' et ' + h + ' h' }
+  return ageText(p) + ' et ' + h + ' h';
 }
 const longD = s => new Date(s + 'T12:00').toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' });
 // Terme : âge gestationnel à la naissance (40 SA au terme) et âge corrigé si né avant 37 SA.
