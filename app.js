@@ -323,7 +323,7 @@ function logItem(e) {
     const d = e.type === 'bib' ? esc(e.ml) + ' ml' + (e.spit === 'reg' ? ' · a régurgité' : e.spit === 'vom' ? ' · a vomi' : '') : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') + (e.color && STOOL[e.color] ? ' · selles ' + (e.color === 'pale' ? 'pâles' : e.color + 's') : '') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : e.type === 'med' ? esc(e.name || '') + (e.dose ? ' · ' + esc(e.dose) : '') : esc(e.name || 'Vitamine');
     const lbl = e.type === 'bib' ? (isBig() ? 'Lait' : 'Biberon') : e.type === 'cou' ? 'Change' : e.type === 'tmp' ? 'Température' : e.type === 'med' ? 'Médicament' : 'Vitamine';
     const ini = S.members[e.created_by];
-    return `<li><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
+    return `<li data-id="${esc(e.id)}"><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
 }
 function logItem2(e) {
   if (e.type === 'rep' && e.kind === 'collation') e = { ...e, type: 'col', kind: null };
@@ -335,7 +335,7 @@ function logItem2(e) {
     : e.type === 'tir' ? esc(e.ml) + ' ml' + (e.kind ? ' · ' + esc(SIDE_TXT[e.kind]) : '')
     : esc(POT[e.kind] || 'Pot');
   const lbl = e.type === 'col' ? 'Collation' : e.type === 'rep' ? 'Repas' : e.type === 'slp' ? 'Sommeil' : e.type === 'sei' ? 'Tétée' : e.type === 'tir' ? 'Tire-lait' : e.type === 'eau' ? 'Eau' : 'Pot', ini = S.members[e.created_by];
-  return `<li><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
+  return `<li data-id="${esc(e.id)}"><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
 }
 function render() {
   const big = isBig(); document.body.classList.toggle('kid', big);
@@ -440,9 +440,9 @@ function checkAlerts() {
   const pale = S.list.filter(e => e.type === 'cou' && e.color === 'pale' && Date.now() - e.t < 48 * 3600e3).pop();
   if (pale) out.push(`<div class="alert hot"><span>Selles pâles notées ${whenTxt(pale.t)} : à signaler rapidement au médecin ou à l'ONE.</span></div>`);
   const zz = sleeping();
-  if (zz) out.push(`<div class="alert"><span>${esc(SLP[zz.kind] || 'Sommeil')} depuis ${hm(zz.t)} (${dur(Date.now() - zz.t)})</span><button data-wake="${esc(zz.id)}">Réveil</button></div>`);
+  if (zz) out.push(`<div class="alert breathe"><span>${esc(SLP[zz.kind] || 'Sommeil')} depuis ${hm(zz.t)} (${dur(Date.now() - zz.t)})</span><button data-wake="${esc(zz.id)}">Réveil</button></div>`);
   const nu = nursing();
-  if (nu) out.push(`<div class="alert"><span>Tétée en cours · ${esc(SIDE_TXT[nu.kind] || 'sein')} depuis ${hm(nu.t)} (${dur(Date.now() - nu.t)})</span><button data-wake="${esc(nu.id)}">Fin</button></div>`);
+  if (nu) out.push(`<div class="alert breathe"><span>Tétée en cours · ${esc(SIDE_TXT[nu.kind] || 'sein')} depuis ${hm(nu.t)} (${dur(Date.now() - nu.t)})</span><button data-wake="${esc(nu.id)}">Fin</button></div>`);
   const big = isBig(), lb0 = big || feeding() === 'sein' ? null : lastOf('bib');
   if (lb0 && Date.now() - lb0.t < 3600e3 && localStorage.getItem('binOk') !== lb0.id) out.push(`<div class="alert"><span>Biberon entamé à ${hm(lb0.t)} : s'il en reste, à jeter vers ${hm(lb0.t + 3600e3)}</span><button data-binok="${esc(lb0.id)}">OK</button></div>`);
   const lb = big || nu ? null : lastFeed(), iv = +S.settings.interval, fd = feeding();
@@ -1429,4 +1429,33 @@ document.addEventListener('click', e => {
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);
 applyLook();
+
+/* ---------- mouvement : l'app réagit à ce qu'on fait ---------- */
+{
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const buzz = ms => { try { if (!calm.matches && navigator.vibrate) navigator.vibrate(ms) } catch { } };
+  // Toucher un bouton : il s'enfonce, et son icône fait le geste de l'activité (le biberon verse, la couche se balance…).
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.act, .mini'); if (!b || calm.matches) return;
+    b.classList.remove('tap'); void b.offsetWidth; b.classList.add('tap'); buzz(8);
+  });
+  document.addEventListener('animationend', e => { if (e.animationName.startsWith('g-')) e.target.closest('.tap')?.classList.remove('tap') });
+  // Le temps depuis le dernier repas défile comme un compteur quand il change (et repart de zéro après un biberon).
+  const since = $('#since'); let last = since.textContent;
+  new MutationObserver(() => {
+    const now = since.textContent; if (now === last) return; const reset = /^\d+ min$/.test(now) && !/^\d+ min$/.test(last) || parseInt(now) < parseInt(last) && /min$/.test(now) && /min$/.test(last); last = now;
+    if (calm.matches) return; since.classList.remove('roll', 'reset'); void since.offsetWidth; since.classList.add(reset ? 'reset' : 'roll');
+  }).observe(since, { childList: true, characterData: true, subtree: true });
+  // Ce qu'on vient de noter glisse dans le journal et s'illumine un instant.
+  const seen = new WeakMap();
+  const watch = ul => new MutationObserver(() => {
+    const ids = [...ul.querySelectorAll('li[data-id]')].map(li => li.dataset.id), before = seen.get(ul);
+    seen.set(ul, new Set(ids)); if (!before || calm.matches) return;
+    const fresh = ids.filter(id => !before.has(id)); if (!fresh.length || fresh.length > 2) return;
+    fresh.forEach(id => ul.querySelector(`li[data-id="${CSS.escape(id)}"]`)?.classList.add('fresh')); buzz([10, 40, 10]);
+  }).observe(ul, { childList: true });
+  ['#homeLog', '#log'].forEach(sel => { const ul = $(sel); if (ul) { seen.set(ul, new Set([...ul.querySelectorAll('li[data-id]')].map(li => li.dataset.id))); watch(ul) } });
+  // Changement d'onglet : la page apparaît en douceur.
+  document.addEventListener('click', e => { if (!e.target.closest('.tabbar [data-tab]') || calm.matches) return; requestAnimationFrame(() => { const v = document.querySelector('#scrApp .view:not([hidden])'); if (!v) return; v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter') }) });
+}
 }
