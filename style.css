@@ -504,3 +504,15 @@ html:has(#scrApp:not([hidden])),body:has(#scrApp:not([hidden])){height:100%;over
 @keyframes bob{from{transform:translateY(-4px)}to{transform:translateY(4px)}}
 .nosky #sky,.nosky .hsky{display:none}
 .sky-opt{margin-top:14px;color:var(--ink);font-size:16px;align-items:center}
+/* sur téléphone, les icônes des boutons sont calées à gauche, toutes à la même place */
+@media(max-width:480px){
+ .act{justify-content:flex-start;padding:0 10px 0 14px;gap:8px;text-align:left;font-size:clamp(14px,4.3vw,17px)}
+ .act>svg{flex:none}
+ .mini{justify-content:flex-start;padding:0 10px 0 20px}
+ .minis.three .mini{justify-content:center;padding:0 6px}
+ :root[data-theme=dark] :is(.act,.mini)>svg{padding:4px}
+}
+@media(max-width:480px) and (prefers-color-scheme:dark){:root:not([data-theme=light]) :is(.act,.mini)>svg{padding:4px}}
+/* fenêtre « Ajouter » et très petits écrans : l'icône au-dessus du mot, bien centrée */
+@media(max-width:480px){.pick .act{flex-direction:column;justify-content:center;padding:8px 6px;gap:4px;text-align:center}}
+@media(max-width:350px){.act{flex-direction:column;justify-content:center;padding:8px 6px;gap:4px;text-align:center}.mini{justify-content:center;padding:0 10px}}
