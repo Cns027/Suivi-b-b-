@@ -1,5 +1,5 @@
 // Service worker : app utilisable hors ligne (écran) + notifications push.
-const CACHE = 'bebe-v49';
+const CACHE = 'bebe-v50';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'who.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest', 'confidentialite.html', 'icons/icon-180.png', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => {
