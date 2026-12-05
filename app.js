@@ -1499,22 +1499,23 @@ applyLook();
       });
     }
   };
-  // De temps en temps, un bouton de l'accueil fait une petite chose dans son sommeil :
+  // Toutes les 3 à 6 secondes, un bouton de l'accueil fait une petite chose dans son sommeil :
   // clin d'œil, bâillement, ronflement, sourire ou câlin, choisi au hasard.
   const IDLE = ['peek', 'yawn', 'snore', 'smile', 'snug'];
-  let lastMood = '';
+  let lastMood = '', lastIcon = '';
   const peek = () => {
-    setTimeout(peek, 7000 + Math.random() * 6000);
+    setTimeout(peek, 3000 + Math.random() * 3000);
     if (document.hidden || calm.matches || document.querySelector('dialog[open]')) return;
     const l = [...document.querySelectorAll('#scrApp .view:not([hidden]) .act > svg')].filter(s => {
       const u = s.querySelector('use'), id = u ? (u.getAttribute('href') || '').slice(1) : '';
       return s.querySelector('.fc, .hg') || (id && document.getElementById(id)?.querySelector('.fc, .hg'));
-    }).filter(s => { const r = s.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight });
+    }).filter(s => { const r = s.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight })
+      .filter(s => kindOf(s.parentElement) !== lastIcon); // jamais deux fois la même icône d'affilée
     if (!l.length) return;
     const moods = IDLE.filter(m => m !== lastMood), mood = moods[Math.floor(Math.random() * moods.length)]; lastMood = mood;
-    wake(l[Math.floor(Math.random() * l.length)], mood);
+    const s = l[Math.floor(Math.random() * l.length)]; lastIcon = kindOf(s.parentElement); wake(s, mood);
   };
-  setTimeout(peek, 6000);
+  setTimeout(peek, 3000);
   // Le temps depuis le dernier repas défile comme un compteur quand il change (et repart de zéro après un biberon).
   const since = $('#since'); let last = since.textContent;
   new MutationObserver(() => {
