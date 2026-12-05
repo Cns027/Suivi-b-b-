@@ -1533,6 +1533,14 @@ applyLook();
     }); buzz([10, 40, 10]);
   }).observe(ul, { childList: true });
   ['#homeLog', '#log'].forEach(sel => { const ul = $(sel); if (ul) { seen.set(ul, new Set([...ul.querySelectorAll('li[data-id]')].map(li => li.dataset.id))); watch(ul) } });
+  // Fond : quelques petits nuages kawaii dérivent très lentement derrière l'app, et dans le bandeau d'accueil.
+  const CLOUD = face => `<svg viewBox="0 0 120 64" aria-hidden="true"><path class="cl" d="M26 56h68a15 15 0 0 0 1.5-29.9A20 20 0 0 0 61 15a23 23 0 0 0-35.5 13.2A14 14 0 0 0 26 56z"/>${face ? '<g class="cf"><path d="M47 40q3.5 3.2 7 0M66 40q3.5 3.2 7 0M57.5 46q2.5 2 5 0"/><circle cx="44.5" cy="46" r="3.2"/><circle cx="75.5" cy="46" r="3.2"/></g>' : ''}</svg>`;
+  const clouds = list => list.map(([top, w, dur, at, face]) => `<div class="cloud" style="top:${top}%;width:${w}px;transform:translateX(${at * 100}vw);animation-duration:${dur}s;animation-delay:-${(dur * at).toFixed(1)}s"><div class="bob" style="animation-delay:-${(top % 9).toFixed(1)}s">${CLOUD(face)}</div></div>`).join('');
+  const sky = document.createElement('div'); sky.id = 'sky'; sky.setAttribute('aria-hidden', 'true');
+  sky.innerHTML = clouds([[14, 96, 210, .15, true], [33, 64, 170, .62, false], [52, 118, 250, .38, false], [70, 78, 190, .85, true], [86, 58, 160, .1, false]]);
+  document.body.prepend(sky);
+  const hd = document.querySelector('#vHome header');
+  if (hd) { const h = document.createElement('div'); h.className = 'hsky'; h.setAttribute('aria-hidden', 'true'); h.innerHTML = clouds([[6, 70, 150, .55, false], [48, 92, 200, .12, true], [72, 54, 130, .8, false]]); hd.prepend(h) }
   // Changement d'onglet : la page apparaît en douceur.
   document.addEventListener('click', e => { const t = e.target.closest('.tabbar [data-tab]'); if (!t || calm.matches) return; wake(t.querySelector('svg')); requestAnimationFrame(() => { const v = document.querySelector('#scrApp .view:not([hidden])'); if (!v) return; v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter') }) });
 }
