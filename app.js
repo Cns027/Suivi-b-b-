@@ -1470,9 +1470,33 @@ applyLook();
     if (!pending || Date.now() - pending.at > 1500 || !pending.k) return;
     const h = sheet.querySelector('h2'); const k = pending.k; pending = null; if (!h || h.querySelector('.gico')) return;
     h.insertAdjacentHTML('afterbegin', `<span class="gico a-${k}" aria-hidden="true"><svg><use href="#i-${k}"/></svg></span>`);
-    const g = h.firstElementChild; setTimeout(() => g.classList.add('tap'), 160);
+    const g = h.firstElementChild; setTimeout(() => { g.classList.add('tap'); wake(g.querySelector('svg')) }, 160);
   }).observe(sheet, { childList: true });
   document.addEventListener('animationend', e => { if (e.animationName.startsWith('g-')) e.target.closest('.tap')?.classList.remove('tap') });
+  // Les petits visages endormis se réveillent : ils ouvrent les yeux, clignent, rosissent, puis se rendorment.
+  // L'icône est d'abord recopiée dans la page (au lieu de <use>) pour que ses yeux puissent bouger.
+  const inline = svg => {
+    const u = svg && svg.querySelector('use'); if (!u) return svg;
+    const s = document.getElementById((u.getAttribute('href') || '').slice(1)); if (!s) return svg;
+    ['viewBox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin'].forEach(n => s.hasAttribute(n) && svg.setAttribute(n, s.getAttribute(n)));
+    svg.replaceChildren(...[...s.childNodes].map(n => n.cloneNode(true))); return svg;
+  };
+  const wake = (svg, how = 'wake') => {
+    if (calm.matches || !svg) return; inline(svg); if (!svg.querySelector('.fc')) return;
+    svg.classList.remove('wake', 'peek'); void svg.getBoundingClientRect(); svg.classList.add(how);
+  };
+  document.addEventListener('animationend', e => { if (e.animationName === 'f-eo') e.target.closest('.wake, .peek')?.classList.remove('wake', 'peek') });
+  // De temps en temps, un bouton de l'accueil entrouvre un œil.
+  const peek = () => {
+    setTimeout(peek, 8000 + Math.random() * 7000);
+    if (document.hidden || calm.matches || document.querySelector('dialog[open]')) return;
+    const l = [...document.querySelectorAll('#scrApp .view:not([hidden]) .act > svg')].filter(s => {
+      const u = s.querySelector('use'), id = u ? (u.getAttribute('href') || '').slice(1) : '';
+      return s.querySelector('.fc') || (id && document.getElementById(id)?.querySelector('.fc'));
+    }).filter(s => { const r = s.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight });
+    if (l.length) wake(l[Math.floor(Math.random() * l.length)], 'peek');
+  };
+  setTimeout(peek, 6000);
   // Le temps depuis le dernier repas défile comme un compteur quand il change (et repart de zéro après un biberon).
   const since = $('#since'); let last = since.textContent;
   new MutationObserver(() => {
@@ -1488,7 +1512,7 @@ applyLook();
     fresh.forEach(id => {
       const li = ul.querySelector(`li[data-id="${CSS.escape(id)}"]`); if (!li) return; li.classList.add('fresh');
       const dot = li.querySelector('.dot'), u = dot && dot.querySelector('use'), k = u && (u.getAttribute('href') || '').replace('#i-', '');
-      if (dot && k) setTimeout(() => dot.classList.add('tap', 'a-' + k), 350);
+      if (dot && k) setTimeout(() => { dot.classList.add('tap', 'a-' + k); wake(dot.querySelector('svg')) }, 350);
     }); buzz([10, 40, 10]);
   }).observe(ul, { childList: true });
   ['#homeLog', '#log'].forEach(sel => { const ul = $(sel); if (ul) { seen.set(ul, new Set([...ul.querySelectorAll('li[data-id]')].map(li => li.dataset.id))); watch(ul) } });
