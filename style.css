@@ -502,3 +502,5 @@ html:has(#scrApp:not([hidden])),body:has(#scrApp:not([hidden])){height:100%;over
 }
 @keyframes drift{from{transform:translateX(-140px)}to{transform:translateX(100vw)}}
 @keyframes bob{from{transform:translateY(-4px)}to{transform:translateY(4px)}}
+.nosky #sky,.nosky .hsky{display:none}
+.sky-opt{margin-top:14px;color:var(--ink);font-size:16px;align-items:center}

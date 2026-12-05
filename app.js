@@ -1539,6 +1539,10 @@ applyLook();
   const sky = document.createElement('div'); sky.id = 'sky'; sky.setAttribute('aria-hidden', 'true');
   sky.innerHTML = clouds([[14, 96, 210, .15, true], [33, 64, 170, .62, false], [52, 118, 250, .38, false], [70, 78, 190, .85, true], [86, 58, 160, .1, false]]);
   document.body.prepend(sky);
+  // Les nuages peuvent être désactivés dans Réglages › Apparence (choix gardé sur ce téléphone).
+  const skyBox = $('#skyOn'), setSky = on => document.documentElement.classList.toggle('nosky', !on);
+  setSky(localStorage.getItem('sky') !== 'off'); skyBox.checked = localStorage.getItem('sky') !== 'off';
+  skyBox.addEventListener('change', () => { localStorage.setItem('sky', skyBox.checked ? 'on' : 'off'); setSky(skyBox.checked) });
   const hd = document.querySelector('#vHome header');
   if (hd) { const h = document.createElement('div'); h.className = 'hsky'; h.setAttribute('aria-hidden', 'true'); h.innerHTML = clouds([[6, 70, 150, .55, false], [48, 92, 200, .12, true], [72, 54, 130, .8, false]]); hd.prepend(h) }
   // Changement d'onglet : la page apparaît en douceur.
