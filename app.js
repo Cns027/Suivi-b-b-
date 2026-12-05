@@ -1443,8 +1443,9 @@ function applyLook() {
   document.querySelectorAll('#modes [data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
 }
 document.addEventListener('click', e => {
-  const p = e.target.closest('[data-pal]'); if (p) { localStorage.setItem('pal', p.dataset.pal); applyLook(); return }
-  const m = e.target.closest('[data-mode]'); if (m) { localStorage.setItem('mode', m.dataset.mode); applyLook() }
+  // Seuls les boutons de couleur comptent (la page elle-même porte data-pal quand la couleur n'est pas sauge).
+  const p = e.target.closest('#pals [data-pal]'); if (p) { localStorage.setItem('pal', p.dataset.pal); applyLook(); return }
+  const m = e.target.closest('#modes [data-mode]'); if (m) { localStorage.setItem('mode', m.dataset.mode); applyLook() }
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);
 applyLook();
