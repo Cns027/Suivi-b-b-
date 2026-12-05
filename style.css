@@ -369,7 +369,9 @@ html:has(#scrApp:not([hidden])),body:has(#scrApp:not([hidden])){height:100%;over
 .note a,.chk a,.doc a{color:var(--deep);font-weight:700}
 
 /* ---------- mouvement ---------- */
+.gfig .halo{fill:none;stroke:var(--deep);stroke-width:2;opacity:0;transform-box:fill-box;transform-origin:center;vector-effect:non-scaling-stroke}
 @media (prefers-reduced-motion: no-preference){
+ .act,.mini{position:relative;overflow:hidden}
  .act,.mini,.btn,.fab,.tabbar button{transition:transform .18s cubic-bezier(.3,1.6,.5,1),background-color .2s,color .2s}
  .act:active,.mini:active,.btn:active,.fab:active{transform:scale(.96)}
  .tabbar button:active{transform:scale(.92)}
@@ -390,6 +392,24 @@ html:has(#scrApp:not([hidden])),body:has(#scrApp:not([hidden])){height:100%;over
  @keyframes g-rock{0%,100%{transform:none}20%{transform:rotate(-14deg)}45%{transform:rotate(10deg)}70%{transform:rotate(-5deg)}}
  @keyframes g-beat{0%,100%{transform:none}30%{transform:scale(1.18)}55%{transform:scale(.96)}}
  @keyframes g-hop{0%,100%{transform:none}45%{transform:translateY(-6px)}}
+ /* onde sous le doigt */
+ .wave{position:absolute;border-radius:50%;background:currentColor;opacity:.16;transform:scale(0);pointer-events:none;animation:wave .6s ease-out forwards}
+ @keyframes wave{to{transform:scale(1);opacity:0}}
+ /* le geste rejoué en haut de la fenêtre */
+ .gico{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;margin-right:10px;vertical-align:middle;color:var(--ink)}
+ .gico svg{width:26px;height:26px;transform-origin:50% 70%}
+ .gico.tap svg{animation-duration:.9s!important}
+ .dot.tap svg{transform-origin:50% 70%}
+ /* courbes : la ligne se dessine, les points apparaissent au passage, la dernière mesure pulse */
+ .gfig.anim .ln{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.1s .25s cubic-bezier(.6,0,.3,1) forwards}
+ .gfig.anim .refs{animation:sweep 1.3s cubic-bezier(.5,0,.3,1) both}
+ .gfig.anim .pt{transform-box:fill-box;transform-origin:center;animation:pop .4s cubic-bezier(.3,1.8,.5,1) both}
+ .gfig.anim .lbl{animation:fade .4s 1.35s ease-out both}
+ .gfig.anim .halo{animation:halo 1.4s 1.4s ease-out 2}
+ @keyframes draw{to{stroke-dashoffset:0}}
+ @keyframes sweep{from{clip-path:inset(0 100% 0 0);-webkit-clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0);-webkit-clip-path:inset(0 0 0 0)}}
+ @keyframes pop{0%{transform:scale(0)}100%{transform:scale(1)}}
+ @keyframes halo{0%{transform:scale(1);opacity:.7}100%{transform:scale(5);opacity:0}}
  /* le compteur défile */
  #since{display:inline-block}
  #since.roll{animation:roll .45s cubic-bezier(.2,1.2,.4,1)}

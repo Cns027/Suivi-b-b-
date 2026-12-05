@@ -953,7 +953,8 @@ function renderGrowth() {
   $('#growthCharts').innerHTML = list.length ? list.map(([m, s]) => `<div class="gchart"><h3>${GM[m].t}</h3>${ref ? `<p class="note" style="margin:0 0 4px">${esc(pctText(m, s[s.length - 1]))}</p>` : ''}${s.length > 1 || ref ? `<div class="gfig" id="gf-${m}"></div>` : `<p class="note" style="margin:0">Une seule mesure (${esc(GM[m].u(s[0].v))} le ${esc(shortD(s[0].t))}) : la courbe apparaîtra dès la deuxième.</p>`}</div>`).join('')
     : '<div class="empty" style="margin-top:12px">Aucune mesure. Ajoutez le poids et la taille de naissance dans la fiche, puis chaque pesée (ONE, pédiatre).</div>';
   if (list.length && ref) $('#growthCharts').insertAdjacentHTML('beforeend', '<p class="note">Lignes grises : courbes de croissance de l\'OMS pour les ' + (S.profile.sex === 'F' ? 'filles' : 'garçons') + ' (P3, P15, P50, P85, P97). Ce qui compte surtout, c\'est que la courbe d\'Eli suive régulièrement sa ligne ; parlez-en au pédiatre ou à l\'ONE en cas de doute.</p>'.replace('d\'Eli', deName()));
-  for (const [m, s] of list) if (s.length > 1 || ref) drawLine($('#gf-' + m), s, GM[m].u, ref ? m : null);
+  for (const [m, s] of list) if (s.length > 1 || ref) { const fig = $('#gf-' + m); if (S.animGro) fig.dataset.anim = '1'; drawLine(fig, s, GM[m].u, ref ? m : null) }
+  S.animGro = false;
 }
 // Courbe d'une seule mesure, dessinée à la taille réelle du cadre ; toucher ou survoler affiche la valeur.
 function drawLine(fig, pts, fmt, refKey) {
@@ -975,17 +976,22 @@ function drawLine(fig, pts, fmt, refKey) {
     for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${esc(num(v, step < 1 ? 1 : 0))}</text>`;
     const nx = W < 360 ? 2 : 3;
     for (let i = 0; i <= nx; i++) { const t = t0 + (t1 - t0) * i / nx; s += `<text class="ax" x="${x(t)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === nx ? 'end' : 'middle'}">${esc(shortD(t))}</text>` }
-    let lastY = [];
+    let lastY = []; s += '<g class="refs">';
     for (const r of refs) {
       s += `<path class="ref${r.name === 'P50' ? ' mid' : ''}" d="${r.pts.map((p, i) => (i ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.v).toFixed(1)).join('')}"/>`;
       const ly = y(r.pts[r.pts.length - 1].v);
       if (lastY.every(v => Math.abs(v - ly) > 12)) { s += `<text class="ax" x="${W - R + 4}" y="${ly + 4}">${r.name}</text>`; lastY.push(ly) }
     }
-    s += `<path class="ln" d="${pts.map((p, i) => (i ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.v).toFixed(1)).join('')}"/>`;
-    s += pts.map(p => `<circle class="pt" cx="${x(p.t)}" cy="${y(p.v)}" r="4"/>`).join('');
+    s += '</g>';
+    const anim = fig.dataset.anim === '1'; delete fig.dataset.anim;
+    const x0 = x(pts[0].t), xn = x(pts[pts.length - 1].t), at = p => (.25 + 1.1 * (xn > x0 ? (x(p.t) - x0) / (xn - x0) : 1)).toFixed(2) + 's';
+    s += `<path class="ln" pathLength="1" d="${pts.map((p, i) => (i ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.v).toFixed(1)).join('')}"/>`;
+    s += pts.map(p => `<circle class="pt" cx="${x(p.t)}" cy="${y(p.v)}" r="4" style="animation-delay:${at(p)}"/>`).join('');
     const last = pts[pts.length - 1];
+    s += `<circle class="halo" cx="${x(last.t)}" cy="${y(last.v)}" r="4"/>`;
     s += `<text class="lbl" x="${Math.min(x(last.t), W - R)}" y="${y(last.v) - 12}" text-anchor="end">${esc(fmt(last.v))}</text>`;
     s += `<line class="cross" id="cx" x1="0" x2="0" y1="${T}" y2="${H - B}" visibility="hidden"/>`;
+    fig.classList.toggle('anim', anim);
     fig.innerHTML = `<svg role="img" aria-label="Courbe, dernière valeur ${esc(fmt(last.v))}">${s}</svg><div class="tip" hidden></div>`;
     const tip = fig.querySelector('.tip'), cx = fig.querySelector('#cx');
     const show = e => {
@@ -1263,7 +1269,7 @@ document.addEventListener('click', e => {
   const o = e.target.closest('[data-open]'); if (o) { S.stampOff = o.closest('#vLog,[data-for=log]') ? S.offset : 0; return open(o.dataset.open) }
   const gt = e.target.closest('[data-go]'); if (gt) { const [t, f] = gt.dataset.go.split(':'); if (t === 'log') { S.filter = f || 'all'; if (S.offset) { S.offset = 0; loadEvents() } } if (t === 'charts') S.sub = f || 'gro'; return setTab(t) }
   const fl = e.target.closest('[data-filter]'); if (fl) { S.filter = fl.dataset.filter; render(); return }
-  const sb2 = e.target.closest('[data-sub]'); if (sb2) { S.sub = sb2.dataset.sub; renderCharts(); return }
+  const sb2 = e.target.closest('[data-sub]'); if (sb2) { S.sub = sb2.dataset.sub; S.animGro = true; renderCharts(); return }
   const d = e.target.closest('[data-del]'); if (d) { const ev = S.list.find(x => x.id === d.dataset.del); if (ev) delEvent(ev); return }
   const g = e.target.closest('[data-give]'); if (g) { const r = S.settings.reminders.find(x => x.id === g.dataset.give); if (r) addEvent({ type: 'vit', t: Date.now(), name: r.name, rid: r.id }); return }
   const rd = e.target.closest('[data-rdel]'); if (rd) { S.settings.reminders = S.settings.reminders.filter(r => r.id !== rd.dataset.rdel); saveSettings() }
@@ -1280,7 +1286,7 @@ function setTab(t) {
   for (const [k, sel] of Object.entries(VIEWS)) $(sel).hidden = k !== t;
   if (t === 'fiche') renderFiche();
   if (t === 'rdv') renderRdv();
-  if (t === 'charts') renderCharts();
+  if (t === 'charts') { S.animGro = true; renderCharts() }
   for (const f of document.querySelectorAll('#chrome [data-for]')) f.hidden = f.dataset.for !== t;
   render(); $("#scrApp").scrollTo(0, 0);
 }
@@ -1435,10 +1441,24 @@ applyLook();
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const buzz = ms => { try { if (!calm.matches && navigator.vibrate) navigator.vibrate(ms) } catch { } };
   // Toucher un bouton : il s'enfonce, et son icône fait le geste de l'activité (le biberon verse, la couche se balance…).
+  // Le doigt cache le bouton : une onde part du doigt et s'étend sur tout le bouton, puis le geste se rejoue
+  // en grand en haut de la fenêtre qui s'ouvre (et sur la ligne du journal une fois enregistré).
+  let pending = null;
+  const kindOf = el => { const c = [...el.classList].find(x => /^a-/.test(x)); return c && document.getElementById('i-' + c.slice(2)) ? c.slice(2) : null };
   document.addEventListener('pointerdown', e => {
     const b = e.target.closest('.act, .mini'); if (!b || calm.matches) return;
     b.classList.remove('tap'); void b.offsetWidth; b.classList.add('tap'); buzz(8);
+    const r = b.getBoundingClientRect(), d = Math.hypot(r.width, r.height) * 2, w = document.createElement('span');
+    w.className = 'wave'; w.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+    b.append(w); w.addEventListener('animationend', () => w.remove());
+    pending = { k: kindOf(b), at: Date.now() };
   });
+  new MutationObserver(() => {
+    if (!pending || Date.now() - pending.at > 1500 || !pending.k) return;
+    const h = sheet.querySelector('h2'); const k = pending.k; pending = null; if (!h || h.querySelector('.gico')) return;
+    h.insertAdjacentHTML('afterbegin', `<span class="gico a-${k}" aria-hidden="true"><svg><use href="#i-${k}"/></svg></span>`);
+    const g = h.firstElementChild; setTimeout(() => g.classList.add('tap'), 160);
+  }).observe(sheet, { childList: true });
   document.addEventListener('animationend', e => { if (e.animationName.startsWith('g-')) e.target.closest('.tap')?.classList.remove('tap') });
   // Le temps depuis le dernier repas défile comme un compteur quand il change (et repart de zéro après un biberon).
   const since = $('#since'); let last = since.textContent;
@@ -1452,7 +1472,11 @@ applyLook();
     const ids = [...ul.querySelectorAll('li[data-id]')].map(li => li.dataset.id), before = seen.get(ul);
     seen.set(ul, new Set(ids)); if (!before || calm.matches) return;
     const fresh = ids.filter(id => !before.has(id)); if (!fresh.length || fresh.length > 2) return;
-    fresh.forEach(id => ul.querySelector(`li[data-id="${CSS.escape(id)}"]`)?.classList.add('fresh')); buzz([10, 40, 10]);
+    fresh.forEach(id => {
+      const li = ul.querySelector(`li[data-id="${CSS.escape(id)}"]`); if (!li) return; li.classList.add('fresh');
+      const dot = li.querySelector('.dot'), u = dot && dot.querySelector('use'), k = u && (u.getAttribute('href') || '').replace('#i-', '');
+      if (dot && k) setTimeout(() => dot.classList.add('tap', 'a-' + k), 350);
+    }); buzz([10, 40, 10]);
   }).observe(ul, { childList: true });
   ['#homeLog', '#log'].forEach(sel => { const ul = $(sel); if (ul) { seen.set(ul, new Set([...ul.querySelectorAll('li[data-id]')].map(li => li.dataset.id))); watch(ul) } });
   // Changement d'onglet : la page apparaît en douceur.
