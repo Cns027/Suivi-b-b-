@@ -1481,20 +1481,36 @@ applyLook();
     ['viewBox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin'].forEach(n => s.hasAttribute(n) && svg.setAttribute(n, s.getAttribute(n)));
     svg.replaceChildren(...[...s.childNodes].map(n => n.cloneNode(true))); return svg;
   };
+  const MOODS = ['wake', 'peek', 'yawn', 'snore', 'smile', 'snug'];
   const wake = (svg, how = 'wake') => {
     if (calm.matches || !svg) return; inline(svg); if (!svg.querySelector('.fc')) return;
-    svg.classList.remove('wake', 'peek'); void svg.getBoundingClientRect(); svg.classList.add(how);
+    svg.classList.remove(...MOODS); clearTimeout(svg._mood); void svg.getBoundingClientRect(); svg.classList.add(how);
+    svg._mood = setTimeout(() => svg.classList.remove(how), 2600);
+    // Ronflement : deux petits « z » s'envolent au-dessus de l'icône.
+    const host = how === 'snore' && svg.parentElement;
+    if (host) {
+      const r = svg.getBoundingClientRect(), h = host.getBoundingClientRect();
+      [0, 1].forEach(i => {
+        const z = document.createElement('span'); z.className = 'zz'; z.textContent = 'z';
+        z.style.cssText = `left:${r.right - h.left - 4 + i * 6}px;top:${r.top - h.top - 2 - i * 4}px;font-size:${15 - i * 4}px;animation-delay:${.35 + i * .45}s`;
+        host.append(z); z.addEventListener('animationend', () => z.remove());
+      });
+    }
   };
-  document.addEventListener('animationend', e => { if (e.animationName === 'f-eo') e.target.closest('.wake, .peek')?.classList.remove('wake', 'peek') });
-  // De temps en temps, un bouton de l'accueil entrouvre un œil.
+  // De temps en temps, un bouton de l'accueil fait une petite chose dans son sommeil :
+  // clin d'œil, bâillement, ronflement, sourire ou câlin, choisi au hasard.
+  const IDLE = ['peek', 'yawn', 'snore', 'smile', 'snug'];
+  let lastMood = '';
   const peek = () => {
-    setTimeout(peek, 8000 + Math.random() * 7000);
+    setTimeout(peek, 7000 + Math.random() * 6000);
     if (document.hidden || calm.matches || document.querySelector('dialog[open]')) return;
     const l = [...document.querySelectorAll('#scrApp .view:not([hidden]) .act > svg')].filter(s => {
       const u = s.querySelector('use'), id = u ? (u.getAttribute('href') || '').slice(1) : '';
       return s.querySelector('.fc') || (id && document.getElementById(id)?.querySelector('.fc'));
     }).filter(s => { const r = s.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight });
-    if (l.length) wake(l[Math.floor(Math.random() * l.length)], 'peek');
+    if (!l.length) return;
+    const moods = IDLE.filter(m => m !== lastMood), mood = moods[Math.floor(Math.random() * moods.length)]; lastMood = mood;
+    wake(l[Math.floor(Math.random() * l.length)], mood);
   };
   setTimeout(peek, 6000);
   // Le temps depuis le dernier repas défile comme un compteur quand il change (et repart de zéro après un biberon).
