@@ -1517,6 +1517,6 @@ applyLook();
   }).observe(ul, { childList: true });
   ['#homeLog', '#log'].forEach(sel => { const ul = $(sel); if (ul) { seen.set(ul, new Set([...ul.querySelectorAll('li[data-id]')].map(li => li.dataset.id))); watch(ul) } });
   // Changement d'onglet : la page apparaît en douceur.
-  document.addEventListener('click', e => { if (!e.target.closest('.tabbar [data-tab]') || calm.matches) return; requestAnimationFrame(() => { const v = document.querySelector('#scrApp .view:not([hidden])'); if (!v) return; v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter') }) });
+  document.addEventListener('click', e => { const t = e.target.closest('.tabbar [data-tab]'); if (!t || calm.matches) return; wake(t.querySelector('svg')); requestAnimationFrame(() => { const v = document.querySelector('#scrApp .view:not([hidden])'); if (!v) return; v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter') }) });
 }
 }
