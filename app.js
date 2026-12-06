@@ -1,4 +1,4 @@
-/* Suivi de bébé — app installable (iPhone) synchronisée avec Supabase. */
+/* Nubi — suivi de bébé, app installable (iPhone) synchronisée avec Supabase. */
 {
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1386,7 +1386,7 @@ $('#testNotif').onclick = async () => {
 $('#exportData').onclick = async () => {
   const btn = $('#exportData'); btn.disabled = true;
   try {
-    const out = { exporte_le: new Date().toISOString(), app: 'Suivi de bébé' };
+    const out = { exporte_le: new Date().toISOString(), app: 'Nubi' };
     const one = async (t, q) => { const { data, error } = await q; if (error) throw error; out[t] = data };
     await one('famille', sb.from('family').select('settings,profile,created_at').maybeSingle());
     await one('membres', sb.from('members').select('initial,joined_at'));
@@ -1398,7 +1398,7 @@ $('#exportData').onclick = async () => {
     }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
-    a.download = 'suivi-bebe-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.append(a); a.click(); a.remove();
+    a.download = 'nubi-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     toast('Fichier téléchargé');
   } catch (err) { toast('Téléchargement impossible : ' + frErr(err)) }

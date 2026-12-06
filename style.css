@@ -513,3 +513,5 @@ html:has(#scrApp:not([hidden])),body:has(#scrApp:not([hidden])){height:100%;over
 @media(max-width:480px) and (prefers-color-scheme:dark){:root:not([data-theme=light]) :is(.act,.mini)>svg{padding:4px}}
 /* fenêtre « Ajouter » et très petits écrans : l'icône au-dessus du mot, bien centrée */
 @media(max-width:480px){.pick .act{flex-direction:column;justify-content:center;padding:8px 6px;gap:4px;text-align:center}}
+/* nom de l'app sur l'écran de connexion */
+.gate .brand{margin:-8px 0 -10px;font:700 44px/1 'Baloo 2',Nunito,sans-serif;color:var(--deep);letter-spacing:.5px}

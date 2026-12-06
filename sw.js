@@ -1,5 +1,5 @@
 // Service worker : app utilisable hors ligne (écran) + notifications push.
-const CACHE = 'bebe-v64';
+const CACHE = 'bebe-v65';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'who.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest', 'confidentialite.html', 'icons/icon-180.png', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => {
@@ -20,7 +20,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Suivi de bébé', {
+  e.waitUntil(self.registration.showNotification(d.title || 'Nubi', {
     body: d.body || '', tag: d.tag, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: './' }
   }));
 });

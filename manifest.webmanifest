@@ -1,6 +1,6 @@
 {
-  "name": "Suivi de bébé",
-  "short_name": "Bébé",
+  "name": "Nubi – suivi de bébé",
+  "short_name": "Nubi",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

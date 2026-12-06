@@ -170,7 +170,7 @@ Deno.serve(async (req) => {
     const { data: { user } } = await admin.auth.getUser(token);
     if (!user) return json({ error: "unauthorized" }, 401);
     if (body.action === "test") {
-      const n = await send({ title: "Suivi de bébé", body: "Les notifications fonctionnent sur ce téléphone.", tag: "test" }, [user.id]);
+      const n = await send({ title: "Nubi", body: "Les notifications fonctionnent sur ce téléphone.", tag: "test" }, [user.id]);
       return json({ sent: n });
     }
     // Suppression du compte : si c'est le dernier membre, la famille et toutes ses données sont effacées.
