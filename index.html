@@ -116,12 +116,7 @@
  </div>
 </header>
 <main class="wrap">
- <div class="actions big-only">
-  <button class="act a-rep" data-open="rep"><svg><use href="#i-rep"/></svg>Repas</button>
-  <button class="act a-slp" data-open="slp"><svg><use href="#i-slp"/></svg>Sommeil</button>
-  <button class="act a-pot" data-open="pot"><svg><use href="#i-pot"/></svg>Pot</button>
-  <button class="act a-cou" data-open="cou"><svg><use href="#i-cou"/></svg>Couche</button>
- </div>
+ <div class="actions big-only" id="kidActs"></div>
  <div class="minis big-only" id="kidMinis"></div>
  <div class="actions baby-only" id="babyActs"></div>
  <div class="minis baby-only" id="babyMinis"></div>
@@ -224,7 +219,8 @@
    <label class="f baby-only" style="flex:1 1 180px">Biberon toutes les<select id="interval"><option value="0">Pas de rappel</option><option value="2">2 h</option><option value="2.5">2 h 30</option><option value="3">3 h</option><option value="3.5">3 h 30</option><option value="4">4 h</option></select></label></div>
   <div class="row"><label class="f" style="flex:1 1 180px">Alimentation<select id="feeding"><option value="bib">Biberon seul</option><option value="sein">Allaitement seul</option><option value="mixte">Allaitement et biberon</option></select></label></div>
   <div class="row"><label class="f" style="flex:1 1 180px">Affichage<select id="stage"><option value="auto">Automatique (selon l'âge)</option><option value="bebe">Nourrisson</option><option value="grand">Enfant de 1 à 3 ans</option></select></label></div>
-  <p class="note" style="margin-top:4px">« Enfant de 1 à 3 ans » remplace les gros boutons par Repas, Sommeil, Pot et Couche, et masque le repère d'Appert. En automatique, ce mode s'active à 1 an.</p>
+  <p class="note" style="margin-top:4px">« Enfant de 1 à 3 ans » affiche des boutons adaptés (Repas, Sommeil, Pot, Couche…) et masque le repère d'Appert. En automatique, ce mode s'active à 1 an.</p>
+  <div class="big-only"><h3 class="kid-h">Boutons de l'accueil</h3><div class="chips flex" id="kidBtns" role="group" aria-label="Boutons affichés sur l'accueil"></div><p class="note" style="margin-top:6px">Touchez pour afficher ou masquer. Les boutons masqués restent dans « Plus ».</p></div>
   <div class="row"><label class="f" style="flex:0 1 180px">Votre initiale dans le journal<input id="myInit" maxlength="2" autocapitalize="characters" placeholder="Ex. P ou M"></label></div>
   <h2 style="margin-top:28px">Bébés</h2>
   <div id="babyList"></div>

@@ -291,7 +291,7 @@ async function delEvent(ev) {
 }
 let saving = Promise.resolve();
 function saveSettings() {
-  const bid = S.bid, b = babyRow(), name = S.settings.name || '', v = { interval: S.settings.interval, stage: S.settings.stage || 'auto', feeding: feeding(), reminders: JSON.parse(JSON.stringify(S.settings.reminders || [])) };
+  const bid = S.bid, b = babyRow(), name = S.settings.name || '', v = { interval: S.settings.interval, stage: S.settings.stage || 'auto', feeding: feeding(), reminders: JSON.parse(JSON.stringify(S.settings.reminders || [])), ...(S.settings.kidShow ? { kidShow: [...S.settings.kidShow] } : {}) };
   if (b) { b.name = name; b.settings = { ...(b.settings || {}), ...v } }
   renderBabyBar();
   saving = saving.then(async () => { const { error } = await sb.from('babies').update({ name, settings: b ? b.settings : v }).eq('id', bid); if (error) toast('Réglages non enregistrés') });
@@ -314,9 +314,11 @@ const filters = () => {
   else { if (feeding() === 'bib') delete f.sei; if (feeding() === 'sein') delete f.bib }
   return f;
 };
-// Mode enfant : peu de boutons visibles, le reste derrière « Plus ».
-const kidQuick = () => [['eau', 'Eau'], ['col', 'Collation'], ...(kidMilk() ? [['bib', 'Lait']] : kidSein() ? [['sei', 'Tétée']] : [])];
-const kidMore = () => kidList().filter(([k]) => !kidQuick().some(([q]) => q === k));
+// Mode enfant : on choisit dans Réglages les boutons affichés sur l'accueil ; les autres sont derrière « Plus ».
+const kidAll = () => [['rep', 'Repas'], ['slp', 'Sommeil'], ['pot', 'Pot'], ['cou', 'Couche'], ['eau', 'Eau'], ['col', 'Collation'], ...(kidMilk() ? [['bib', 'Lait']] : []), ...(kidSein() ? [['sei', 'Tétée'], ['tir', 'Tire-lait']] : []), ['tmp', 'Température'], ['med', 'Médicament'], ['vit', 'Vitamine']];
+const KID_DEFAULT = ['rep', 'slp', 'pot', 'cou', 'eau', 'col', 'bib', 'sei'];
+const kidShown = () => { const s = S.settings.kidShow || KID_DEFAULT; return kidAll().filter(([k]) => s.includes(k)) };
+const kidMore = () => kidAll().filter(([k]) => !kidShown().some(([q]) => q === k));
 const kidList = () => [['eau', 'Eau'], ['col', 'Collation'], ...(kidSein() ? [['sei', 'Tétée'], ['tir', 'Tire-lait']] : []), ...(kidMilk() ? [['bib', 'Lait']] : []), ['tmp', 'Température'], ['med', 'Médicament'], ['vit', 'Vitamine']];
 const whenTxt = t => (key(new Date(t)) === key(dayDate(0)) ? '' : key(new Date(t)) === key(dayDate(-1)) ? 'hier ' : shortD(t) + ' ') + 'à ' + hm(t);
 function logItem(e) {
@@ -364,8 +366,13 @@ function render() {
     : [[['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']], [['med', 'Médicament'], ...(showTir() ? [['tir', 'Tire-lait']] : [])]];
   const la = lay[0].map(A).join('') + '|' + lay[1].map(M).join('');
   if ($('#babyActs').dataset.lay !== la) { $('#babyActs').dataset.lay = la; $('#babyActs').innerHTML = lay[0].map(A).join(''); $('#babyMinis').innerHTML = lay[1].map(M).join(''); $('#babyMinis').classList.toggle('one', lay[1].length === 1); $('#babyMinis').classList.toggle('three', lay[1].length === 3) }
-  const kl = [...kidQuick(), ['more', 'Plus']], kla = kl.map(([k]) => k).join();
-  if ($('#kidMinis').dataset.lay !== kla) { $('#kidMinis').dataset.lay = kla; $('#kidMinis').innerHTML = kl.map(M).join(''); $('#kidMinis').classList.toggle('three', kl.length === 3) }
+  // Les 4 premiers boutons choisis en grand, les suivants en petit, puis « Plus » s'il reste des activités cachées.
+  const ks = kidShown(), kb = ks.slice(0, 4), kl = [...ks.slice(4), ...(kidMore().length ? [['more', 'Plus']] : [])], kla = kb.map(([k]) => k).join() + '|' + kl.map(([k]) => k).join();
+  if ($('#kidMinis').dataset.lay !== kla) {
+    $('#kidMinis').dataset.lay = kla; $('#kidActs').innerHTML = kb.map(A).join(''); $('#kidActs').hidden = !kb.length;
+    $('#kidMinis').innerHTML = kl.map(M).join(''); $('#kidMinis').hidden = !kl.length;
+    $('#kidMinis').classList.toggle('one', kl.length === 1); $('#kidMinis').classList.toggle('three', kl.length === 3);
+  }
   if (big) {
     const zz = sleeping(), lr = [...evs(key(dayDate(-1))), ...today].filter(e => e.type === 'rep').pop(), tp = today.filter(e => e.type === 'pot');
     if (zz) { $('#since').textContent = dur(Date.now() - zz.t); $('#sinceTxt').textContent = 'de ' + (SLP[zz.kind] || 'sommeil').toLowerCase() + ' en cours, depuis ' + hm(zz.t) }
@@ -403,6 +410,8 @@ function render() {
   if (document.activeElement !== $('#name')) $('#name').value = S.settings.name || '';
   $('#interval').value = String(S.settings.interval);
   $('#stage').value = S.settings.stage || 'auto';
+  const kidOn = kidShown().map(([k]) => k), kch = kidAll().map(([k, l]) => `<button class="chip" data-kidbtn="${k}" aria-pressed="${kidOn.includes(k)}"><svg><use href="#i-${k}"/></svg>${l}</button>`).join('');
+  if ($('#kidBtns').innerHTML !== kch) $('#kidBtns').innerHTML = kch;
   const fo = FEED_OPTS[big ? 'grand' : 'bebe'], fs = $('#feeding');
   if (fs.dataset.mode !== (big ? 'grand' : 'bebe')) { fs.dataset.mode = big ? 'grand' : 'bebe'; fs.innerHTML = fo.map(([v, l]) => `<option value="${v}">${l}</option>`).join('') }
   fs.value = feeding();
@@ -1346,6 +1355,13 @@ $('#addRem').onclick = () => {
 let nt; $('#name').oninput = () => { clearTimeout(nt); nt = setTimeout(() => { S.settings.name = $('#name').value.trim(); saveSettings() }, 700) };
 $('#interval').onchange = () => { S.settings.interval = +$('#interval').value; saveSettings() };
 $('#stage').onchange = () => { S.settings.stage = $('#stage').value; saveSettings() };
+$('#kidBtns').onclick = e => {
+  const c = e.target.closest('[data-kidbtn]'); if (!c) return;
+  const on = new Set(kidShown().map(([k]) => k)), k = c.dataset.kidbtn; on.has(k) ? on.delete(k) : on.add(k);
+  // On garde aussi les choix des activités masquées pour l'instant (lait, tétée…), pour les retrouver si l'alimentation change.
+  const hidden = (S.settings.kidShow || KID_DEFAULT).filter(x => !kidAll().some(([q]) => q === x));
+  S.settings.kidShow = [...on, ...hidden]; saveSettings();
+};
 $('#feeding').onchange = () => { S.settings.feeding = $('#feeding').value; saveSettings() };
 $('#copyCode').onclick = async () => { try { await navigator.clipboard.writeText(S.code); toast('Code copié') } catch { toast('Code : ' + S.code) } };
 
