@@ -5,3 +5,10 @@ Les migrations sont appliquées directement sur le projet Supabase. Les plus ré
 - `plusieurs_familles` : chaque compte et chaque bébé appartiennent à une famille ; les règles d'accès (RLS)
   ne laissent voir que les données de sa propre famille ; essais de code famille limités à 10 par heure.
 - `famille_id_libre` : retire la limite d'une seule famille.
+- `rgpd_consentements` : table `consents` (preuve du consentement : version de la politique acceptée, date serveur,
+  origine). Remplie automatiquement à l'inscription (trigger sur `auth.users`) et par la fonction `accept_policy`
+  quand un compte accepte une nouvelle version. Les utilisateurs ne peuvent que lire leurs propres lignes.
+- `rgpd_conservation_inactifs` : colonne `members.last_seen` (mise à jour par `touch_seen()` à l'ouverture de l'app)
+  et fonction `purge_inactive()` lancée le 1er de chaque mois (pg_cron `purge-inactifs`) : supprime les comptes
+  inutilisés depuis 3 ans et les familles dont plus aucun membre n'est actif. `select purge_inactive(true)` fait
+  un essai sans rien supprimer.

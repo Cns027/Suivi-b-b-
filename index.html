@@ -12,8 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="style.css">
 <script>try{var d=document.documentElement,p=localStorage.getItem('pal'),m=localStorage.getItem('mode');if(p)d.dataset.pal=p;if(m==='light'||m==='dark')d.dataset.theme=m}catch(e){}</script>
 </head>
@@ -52,7 +51,7 @@
   <form id="authForm">
    <label class="f">Adresse e-mail<input id="email" type="email" autocomplete="email" required></label>
    <label class="f" id="pwWrap">Mot de passe<input id="pw" type="password" autocomplete="current-password" minlength="6" required></label>
-   <label class="chk" id="consentWrap" hidden><input type="checkbox" id="consent"><span>J'ai lu la <a href="confidentialite.html" target="_blank" rel="noopener">politique de confidentialité</a> et j'accepte que les informations notées sur mon enfant soient enregistrées pour le suivi. Je comprends que cette app ne remplace pas un avis médical.</span></label>
+   <label class="chk" id="consentWrap" hidden><input type="checkbox" id="consent"><span>J'ai lu la <a href="confidentialite.html" target="_blank" rel="noopener">politique de confidentialité</a> et les <a href="conditions.html" target="_blank" rel="noopener">conditions d'utilisation</a>, et j'accepte que les informations notées sur mon enfant soient enregistrées pour le suivi. Je comprends que cette app ne remplace pas un avis médical.</span></label>
    <button class="btn" id="authBtn">Se connecter</button>
   </form>
   <div class="msg" id="authMsg"></div>
@@ -234,7 +233,7 @@
   <p class="note" style="margin-top:0">Vous pouvez télécharger tout ce qui a été noté (fichier à garder ou à transmettre), ou supprimer votre compte. Si vous êtes la dernière personne de la famille, toutes les données de la famille sont effacées.</p>
   <div class="row"><button class="btn ghost" id="exportData">Télécharger mes données</button></div>
   <div class="row"><button class="btn danger" id="delAccount">Supprimer mon compte</button></div>
-  <p class="note"><a href="confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a></p>
+  <p class="note"><a href="confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a> · <a href="conditions.html" target="_blank" rel="noopener">Conditions d'utilisation</a></p>
   <p class="note disclaimer">Cette app sert à noter et à retrouver des informations. Elle ne pose pas de diagnostic et ne remplace pas l'avis d'un médecin, d'un pédiatre ou de l'ONE. Les repères et les courbes sont donnés à titre indicatif. En cas de doute ou d'urgence, appelez votre médecin, ou le 112.</p>
  </main>
  <button class="fab" id="addRem" aria-label="Ajouter un rappel de vitamine"><b>+</b>Rappel</button>

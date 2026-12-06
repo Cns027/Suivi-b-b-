@@ -1,6 +1,6 @@
 // Service worker : app utilisable hors ligne (écran) + notifications push.
-const CACHE = 'bebe-v66';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'who.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest', 'confidentialite.html', 'icons/icon-180.png', 'icons/icon-192.png'];
+const CACHE = 'bebe-v67';
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'who.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest', 'confidentialite.html', 'conditions.html', 'fonts.css', 'fonts/nunito-latin-400-normal.woff2', 'fonts/nunito-latin-600-normal.woff2', 'fonts/nunito-latin-700-normal.woff2', 'fonts/baloo-2-latin-600-normal.woff2', 'fonts/baloo-2-latin-700-normal.woff2', 'icons/icon-180.png', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

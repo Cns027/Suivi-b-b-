@@ -366,7 +366,7 @@ html:has(#scrApp:not([hidden])),body:has(#scrApp:not([hidden])){height:100%;over
 .card-form{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
 .card-form h2{margin:0;font-size:18px}
 .disclaimer{border-left:3px solid var(--line);padding-left:10px}
-.note a,.chk a,.doc a{color:var(--deep);font-weight:700}
+.note a,.chk a,.doc a,.lnk a{color:var(--deep);font-weight:700}
 
 /* ---------- mouvement ---------- */
 .gfig .halo{fill:none;stroke:var(--deep);stroke-width:2;opacity:0;transform-box:fill-box;transform-origin:center;vector-effect:non-scaling-stroke}

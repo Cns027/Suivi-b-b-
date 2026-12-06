@@ -22,6 +22,8 @@ const FEVER_MSG = 'avant 3 mois, appelez votre médecin, le médecin de garde (1
 const cfg = window.BEBE_CONFIG;
 const sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 const APP_URL = location.origin + location.pathname;
+// Politique de confidentialité et conditions : version en vigueur. Si le compte n'a pas accepté cette version, on la redemande.
+const POLICY_VERSION = '2026-12-06';
 
 const S = { offset: 0, list: [], week: [], tab: 'home', sub: 'gro', filter: 'all', stampOff: 0, members: {}, settings: { name: '', interval: 3, tz: 'Europe/Brussels', reminders: [] }, code: '', user: null, channel: null };
 const dayDate = o => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + o); return d };
@@ -59,7 +61,8 @@ $('#authForm').onsubmit = async e => {
   $('#authBtn').disabled = true;
   try {
     if (signup) {
-      const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: APP_URL } });
+      // La version de la politique acceptée est enregistrée avec la date du serveur (preuve du consentement).
+      const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: APP_URL, data: { policy_version: POLICY_VERSION } } });
       if (error) throw error;
       if (!data.session) { setMode(false); msg('#authMsg', 'Compte créé. Ouvrez l\'e-mail de confirmation et cliquez sur le lien, puis revenez ici pour vous connecter.', 'info') }
     } else {
@@ -201,6 +204,22 @@ async function route() {
     }
   } catch (err) { show('scrFamily'); msg('#famMsg', frErr(err)); return }
   show('scrApp'); await loadMembers(); startApp();
+  sb.rpc('touch_seen').then(() => { }, () => { }); // dernière activité (durée de conservation des comptes)
+  checkConsent();
+}
+async function checkConsent() {
+  const { data, error } = await sb.from('consents').select('policy_version, accepted_at');
+  if (error || (data || []).some(c => c.policy_version === POLICY_VERSION)) return;
+  const tries = setInterval(() => { if (dlg.open) return; clearInterval(tries);
+    sheet.innerHTML = `<h2>Vos données</h2>
+    <p class="lnk" style="margin:0">Nous avons mis à jour notre <a href="confidentialite.html" target="_blank" rel="noopener">politique de confidentialité</a> et nos <a href="conditions.html" target="_blank" rel="noopener">conditions d'utilisation</a>. Pour continuer, merci de les accepter.</p>
+    <label class="chk"><input type="checkbox" name="ok" autofocus><span>J'ai lu la politique de confidentialité et les conditions d'utilisation, et j'accepte que les informations notées sur mon enfant soient enregistrées pour le suivi. Je comprends que cette app ne remplace pas un avis médical.</span></label>
+    <p class="note" style="margin:0">Si vous ne souhaitez pas accepter, vous pouvez télécharger vos données puis supprimer votre compte dans Réglages › Vos données.</p>
+    <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Plus tard</button><button class="btn" value="ok" disabled>Accepter</button></div>`;
+    const ok = sheet.querySelector('[value=ok]');
+    sheet.oninput = () => { ok.disabled = !sheet.querySelector('[name=ok]').checked };
+    sheet.onclick = null; sheet.dataset.kind = 'consent'; sheet.get = () => ({}); showDlg();
+  }, 400);
 }
 async function loadMembers() {
   const { data } = await sb.from('members').select('user_id, initial');
@@ -1255,6 +1274,10 @@ dlg.addEventListener('close', () => {
   }
   if (sheet.dataset.kind === 'delbaby') { if (dlg.returnValue === 'ok') delBaby(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'delacct') { if (dlg.returnValue === 'ok') delAccount(); dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'consent') {
+    if (dlg.returnValue === 'ok') sb.rpc('accept_policy', { p_version: POLICY_VERSION }).then(({ error }) => toast(error ? 'Accord non enregistré, il vous sera redemandé' : 'Merci, c\'est enregistré'));
+    dlg.returnValue = ''; return;
+  }
   if (sheet.dataset.kind === 'baby') { if (dlg.returnValue === 'ok') saveBaby(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'fiche') { if (dlg.returnValue === 'ok') saveFiche(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'gro') { saveGrowth(dlg.returnValue); dlg.returnValue = ''; return }
@@ -1406,6 +1429,7 @@ $('#exportData').onclick = async () => {
     const one = async (t, q) => { const { data, error } = await q; if (error) throw error; out[t] = data };
     await one('famille', sb.from('family').select('settings,profile,created_at').maybeSingle());
     await one('membres', sb.from('members').select('initial,joined_at'));
+    await one('consentements', sb.from('consents').select('policy_version,accepted_at,source'));
     await one('bebes', sb.from('babies').select('*'));
     for (const t of ['events', 'growth', 'vaccines', 'milestones', 'appointments', 'questions']) {
       const rows = [];
