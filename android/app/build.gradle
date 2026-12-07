@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+// La clé de signature n'est pas dans le dépôt : chemin et mots de passe lus dans
+// android/signature.properties (fichier ignoré par git), voir README.md.
+def sig = new Properties()
+def sigFile = rootProject.file('signature.properties')
+if (sigFile.exists()) sigFile.withInputStream { sig.load(it) }
+
+android {
+    namespace 'app.nubi.bebe'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'app.nubi.bebe'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            if (sigFile.exists()) {
+                storeFile file(sig['storeFile'])
+                storePassword sig['storePassword']
+                keyAlias sig['keyAlias']
+                keyPassword sig['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (sigFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}
