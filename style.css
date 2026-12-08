@@ -17,13 +17,13 @@ h1{font-size:clamp(28px,7vw,40px);text-wrap:balance}
 .nav{display:flex;align-items:center;gap:4px}
 .nav button{background:light-dark(rgba(255,255,255,.45),rgba(255,255,255,.08));color:inherit;border:0;border-radius:12px;width:44px;height:44px;font-size:20px;cursor:pointer}
 .nav span{min-width:108px;text-align:center;font-weight:700}
-.status{margin:12px 0 12px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.status{margin:6px 0 10px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .big{font-size:clamp(34px,9vw,52px);color:var(--deep);white-space:nowrap}
 .sub{opacity:.85}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.stat{background:light-dark(rgba(255,255,255,.5),rgba(255,255,255,.06));border-radius:14px;padding:10px 8px;text-align:center}
-.stat b{display:block;font:700 24px/1.1 "Baloo 2",sans-serif}.stat small{opacity:.8;font-size:13px}
-.alerts{display:grid;gap:8px;margin-top:16px}.alerts:empty{display:none}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.stat{background:light-dark(rgba(255,255,255,.5),rgba(255,255,255,.06));border-radius:14px;padding:7px 4px;text-align:center;min-width:0}
+.stat b{display:block;font:700 20px/1.1 "Baloo 2",sans-serif;white-space:nowrap}.stat small{opacity:.8;font-size:12px;display:block;line-height:1.2}
+.alerts{display:grid;gap:8px;margin:0 0 6px}.alerts:empty{display:none}
 .alert{background:var(--sun);color:var(--ink);border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:700}
 .alert button{background:var(--deep);color:var(--onDeep);border:0;border-radius:10px;padding:0 14px;min-height:40px;font:inherit;cursor:pointer;white-space:nowrap}
 .actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:-1px 0 0;padding:16px 0}
@@ -66,7 +66,7 @@ label.f{display:grid;gap:4px;font-weight:700;font-size:14px}
 .toast[hidden]{display:none}.toast button{background:var(--sun);color:var(--ink);border:0;border-radius:10px;min-height:40px;padding:0 14px;font:inherit;cursor:pointer}
 .sync{font-size:13px;opacity:.75;margin-top:10px}
 @media(max-width:480px){.actions{grid-template-columns:repeat(2,minmax(0,1fr))}.act{min-height:76px;flex-direction:row}}
-@media(max-width:420px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.log li{grid-template-columns:56px 30px minmax(0,1fr) 44px;gap:8px}}
+@media(max-width:420px){.log li{grid-template-columns:56px 30px minmax(0,1fr) 44px;gap:8px}}
 @media(prefers-reduced-motion:no-preference){.act,.alert{transition:transform .12s}}
 /* App installée sur iPhone : zones sûres et écrans de connexion */
 html{-webkit-text-size-adjust:100%}
@@ -172,7 +172,7 @@ textarea{font:16px Nunito,sans-serif;color:var(--ink);background:var(--bg);borde
 .gfig .ref{fill:none;stroke:var(--soft);stroke-width:1;opacity:.45}
 .gfig .ref.mid{stroke-width:1.5;opacity:.7;stroke-dasharray:5 4}
 /* Repère d'Appert */
-.appert{margin:0 0 4px;padding:10px 12px;border-radius:14px;background:light-dark(rgba(255,255,255,.5),rgba(255,255,255,.06));margin-top:8px}
+.appert{margin:0 0 4px;padding:8px 12px;border-radius:14px;background:light-dark(rgba(255,255,255,.5),rgba(255,255,255,.06));margin-top:8px}
 .ap-txt{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:15px}
 .ap-txt b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .ap-bar{height:10px;border-radius:99px;background:light-dark(rgba(58,59,47,.12),rgba(255,255,255,.1));margin:6px 0 4px;overflow:hidden}
