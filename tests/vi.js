@@ -21,7 +21,7 @@ try{
  await p.close();
  // 3. réglages : export + suppression
  p=await mk();
- await p.click('#vHome .gear'); await p.waitForTimeout(200);
+ await p.click('#vHome .gear'); await p.click('#sMenu [data-sp=compte]'); await p.waitForTimeout(200);
  const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#exportData')]);
  const j=JSON.parse(fs.readFileSync(await dl.path(),'utf8')); console.log('export', dl.suggestedFilename(), Object.keys(j).join(','), 'journal', j.journal.length, 'mesures', j.mesures.length);
  await p.locator('#delAccount').scrollIntoViewIfNeeded(); await p.screenshot({path:SP+'/vi-set.png'});

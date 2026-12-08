@@ -8,7 +8,7 @@ require(SP+'/tf.js')(async p=>{
   await p.screenshot({path:SP+'/fams1.png'});
   await p.click('#babyBar [data-baby=b20]'); await p.waitForTimeout(500);
   const h=await p.textContent('#vHome h1, #vHome .bname, header h1').catch(()=>''); console.log('titre', h);
-  await p.click('.gear'); await p.waitForTimeout(400);
+  await p.reg('famille'); await p.waitForTimeout(400);
   console.log('cartes', await txt(p,'#famList .fcard'));
   const code=await p.textContent('#famCode'); console.log('code', code); if(code!=='DUP0NT2026')throw new Error('code de la mauvaise famille');
   const mem=await txt(p,'#memList li b'); console.log('membres', mem); if(!/S/.test(mem)||/^M\b|\| M\b/.test(mem))throw new Error('membres de la mauvaise famille');
@@ -21,9 +21,11 @@ require(SP+'/tf.js')(async p=>{
   console.log('barre après nom', await txt(p,'#babyBar button'));
   if(!/Léo Durand/.test(await txt(p,'#babyBar button')))throw new Error('nom pas pris en compte');
   // Ajouter un bébé dans la famille affichée
+  await p.click('#setBack'); await p.click('#sMenu [data-sp=bebe]'); await p.waitForTimeout(200);
   await p.click('#addBaby'); await p.waitForTimeout(300); await p.fill('#sheet [name=bname]','Zoé'); await p.click('#sheet [value=ok]'); await p.waitForTimeout(600);
   const z=await p.evaluate(()=>window.__db.babies.find(b=>b.name==='Zoé')); console.log('Zoé famille', z&&z.family_id); if(!z||z.family_id!==2)throw new Error('bébé ajouté dans la mauvaise famille');
   console.log('barre +Zoé', await txt(p,'#babyBar button'));
+  await p.click('.tabbar [data-tab=home]'); await p.reg('famille');
   // Rejoindre : mauvais code, puis code déjà utilisé
   await p.click('#joinOther'); await p.waitForTimeout(300); await p.fill('#sheet [name=jcode]','XXXX'); await p.click('#sheet [value=ok]'); await p.waitForTimeout(500);
   console.log('toast', await p.textContent('#toastTxt'));

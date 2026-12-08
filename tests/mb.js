@@ -3,7 +3,7 @@ require(SP+'/tf.js')(async p=>{
   const st=()=>p.evaluate(()=>({bar:!document.querySelector('#babyBar').hidden,title:document.querySelector('#title').textContent,log:document.querySelectorAll('#homeLog li').length}));
   console.log('init',await st());
   // aller dans réglages, ajouter un bébé
-  await p.click('.gear'); await p.click('#addBaby');
+  await p.reg('bebe'); await p.click('#addBaby');
   await p.fill('[name=bname]','Léa'); await p.fill('[name=birthDate]','2026-12-02'); await p.selectOption('[name=sex]','F');
   await p.click('#sheet button[value=ok]'); await p.waitForTimeout(500);
   console.log('after add',await st());

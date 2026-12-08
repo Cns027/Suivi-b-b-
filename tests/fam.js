@@ -1,6 +1,6 @@
 const SP=__dirname;
 require(SP+'/tf.js')(async p=>{
-  await p.click('.gear'); await p.waitForTimeout(400);
+  await p.reg('famille'); await p.waitForTimeout(400);
   await p.evaluate(()=>document.getElementById('memList').scrollIntoView({block:'center'})); await p.waitForTimeout(300);
   console.log('liste', await p.$$eval('#memList li', l=>l.map(x=>x.textContent.trim()).join(' | ')));
   await p.screenshot({path:SP+'/fam1.png'});

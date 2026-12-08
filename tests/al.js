@@ -2,7 +2,7 @@ const SP=__dirname;
 require(SP+'/tf.js')(async p=>{
   const st=()=>p.evaluate(()=>({acts:[...document.querySelectorAll('#babyActs .act,#babyMinis .mini')].map(b=>b.textContent.trim()).join(','),stats:[...document.querySelectorAll('.stat')].map(x=>x.innerText.replace('\n',' ')).join(' | '),since:document.querySelector('#since').textContent+' '+document.querySelector('#sinceTxt').textContent,appert:!document.querySelector('#appert').hidden,alerts:[...document.querySelectorAll('#alerts .alert span')].map(x=>x.textContent)}));
   console.log('BIB', await st());
-  await p.click('.gear'); await p.selectOption('#feeding','sein'); await p.waitForTimeout(200); await p.click('.back');
+  await p.reg('bebe'); await p.selectOption('#feeding','sein'); await p.waitForTimeout(200); await p.click('.tabbar [data-tab=home]');
   console.log('SEIN', await st());
   await p.click('#babyActs [data-open=sei]'); await p.click('[data-side=g]'); await p.click('[data-m="20"]'); await p.click('#sheet [value=ok]'); await p.waitForTimeout(400);
   console.log('after tétée', await st());
@@ -14,7 +14,7 @@ require(SP+'/tf.js')(async p=>{
   console.log('chrono', await st());
   await p.click('[data-wake]'); await p.waitForTimeout(400);
   console.log('after fin', (await st()).since, await p.evaluate(()=>document.querySelector('#toastTxt').textContent));
-  await p.click('.gear'); await p.selectOption('#feeding','mixte'); await p.waitForTimeout(200); await p.click('.back');
+  await p.reg('bebe'); await p.selectOption('#feeding','mixte'); await p.waitForTimeout(200); await p.click('.tabbar [data-tab=home]');
   console.log('MIXTE', await st());
   await p.screenshot({path:SP+'/al-mixte.png'});
   await p.click('.tabbar [data-tab=log]'); await p.waitForTimeout(200);

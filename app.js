@@ -254,7 +254,7 @@ function onbStep(i) {
      <div class="chips" role="group" aria-label="Alimentation">${[['bib', 'Biberon'], ['sein', 'Allaitement'], ['mixte', 'Les deux']].map(([v, l]) => `<button type="button" class="chip" data-feed="${v}" aria-pressed="${fd === v}">${l}</button>`).join('')}</div>`,
     `<h2>Invitez l'autre parent</h2><p style="margin:0">Avec ce code, votre partenaire, les grands-parents ou la personne qui garde ${n} voient le même suivi, en temps réel.</p>
      <div class="row" style="margin:0"><span class="code">${esc(S.code || '—')}</span><button type="button" class="btn ghost" data-onbshare>${navigator.share ? 'Partager' : 'Copier'}</button></div>
-     <p class="note" style="margin:0">Vous le retrouverez dans Réglages › Vos familles.</p>`,
+     <p class="note" style="margin:0">Vous le retrouverez dans Réglages › Famille et partage.</p>`,
     `<h2>Les rappels</h2><p style="margin:0">Nubi peut vous prévenir pour le prochain biberon, la vitamine D ou un rendez-vous, même quand l'app est fermée.</p>
      ${isIOS && !standalone() ? '<p class="note" style="margin:0">Sur iPhone, installez d\'abord l\'app : dans Safari, touchez Partager puis « Sur l\'écran d\'accueil ». Vous pourrez ensuite activer les rappels dans Réglages.</p>' : '<button type="button" class="btn ghost" data-onbnotif>Activer les notifications</button><p class="note" style="margin:0">Vous pourrez choisir les rappels dans Réglages.</p>'}`][i];
   sheet.innerHTML = `${dots}${body}<div class="foot">${i < 2 ? '<button class="btn ghost" value="cancel" formnovalidate>Passer</button>' : ''}${next}</div>`;
@@ -280,7 +280,7 @@ async function checkConsent() {
     sheet.innerHTML = `<h2>Vos données</h2>
     <p class="lnk" style="margin:0">Nous avons mis à jour notre <a href="confidentialite.html" target="_blank" rel="noopener">politique de confidentialité</a> et nos <a href="conditions.html" target="_blank" rel="noopener">conditions d'utilisation</a>. Pour continuer, merci de les accepter.</p>
     <label class="chk"><input type="checkbox" name="ok" autofocus><span>J'ai lu la politique de confidentialité et les conditions d'utilisation, et j'accepte que les informations notées sur mon enfant soient enregistrées pour le suivi. Je comprends que cette app ne remplace pas un avis médical.</span></label>
-    <p class="note" style="margin:0">Si vous ne souhaitez pas accepter, vous pouvez télécharger vos données puis supprimer votre compte dans Réglages › Vos données.</p>
+    <p class="note" style="margin:0">Si vous ne souhaitez pas accepter, vous pouvez télécharger vos données puis supprimer votre compte dans Réglages › Compte et données.</p>
     <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Plus tard</button><button class="btn" value="ok" disabled>Accepter</button></div>`;
     const ok = sheet.querySelector('[value=ok]');
     sheet.oninput = () => { ok.disabled = !sheet.querySelector('[name=ok]').checked };
@@ -509,6 +509,7 @@ function render() {
   $('#famCode').textContent = S.code || '—';
   renderMembers();
   if (document.activeElement !== $('#myInit')) $('#myInit').value = S.members[S.user && S.user.id] || '';
+  renderSetMenu();
 }
 function remState(r) {
   const today = evs(key(dayDate(0))).filter(e => e.type === 'vit' && e.rid === r.id);
@@ -523,7 +524,7 @@ function renderRems() {
   $('#rems').innerHTML = rs.length ? rs.map(r => {
     const st = remState(r);
     return `<div class="rem"><time>${esc(r.time)}</time><b>${esc(r.name)}</b><span class="tag ${st.cls}">${st.txt}</span><button class="del" data-rdel="${esc(r.id)}" aria-label="Supprimer le rappel">×</button></div>`
-  }).join('') : '<div class="empty">Aucun rappel. Touchez « + Rappel » pour ajouter la vitamine D, K… avec son heure.</div>';
+  }).join('') : '<div class="empty">Aucun rappel. Touchez « + Ajouter un rappel » pour la vitamine D, K… avec son heure.</div>';
 }
 function checkAlerts() {
   const out = [];
@@ -1494,12 +1495,37 @@ function setTab(t) {
   S.tab = t;
   for (const b of document.querySelectorAll('.tabbar [data-tab]')) { if (b.dataset.tab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current') }
   for (const [k, sel] of Object.entries(VIEWS)) $(sel).hidden = k !== t;
+  if (t === 'set') setPage('');
   if (t === 'fiche') renderFiche();
   if (t === 'rdv') renderRdv();
   if (t === 'charts') { S.animGro = true; renderCharts() }
   for (const f of document.querySelectorAll('#chrome [data-for]')) f.hidden = f.dataset.for !== t;
   render(); $("#scrApp").scrollTo(0, 0);
 }
+// Réglages : un menu, puis une page par sujet (le bouton retour ramène au menu).
+const SP_TITLES = { bebe: 'Bébé', rappels: 'Rappels', famille: 'Famille et partage', apparence: 'Apparence', compte: 'Compte et données' };
+function setPage(sp) {
+  S.sp = sp; $('#sMenu').hidden = !!sp;
+  for (const x of document.querySelectorAll('#vSet .spage')) x.hidden = x.dataset.sp !== sp;
+  $('#setTitle').textContent = sp === 'bebe' ? (S.settings.name || 'Bébé') : SP_TITLES[sp] || 'Réglages';
+  $('#scrApp').scrollTo(0, 0);
+}
+function renderSetMenu() {
+  const big = isBig(), fo = FEED_OPTS[big ? 'grand' : 'bebe'].find(([v]) => v === feeding());
+  $('#spBebeT').textContent = S.settings.name || 'Bébé';
+  $('#spBebe').textContent = [fo && fo[1], big ? 'Enfant de 1 à 3 ans' : 'Nourrisson'].filter(Boolean).join(' · ');
+  const rs = (S.settings.reminders || []).slice().sort((a, b) => a.time.localeCompare(b.time));
+  $('#spRappels').textContent = [rs.length ? rs.map(r => r.name + ' ' + r.time).join(', ') : 'Aucun rappel vitamine',
+    !big && +S.settings.interval ? 'biberon toutes les ' + String(S.settings.interval).replace('.5', '\u00a0h\u00a030').replace(/^(\d)$/, '$1\u00a0h') : '',
+    S.notifOn ? 'notifications activées' : 'notifications désactivées'].filter(Boolean).join(' · ');
+  const cur = famCur(), n = (S.memberList || []).length;
+  $('#spFamille').textContent = [cur ? famName(cur) : '', n ? n + (n > 1 ? ' membres' : ' membre') : '', S.code ? 'code ' + S.code : ''].filter(Boolean).join(' · ');
+  const pal = PALS.find(x => x[0] === (localStorage.getItem('pal') || 'sauge')) || PALS[0], md = localStorage.getItem('mode') || 'auto';
+  $('#spApparence').textContent = pal[1] + ' · ' + { auto: 'clair ou sombre selon le téléphone', light: 'clair', dark: 'sombre' }[md];
+  $('#spCompte').textContent = (S.user && S.user.email) || 'Télécharger ou supprimer vos données';
+}
+$('#setBack').onclick = () => { if (S.sp) setPage(''); else setTab('home') };
+document.addEventListener('click', e => { const b = e.target.closest('#sMenu [data-sp]'); if (b) setPage(b.dataset.sp) });
 // La barre d'onglets et les boutons flottants sont sortis de la zone qui défile :
 // sur certains téléphones, après une rotation, ils ne répondaient plus au toucher.
 {
@@ -1653,7 +1679,7 @@ async function saveFamName({ id, name }) {
 }
 function openJoinFam() {
   sheet.innerHTML = `<h2>Rejoindre une famille</h2>
-  <p style="margin:0">Demandez le code famille à un membre de cette famille : il se trouve dans Réglages › Vos familles, sur son téléphone. Vous gardez aussi vos familles actuelles.</p>
+  <p style="margin:0">Demandez le code famille à un membre de cette famille : il se trouve dans Réglages › Famille et partage, sur son téléphone. Vous gardez aussi vos familles actuelles.</p>
   <label class="f">Code famille<input name="jcode" required maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Ex. 3FA9C21B0D"></label>
   <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Rejoindre</button></div>`;
   sheet.onclick = null; sheet.oninput = null; sheet.dataset.kind = 'joinfam';
@@ -2461,6 +2487,7 @@ async function updateNotifUI() {
   const on = sub && Notification.permission === 'granted';
   note.textContent = on ? 'Notifications activées sur ce téléphone : rappels vitamines et biberon, même quand l\'app est fermée.' : 'Recevez les rappels vitamines et biberon même quand l\'app est fermée.';
   btn.hidden = !!on; $('#testNotif').hidden = !on;
+  if (S.notifOn !== !!on) { S.notifOn = !!on; if (S.profile) renderSetMenu() }
 }
 $('#notif').onclick = async () => {
   try {
@@ -2549,6 +2576,7 @@ function applyLook() {
   document.querySelector('meta[name=theme-color]').setAttribute('content', dark ? p[4] : p[2]);
   $('#pals').innerHTML = PALS.map(([k, n, h, a]) => `<button class="pal" data-pal="${k}" aria-pressed="${k === pal}"><span><i style="background:${h}"></i><i style="background:${a}"></i></span>${n}</button>`).join('');
   document.querySelectorAll('#modes [data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+  if (S.user && S.profile) renderSetMenu();
 }
 document.addEventListener('click', e => {
   // Seuls les boutons de couleur comptent (la page elle-même porte data-pal quand la couleur n'est pas sauge).

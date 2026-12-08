@@ -1,7 +1,7 @@
 const SP=__dirname;
 require(SP+'/tf.js')(async p=>{
-  await p.click('.gear'); await p.selectOption('#stage','grand'); await p.waitForTimeout(300);
-  await p.click('.back');
+  await p.reg('bebe'); await p.selectOption('#stage','grand'); await p.waitForTimeout(300);
+  await p.click('.tabbar [data-tab=home]');
   // repas
   await p.click('.big-only [data-open=rep]'); await p.click('[data-q=tout]'); await p.fill('[name=food]','pâtes'); await p.click('#sheet [value=ok]'); await p.waitForTimeout(400);
   // pot accident + pipi

@@ -2,7 +2,7 @@ const SP=__dirname;
 require(SP+'/tf.js')(async p=>{
   const acts=()=>p.evaluate(()=>[...document.querySelectorAll('#babyMinis .mini')].map(b=>b.textContent.trim()).join(','));
   console.log('bib minis', await acts());
-  await p.click('#vHome .gear'); await p.selectOption('#feeding','mixte'); await p.waitForTimeout(200); await p.click('.back');
+  await p.reg('bebe'); await p.selectOption('#feeding','mixte'); await p.waitForTimeout(200); await p.click('.tabbar [data-tab=home]');
   console.log('mixte minis', await acts());
   await p.click('#babyMinis [data-open=tir]'); await p.click('[data-ml="120"]'); await p.click('[data-side=g]'); await p.click('#sheet [value=ok]'); await p.waitForTimeout(400);
   await p.screenshot({path:SP+'/tl-home.png'});
@@ -15,6 +15,6 @@ require(SP+'/tf.js')(async p=>{
   await p.click('[data-filter=tir]'); console.log('rows', await p.locator('#log li').count());
   await p.click('.tabbar [data-tab=charts]'); await p.click('[data-sub=week]'); await p.waitForTimeout(400);
   console.log('week', await p.evaluate(()=>[...document.querySelectorAll('#wkCharts h3')].map(h=>h.textContent).join(',')));
-  await p.click('.tabbar [data-tab=home]'); await p.click('#vHome .gear'); await p.selectOption('#feeding','bib'); await p.waitForTimeout(200); await p.click('.back');
+  await p.click('.tabbar [data-tab=home]'); await p.reg('bebe'); await p.selectOption('#feeding','bib'); await p.waitForTimeout(200); await p.click('.tabbar [data-tab=home]');
   console.log('bib minis after tir exists', await acts());
 });

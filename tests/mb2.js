@@ -1,6 +1,6 @@
 const SP=__dirname;
 require(SP+'/tf.js')(async p=>{
-  await p.click('.gear'); await p.click('#addBaby');
+  await p.reg('bebe'); await p.click('#addBaby');
   await p.fill('[name=bname]','Léa'); await p.fill('[name=birthDate]','2026-11-20'); await p.selectOption('[name=sex]','F');
   await p.click('#sheet button[value=ok]'); await p.waitForTimeout(400);
   // pesée pour Léa
@@ -11,7 +11,7 @@ require(SP+'/tf.js')(async p=>{
   await p.click('.tabbar [data-tab=fiche]'); await p.waitForTimeout(300);
   console.log('fiche:', await p.evaluate(()=>document.querySelector('#ficheCard').innerText.slice(0,150)));
   // suppression
-  await p.click('.tabbar [data-tab=home]'); await p.click('.gear'); await p.waitForTimeout(200);
+  await p.click('.tabbar [data-tab=home]'); await p.reg('bebe'); await p.waitForTimeout(200);
   const lea = await p.evaluate(()=>__db.babies.find(b=>b.name==='Léa').id);
   await p.click(`[data-bdel="${lea}"]`); await p.waitForTimeout(200);
   console.log('disabled before', await p.isDisabled('#sheet [value=ok]'));

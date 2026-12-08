@@ -1,6 +1,6 @@
 const SP=__dirname;
 require(SP+'/tf.js')(async p=>{
-  await p.click('#vHome .gear'); await p.selectOption('#stage','grand'); await p.selectOption('#feeding','repas'); await p.waitForTimeout(200); await p.click('.back');
+  await p.reg('bebe'); await p.selectOption('#stage','grand'); await p.selectOption('#feeding','repas'); await p.waitForTimeout(200); await p.click('.tabbar [data-tab=home]');
   console.log('minis', await p.evaluate(()=>[...document.querySelectorAll('#kidMinis .mini')].map(b=>b.textContent.trim()).join(',')));
   await p.click('#kidMinis [data-open=eau]'); await p.click('[data-ml="150"]'); await p.click('#sheet [value=ok]'); await p.waitForTimeout(300);
   await p.click('#kidMinis [data-open=eau]'); await p.click('#sheet [value=ok]'); await p.waitForTimeout(300);

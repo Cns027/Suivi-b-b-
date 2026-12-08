@@ -16,7 +16,7 @@ require(SP+'/tf.js')(async p=>{
   console.log('vu', seen);
   if(!/tuto:fam:u1/.test(seen))throw new Error('tutoriel non marqué comme vu');
   // revoir dans les réglages
-  await p.click('.gear'); await p.waitForTimeout(300); await p.click('[data-tuto-open=fam]'); await p.waitForTimeout(300);
+  await p.reg('compte'); await p.waitForTimeout(300); await p.click('[data-tuto-open=fam]'); await p.waitForTimeout(300);
   console.log('revoir', await p.textContent('#sheet h2'));
   await p.click('#sheet [value=cancel]'); await p.waitForTimeout(300);
   // version crèche : s'ouvre à la première visite de l'espace

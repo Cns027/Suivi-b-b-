@@ -1,10 +1,11 @@
 const SP=__dirname;
 require(SP+'/tf.js')(async p=>{
-  await p.click('#vHome .gear'); await p.selectOption('#stage','grand'); await p.selectOption('#feeding','mixte'); await p.waitForTimeout(200);
+  await p.reg('bebe'); await p.selectOption('#stage','grand'); await p.selectOption('#feeding','mixte'); await p.waitForTimeout(200);
+  await p.click('#setBack'); await p.click('#sMenu [data-sp=apparence]'); await p.waitForTimeout(150);
   await p.click('[data-pal=ocean]'); await p.waitForTimeout(100);
   console.log('pal', await p.evaluate(()=>[document.documentElement.dataset.pal, getComputedStyle(document.body).backgroundColor, document.querySelector('meta[name=theme-color]').content]));
   await p.screenshot({path:SP+'/th-set.png'});
-  await p.click('.back'); await p.waitForTimeout(150);
+  await p.click('.tabbar [data-tab=home]'); await p.waitForTimeout(150);
   console.log('minis', await p.evaluate(()=>[...document.querySelectorAll('#kidMinis .mini')].map(b=>b.textContent.trim()).join(',')));
   await p.screenshot({path:SP+'/th-home-ocean.png'});
   await p.click('#kidMinis [data-open=more]'); await p.waitForTimeout(150);
