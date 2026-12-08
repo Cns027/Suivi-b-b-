@@ -239,6 +239,9 @@
   <p class="note" style="margin-top:6px">Vous pouvez retirer les personnes arrivées dans la famille après vous. Pensez aussi à changer le code pour qu'elles ne puissent pas revenir.</p>
   <p class="note" id="who"></p>
   <div class="row"><button class="btn ghost" data-tuto-open="fam">Revoir le tutoriel</button><button class="btn ghost" data-logout>Se déconnecter</button></div>
+  <div data-admin-only hidden><h2 style="margin-top:28px">Administration</h2>
+  <p class="note" style="margin-top:0">Visible seulement par vous : chiffres globaux, crèches et outils, sans accès aux données des familles.</p>
+  <div class="row"><button class="btn" data-admin-open>Ouvrir l'administration</button></div></div>
   <h2 style="margin-top:28px">Vos données</h2>
   <p class="note" style="margin-top:0">Vous pouvez télécharger tout ce qui a été noté (fichier à garder ou à transmettre), ou supprimer votre compte. Si vous êtes la dernière personne de la famille, toutes les données de la famille sont effacées.</p>
   <div class="row"><button class="btn ghost" id="exportData">Télécharger mes données</button></div>
@@ -278,6 +281,25 @@
 </nav>
 </div>
 
+<!-- Administration : réservée au compte inscrit comme administrateur (vérifié par la base) -->
+<div class="screen" id="scrAdmin" hidden>
+<header class="chead">
+ <div class="wrap"><div class="ck">Administration · vous seul</div><h1>Nubi</h1><span class="age">Chiffres globaux : aucune donnée de famille ni de crèche</span></div>
+</header>
+<main class="wrap awrap">
+ <section id="aStats" data-av="stats"></section>
+ <section id="aCreches" data-av="creches" hidden></section>
+ <section id="aTools" data-av="tools" hidden></section>
+</main>
+<nav class="tabbar atab" aria-label="Sections de l'administration">
+ <button data-atab="stats" aria-current="page"><svg><use href="#i-chart"/></svg>Chiffres</button>
+ <button data-atab="creches"><svg><use href="#i-home"/></svg>Crèches</button>
+ <button data-atab="tools"><svg><use href="#i-gear"/></svg>Outils</button>
+ <button data-aback><svg><use href="#i-id"/></svg>Mon app</button>
+</nav>
+</div>
+
+<div class="annonce" id="annonce" role="status" hidden><span id="annonceTxt"></span><button id="annonceX" aria-label="Fermer l'annonce">×</button></div>
 <dialog id="dlg"><form class="sheet" id="sheet" method="dialog"></form></dialog>
 <div class="resume" id="resume" hidden>
  <div class="rbar"><button class="back" id="resClose" aria-label="Fermer">‹</button><div class="chips" id="resDays" role="group" aria-label="Période"><button class="chip" data-days="7">7 jours</button><button class="chip" data-days="14" aria-pressed="true">14 jours</button><button class="chip" data-days="28">4 semaines</button></div><button class="btn" id="resPrint">PDF</button></div>

@@ -233,11 +233,11 @@ async function route() {
   if (!S.babies.length) {
     if (!S.creches.length) { show('scrFamily'); return }
     await loadMembers(); openCreche(S.creches[0].id);
-    sb.rpc('touch_seen').then(() => { }, () => { }); checkConsent(); return;
+    sb.rpc('touch_seen').then(() => { }, () => { }); checkConsent(); checkAdmin(); loadAnnonce(); return;
   }
   show('scrApp'); await loadMembers(); startApp();
   sb.rpc('touch_seen').then(() => { }, () => { }); // dernière activité (durée de conservation des comptes)
-  checkConsent();
+  checkConsent(); checkAdmin(); loadAnnonce();
   if (S.justCreated) { S.justCreated = false; localStorage.setItem(tutoKey('fam'), 'createur'); openOnboarding() }
   else maybeTuto('fam', S.fid);
 }
@@ -1425,6 +1425,7 @@ dlg.addEventListener('close', () => {
   if (sheet.dataset.kind === 'tuto') { saveTutoIni(); localStorage.setItem(tutoKey(sheet.dataset.tutoKind), String(Date.now())); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'cmenu') { if (dlg.returnValue === 'ok') { const v = sheet.get(); saveCMenu(v.day, v.items) } dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'ckid') { if (dlg.returnValue === 'ok' || dlg.returnValue === 'del') saveCKid(sheet.get(), dlg.returnValue === 'del'); dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'adel') { const v = dlg.returnValue, em = sheet.get().email; dlg.returnValue = ''; aDelStep(v, em); return }
   if (sheet.dataset.kind === 'newcreche') { if (dlg.returnValue === 'ok') newCreche(sheet.get().name); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'famname') { if (dlg.returnValue === 'ok') saveFamName(sheet.get()); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'joinfam') { if (dlg.returnValue === 'ok') joinFam(sheet.get().code); dlg.returnValue = ''; return }
@@ -1894,7 +1895,7 @@ function renderCSet() {
   <ul class="mems">${mem.map(m => `<li><span class="ini">${esc(m.initial || '?')}</span><div><b>${esc(m.initial || 'Sans initiale')}${m.user_id === me ? ' <small>(vous)</small>' : ''}</b><small>a rejoint le ${esc(shortD(m.joined_at))}</small></div></li>`).join('')}</ul>
   <div class="split" style="margin:0"><button class="btn ghost" data-joinfam>+ Rejoindre une famille</button><button class="btn ghost" data-newfam>+ Créer une famille</button></div>
   <p class="cnote">Version d'essai : le menu de la semaine et les repas enfant par enfant. Les transmissions vers les parents viendront ensuite.</p>
-  <div class="row" style="margin:0">${S.babies.length ? '<button class="btn ghost" data-cback>Retour à mes bébés</button>' : ''}<button class="btn ghost" data-tuto-open="creche">Revoir le tutoriel</button><button class="btn ghost quit" data-leavefam="${f.id}">Quitter l'espace crèche</button><button class="btn ghost" data-logout>Se déconnecter</button></div>`;
+  <div class="row" style="margin:0">${S.babies.length ? '<button class="btn ghost" data-cback>Retour à mes bébés</button>' : ''}<button class="btn ghost" data-tuto-open="creche">Revoir le tutoriel</button>${S.admin ? '<button class="btn ghost" data-admin-open>Administration</button>' : ''}<button class="btn ghost quit" data-leavefam="${f.id}">Quitter l'espace crèche</button><button class="btn ghost" data-logout>Se déconnecter</button></div>`;
 }
 function openNewCreche() {
   sheet.innerHTML = `<h2>Créer un espace crèche</h2>
@@ -1998,6 +1999,142 @@ function maybeTuto(k, fid) {
 }
 document.addEventListener('click', e => { const t = e.target.closest('[data-tuto-open]'); if (t) openTuto(t.dataset.tutoOpen) });
 
+/* ---------- espace administration (réservé au compte inscrit dans la table admins) ---------- */
+// La base vérifie chaque appel : un autre compte ne voit pas le bouton, et les fonctions lui sont refusées.
+// Les fonctions ne renvoient que des nombres et le nom des crèches, jamais les données des familles.
+const A = { tab: 'stats', stats: null, creches: null, journal: null, annonce: null, purge: null };
+const ASTAT = { essai: 'Essai', pilote: 'Pilote', payant: 'Payant' };
+const nf = n => Number(n || 0).toLocaleString('fr-BE');
+async function checkAdmin() {
+  const { data } = await sb.rpc('is_admin');
+  S.admin = data === true;
+  for (const el of document.querySelectorAll('[data-admin-only]')) el.hidden = !S.admin;
+  if (!$('#scrCreche').hidden) renderCreche();
+}
+function openAdmin() {
+  if (!S.admin) return;
+  if (dlg.open) dlg.close();
+  show('scrAdmin'); setATab(A.tab); loadAdmin();
+}
+async function loadAdmin() {
+  const [s, c, j, an] = await Promise.all([sb.rpc('admin_stats'), sb.rpc('admin_creches'), sb.rpc('admin_journal'), sb.from('annonce').select('text,updated_at').maybeSingle()]);
+  if (s.error) { toast('Administration indisponible : ' + frErr(s.error)); return }
+  A.stats = s.data; A.creches = c.data || []; A.journal = j.data || []; A.annonce = an.data || { text: '' };
+  renderAdmin();
+}
+function setATab(t) {
+  A.tab = t;
+  for (const b of document.querySelectorAll('.atab [data-atab]')) { if (b.dataset.atab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current') }
+  for (const sct of document.querySelectorAll('#scrAdmin [data-av]')) sct.hidden = sct.dataset.av !== t;
+  $('#scrAdmin').scrollTo(0, 0); renderAdmin();
+}
+function renderAdmin() {
+  if ($('#scrAdmin').hidden) return;
+  if (A.tab === 'stats') renderAStats(); else if (A.tab === 'creches') renderACreches(); else renderATools();
+}
+const ago = t => {
+  if (!t) return 'jamais';
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  const days = Math.ceil((d0 - new Date(t)) / 864e5);
+  return days <= 0 ? 'aujourd\'hui' : days === 1 ? 'hier' : `il y a ${days} jours`;
+};
+function renderAStats() {
+  const s = A.stats;
+  if (!s) { $('#aStats').innerHTML = '<p class="note">Chargement…</p>'; return }
+  const kp = (n, l, plus) => `<div><b>${nf(n)}</b><small>${l}</small>${plus ? `<i>+${nf(plus)} cette semaine</i>` : ''}</div>`;
+  const w = s.inscriptions || [], max = Math.max(1, ...w.map(x => x.n));
+  const last = s.rappels_dernier ? new Date(s.rappels_dernier) : null, fresh = last && Date.now() - last < 20 * 60e3 && s.rappels_http === 200;
+  const ver = A.ver || '…';
+  if (!A.ver && 'caches' in window) caches.keys().then(k => { A.ver = (k.find(x => /^bebe-v\d+/.test(x)) || '').replace('bebe-', '') || '—'; renderAdmin() });
+  const st = (ok, l, v) => `<div class="st"><span class="d${ok ? '' : ' wa'}"></span>${l}<small>${v}</small></div>`;
+  $('#aStats').innerHTML = `<div class="kp">${kp(s.comptes, 'comptes', s.comptes_7j)}${kp(s.familles, 'familles', s.familles_7j)}${kp(s.bebes, 'bébés suivis')}${kp(s.creches, 'espaces crèche')}${kp(s.actifs_7j, 'actifs sur 7 jours')}${kp(s.notes_7j, 'notes sur 7 jours')}</div>
+  <div class="abox"><h3>Inscriptions par semaine <small>8 dernières</small></h3>
+   <div class="bars">${w.map(x => `<span title="${nf(x.n)}" style="height:${Math.max(3, Math.round(x.n / max * 86))}px"><em>${x.n || ''}</em></span>`).join('')}</div>
+   <div class="bl">${w.map((x, i) => `<span>${i % 2 ? '' : esc(shortD(x.semaine))}</span>`).join('')}</div></div>
+  <div class="abox"><h3>État du service</h3>
+   ${st(fresh, 'Rappels automatiques', last ? 'dernier passage ' + hm(last) : 'aucun passage')}
+   ${st(true, 'Rappels envoyés', `${nf(s.notifs_24h)} en 24 h · ${nf(s.telephones)} téléphone${s.telephones > 1 ? 's' : ''}`)}
+   ${st(true, 'Comptes inutilisés', s.purge_derniere ? 'vérifiés le ' + shortD(s.purge_derniere) : 'vérifiés le 1er du mois')}
+   ${st(false, 'Sauvegardes', 'plan gratuit : aucune')}
+   ${st(true, 'Version de l\'app', esc(ver))}</div>
+  <p class="note" style="margin:0">Chiffres globaux uniquement. Aucune donnée de famille ni de crèche n'est lisible ici.</p>`;
+}
+function renderACreches() {
+  const L = A.creches;
+  if (!L) { $('#aCreches').innerHTML = '<p class="note">Chargement…</p>'; return }
+  $('#aCreches').innerHTML = `<div class="lock">🔒 Vous voyez le nom de la crèche et des nombres, jamais les enfants, les menus ni les repas.</div>
+  ${L.length ? L.map(c => `<div class="acr"><div class="t"><b>${esc(c.name || 'Crèche')}</b><span class="tag st-${c.status}">${ASTAT[c.status]}</span></div>
+   <small>Créée le ${esc(shortD(c.created_at))} · ${c.enfants} enfant${c.enfants > 1 ? 's' : ''} · ${c.personnel} membre${c.personnel > 1 ? 's' : ''} du personnel · active ${ago(c.activite)}</small>
+   <div class="r">${Object.keys(ASTAT).map(k => `<button class="pill" data-astatus="${k}" data-aid="${c.id}" aria-pressed="${c.status === k}">${ASTAT[k]}</button>`).join('')}
+    <button class="pill" data-adpa="${c.id}" aria-pressed="${!!c.dpa}">${c.dpa ? 'Contrat RGPD signé ✓' : 'Contrat RGPD à signer'}</button></div></div>`).join('')
+    : '<p class="note">Aucun espace crèche pour l\'instant.</p>'}`;
+}
+const AJ = { annonce: d => d.vide ? 'Annonce retirée' : 'Annonce publiée', creche: d => 'Crèche mise à jour' + (d.status ? ' : ' + (ASTAT[d.status] || d.status) : '') + (d.dpa === true ? ' · contrat signé' : d.dpa === false ? ' · contrat à signer' : ''), suppression_rgpd: d => `Compte supprimé sur demande (${d.familles} famille${d.familles > 1 ? 's' : ''} effacée${d.familles > 1 ? 's' : ''})` };
+function renderATools() {
+  const an = A.annonce || { text: '' }, p = A.purge;
+  $('#aTools').innerHTML = `<div class="tool"><b>Annonce à tous les utilisateurs</b>
+   <p>Un bandeau en haut de l'app, par exemple pour une maintenance ou une nouveauté. Chacun peut le fermer.</p>
+   <textarea id="aAnn" maxlength="280" placeholder="Ex. Nouveau : l'espace crèche est disponible en essai !">${esc(an.text || '')}</textarea>
+   <small class="note" style="margin:0">${an.text ? 'En ligne depuis le ' + esc(shortD(an.updated_at)) + ' à ' + hm(new Date(an.updated_at)) : 'Aucune annonce en ligne.'}</small>
+   <div class="split" style="margin:0"><button class="btn ghost" id="aAnnOff"${an.text ? '' : ' disabled'}>Retirer</button><button class="btn" id="aAnnOn">Publier l'annonce</button></div></div>
+  <div class="tool"><b>Comptes inutilisés</b><p>Essai à blanc de la suppression automatique (comptes inutilisés depuis 3 ans) : rien n'est supprimé.</p>
+   <div class="row" style="margin:0"><button class="btn ghost" id="aPurge">Compter sans supprimer</button>${p ? `<span>${nf(p.comptes)} compte${p.comptes > 1 ? 's' : ''} · ${nf(p.familles)} famille${p.familles > 1 ? 's' : ''}</span>` : ''}</div></div>
+  <div class="tool"><b>Demande de suppression (RGPD)</b><p>Quelqu'un vous écrit pour faire effacer son compte : vous saisissez son adresse, le compte est supprimé. Vous ne voyez pas ses données.</p>
+   <div class="row" style="margin:0"><button class="btn ghost" id="aDel">Supprimer un compte sur demande</button></div></div>
+  <div class="tool"><b>Notification de test</b><p>Envoyer une notification à votre propre téléphone pour vérifier que les rappels partent.</p>
+   <div class="row" style="margin:0"><button class="btn ghost" id="aTest">Envoyer un test</button></div></div>
+  <div class="tool"><b>Journal</b>${(A.journal || []).length ? `<ul class="ajr">${A.journal.map(j => `<li><small>${esc(shortD(j.at))} · ${hm(new Date(j.at))}</small>${esc((AJ[j.action] || (() => j.action))(j.detail || {}))}</li>`).join('')}</ul>` : '<p>Aucune action pour l\'instant.</p>'}</div>`;
+}
+async function aRpc(n, args, ok) {
+  const { data, error } = await sb.rpc(n, args);
+  if (error) { toast('Action impossible : ' + (/administration|propre compte|introuvable/i.test(error.message) ? error.message : frErr(error))); return null }
+  if (ok) toast(ok);
+  return data ?? true;
+}
+function openADel(res, email) {
+  sheet.innerHTML = res ? (res.trouve
+    ? `<h2>Supprimer ce compte ?</h2><p style="margin:0"><b>${esc(email)}</b></p>
+      <p style="margin:0">${res.familles ? `Cette personne est le dernier membre de ${res.familles} famille${res.familles > 1 ? 's' : ''} : ${res.familles > 1 ? 'elles seront effacées' : 'elle sera effacée'} avec toutes leurs données.` : 'Ses familles ont d\'autres membres : elles sont gardées, seul ce compte est supprimé.'}</p>
+      <p class="note" style="margin:0">C'est définitif. Pensez à répondre à la personne pour confirmer la suppression.</p>
+      <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn danger" value="ok">Supprimer définitivement</button></div>`
+    : `<h2>Aucun compte</h2><p style="margin:0">Aucun compte n'utilise l'adresse <b>${esc(email)}</b>.</p><div class="foot"><button class="btn" value="cancel">Fermer</button></div>`)
+    : `<h2>Suppression sur demande</h2><p style="margin:0">Adresse e-mail du compte à supprimer, telle que la personne vous l'a écrite.</p>
+      <label class="f">Adresse e-mail<input name="email" type="email" required autocomplete="off" autocapitalize="none"></label>
+      <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="check">Vérifier</button></div>`;
+  sheet.onclick = null; sheet.oninput = null; sheet.dataset.kind = 'adel'; sheet.dataset.email = email || '';
+  sheet.get = () => ({ email: email || String(new FormData(sheet).get('email') || '').trim() });
+  showDlg();
+}
+async function aDelStep(v, email) {
+  if (!email) return;
+  if (v === 'check') { const r = await aRpc('admin_delete_account', { p_email: email, p_dry: true }); if (r) setTimeout(() => openADel(r, email), 0); return }
+  if (v === 'ok') { const r = await aRpc('admin_delete_account', { p_email: email, p_dry: false }, 'Compte supprimé'); if (r) loadAdmin() }
+}
+document.addEventListener('click', async e => {
+  if (e.target.closest('[data-admin-open]')) { openAdmin(); return }
+  if ($('#scrAdmin').hidden) return;
+  const t = e.target.closest('[data-atab]'); if (t) { setATab(t.dataset.atab); return }
+  if (e.target.closest('[data-aback]')) { if (S.babies.length) { show('scrApp'); render() } else if (S.creches.length) openCreche(S.creches[0].id); else show('scrFamily'); return }
+  const s = e.target.closest('[data-astatus]');
+  if (s) { if (await aRpc('admin_set_creche', { p_family: +s.dataset.aid, p_status: s.dataset.astatus })) { const c = A.creches.find(x => x.id === +s.dataset.aid); if (c) c.status = s.dataset.astatus; renderAdmin(); loadAdmin() } return }
+  const d = e.target.closest('[data-adpa]');
+  if (d) { const c = A.creches.find(x => x.id === +d.dataset.adpa); if (c && await aRpc('admin_set_creche', { p_family: c.id, p_dpa: !c.dpa })) { c.dpa = !c.dpa; renderAdmin(); loadAdmin() } return }
+  if (e.target.closest('#aAnnOn')) { const v = $('#aAnn').value.trim(); if (!v) return toast('Écrivez d\'abord l\'annonce'); if (await aRpc('admin_set_annonce', { p_text: v }, 'Annonce publiée')) { loadAdmin(); loadAnnonce() } return }
+  if (e.target.closest('#aAnnOff')) { if (await aRpc('admin_set_annonce', { p_text: '' }, 'Annonce retirée')) { loadAdmin(); loadAnnonce() } return }
+  if (e.target.closest('#aPurge')) { const r = await aRpc('admin_purge_preview', {}); if (r) { A.purge = r; renderAdmin() } return }
+  if (e.target.closest('#aDel')) { openADel(); return }
+  if (e.target.closest('#aTest')) { sendTestNotif(); return }
+});
+
+// Bandeau d'annonce : affiché tant que la personne ne l'a pas fermé (une nouvelle annonce réapparaît).
+async function loadAnnonce() {
+  const { data } = await sb.from('annonce').select('text,updated_at').maybeSingle();
+  const b = $('#annonce'), txt = data && data.text;
+  if (!txt || localStorage.getItem('annonce:vue') === data.updated_at) { b.hidden = true; return }
+  $('#annonceTxt').textContent = txt; b.dataset.at = data.updated_at; b.hidden = false;
+}
+$('#annonceX').onclick = () => { localStorage.setItem('annonce:vue', $('#annonce').dataset.at || ''); $('#annonce').hidden = true };
+
 /* ---------- notifications push ---------- */
 const standalone = () => window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -2025,11 +2162,13 @@ $('#notif').onclick = async () => {
     toast('Notifications activées'); updateNotifUI();
   } catch (err) { toast('Activation impossible : ' + frErr(err)) }
 };
-$('#testNotif').onclick = async () => {
+$('#testNotif').onclick = () => sendTestNotif();
+async function sendTestNotif() {
   const { data: { session } } = await sb.auth.getSession();
   const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg.key, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ action: 'test' }) });
-  toast(r.ok ? 'Test envoyé : la notification arrive dans quelques secondes.' : 'Le test a échoué.');
-};
+  const j = await r.json().catch(() => ({}));
+  toast(!r.ok ? 'Le test a échoué.' : j.sent === 0 ? 'Aucun téléphone abonné : activez d\'abord les notifications dans Réglages.' : 'Test envoyé : la notification arrive dans quelques secondes.');
+}
 
 /* ---------- vos données : export et suppression du compte ---------- */
 $('#exportData').onclick = async () => {

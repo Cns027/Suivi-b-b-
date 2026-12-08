@@ -27,3 +27,12 @@ Les migrations sont appliquées directement sur le projet Supabase. Les plus ré
   `profile.allergens`). Table `menus` (une ligne par crèche et par jour, plats dans `items`, mêmes règles d'accès que
   le reste). `create_creche(p_name)` crée l'espace sans bébé. Les plats notés pour un enfant sont des événements
   `rep` avec `rid = 'menu:<jour>:<repas>.<plat>'`.
+- `espace_administration` : table `admins` (comptes administrateurs, illisible par l'app). `is_admin()` dit si le
+  compte connecté est administrateur (affiche le bouton Administration). Les fonctions `admin_*` vérifient ce rôle à
+  chaque appel et ne renvoient que des nombres, le nom des crèches et l'état du service : `admin_stats()`,
+  `admin_creches()`, `admin_set_creche(p_family, p_status, p_dpa)` (statut essai / pilote / payant et contrat RGPD,
+  table `creche_suivi`), `admin_set_annonce(p_text)` (table `annonce`, lisible par tous les comptes connectés : bandeau
+  en haut de l'app), `admin_purge_preview()` (essai à blanc de `purge_inactive`), `admin_delete_account(p_email,
+  p_dry)` (suppression sur demande RGPD, refusée pour son propre compte) et `admin_journal()` (table `admin_log`,
+  sans adresse e-mail). Ajouter un administrateur : `insert into admins (user_id) select id from auth.users where
+  lower(email) = '…';`

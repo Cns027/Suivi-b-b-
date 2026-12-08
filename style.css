@@ -649,3 +649,51 @@ body:has(#scrCreche:not([hidden])){overflow:hidden;padding-bottom:0}
 .tuto-q{display:grid;grid-template-columns:repeat(2,auto);gap:6px}
 .tuto-q b{font:700 13px Nunito,sans-serif;border-radius:10px;padding:6px 10px;background:var(--bg);text-align:center}
 .tuto-q b.on{background:var(--deep);color:var(--onDeep)}
+/* Administration (réservée à un compte) */
+body:has(#scrAdmin:not([hidden])){overflow:hidden;padding-bottom:0}
+#scrAdmin:not([hidden]){position:fixed;inset:0;overflow-y:auto;overflow-x:clip;overscroll-behavior-y:contain;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+#scrAdmin .chead h1{margin:0}
+.awrap{padding-top:14px;display:grid;gap:10px}
+.awrap section:not([hidden]){display:grid;gap:10px}
+.atab{grid-template-columns:repeat(4,minmax(0,1fr))}
+#scrAdmin .kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#scrAdmin .kp div{background:var(--card);border-radius:16px;padding:10px 12px;display:grid}
+#scrAdmin .kp b{font:700 28px/1.1 "Baloo 2",sans-serif}
+#scrAdmin .kp small{opacity:.75;font-size:13px}
+#scrAdmin .kp i{font-style:normal;font-size:12.5px;color:light-dark(#4f7a45,#9fcf8e);font-weight:700}
+#scrAdmin .abox,#scrAdmin .tool,#scrAdmin .acr{background:var(--card);border-radius:16px;padding:12px 14px;display:grid;gap:8px}
+#scrAdmin .abox{gap:4px}
+#scrAdmin .abox h3{margin:0 0 6px;font:700 16px Nunito,sans-serif;display:flex;justify-content:space-between;align-items:baseline}
+#scrAdmin .abox h3 small{font-weight:600;opacity:.7;font-size:13px}
+#scrAdmin .bars{display:flex;align-items:flex-end;gap:6px;height:96px}
+#scrAdmin .bars span{flex:1;background:var(--deep);border-radius:6px 6px 2px 2px;opacity:.85;position:relative}
+#scrAdmin .bars em{position:absolute;top:-17px;left:0;right:0;text-align:center;font:700 11.5px Nunito,sans-serif;font-style:normal}
+#scrAdmin .bl{display:flex;gap:6px;font-size:11.5px;opacity:.7}
+#scrAdmin .bl span{flex:1;white-space:nowrap;overflow:visible}
+#scrAdmin .st{display:flex;align-items:center;gap:8px;font-size:14.5px;padding:6px 0;border-top:1px solid var(--line)}
+#scrAdmin .st:first-of-type{border-top:0}
+#scrAdmin .st .d{width:10px;height:10px;border-radius:50%;background:#5d9c72;flex:none}
+#scrAdmin .st .d.wa{background:#d08a3a}
+#scrAdmin .st small{margin-left:auto;opacity:.75;text-align:right}
+#scrAdmin .lock{font-size:13.5px;border-radius:12px;padding:8px 12px;background:light-dark(#e6ece0,#2b3327)}
+#scrAdmin .acr{gap:4px}
+#scrAdmin .acr .t{display:flex;align-items:center;gap:8px}
+#scrAdmin .acr .t b{font-size:16px}
+#scrAdmin .acr .t .tag{margin-left:auto}
+#scrAdmin .acr small{opacity:.75;font-size:13.5px}
+#scrAdmin .acr .r{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#scrAdmin .pill{font:700 13px Nunito,sans-serif;border-radius:99px;padding:6px 12px;border:1.5px solid var(--line);background:none;color:inherit;cursor:pointer}
+#scrAdmin .pill[aria-pressed=true]{background:var(--deep);color:var(--onDeep);border-color:var(--deep)}
+#scrAdmin .tag.st-essai{background:light-dark(#efe0b4,#4a3f22)}
+#scrAdmin .tag.st-pilote{background:light-dark(#d5dfe3,#26363d)}
+#scrAdmin .tag.st-payant{background:light-dark(#d9e8d0,#2b3a26)}
+#scrAdmin .tool b{font-size:16px}
+#scrAdmin .tool p{margin:0;font-size:14px;opacity:.85}
+#scrAdmin textarea{font:15px Nunito,sans-serif;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--bg);color:var(--ink);min-height:64px;resize:vertical}
+#scrAdmin .ajr{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px}
+#scrAdmin .ajr small{display:block;opacity:.65;font-size:12.5px}
+.annonce[hidden]{display:none}
+.annonce{position:fixed;top:calc(8px + env(safe-area-inset-top));left:12px;right:12px;max-width:560px;margin:0 auto;z-index:8;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 6px 10px 14px;display:flex;gap:8px;align-items:center;font-weight:700;font-size:14.5px;box-shadow:0 6px 20px #0003}
+.annonce span{flex:1}
+.annonce button{background:none;border:0;color:inherit;font-size:22px;line-height:1;padding:4px 10px;cursor:pointer}
+#scrAdmin .tool .btn.ghost{background:var(--bg);border:1.5px solid var(--line)}
