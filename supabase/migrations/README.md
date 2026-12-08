@@ -22,3 +22,8 @@ Les migrations sont appliquées directement sur le projet Supabase. Les plus ré
   agissent sur une famille précise ; `leave_family(p_family)` quitte une famille et l'efface si plus personne
   n'en fait partie. La fonction `rappels` efface, à la suppression d'un compte, chaque famille dont il était le
   dernier membre.
+- `espace_creche_menus` (essai) : `family.kind` (`famille` ou `creche`, non modifiable par l'app). Une crèche est une
+  famille de type crèche : le personnel la rejoint avec son code, les enfants inscrits sont ses bébés (allergies dans
+  `profile.allergens`). Table `menus` (une ligne par crèche et par jour, plats dans `items`, mêmes règles d'accès que
+  le reste). `create_creche(p_name)` crée l'espace sans bébé. Les plats notés pour un enfant sont des événements
+  `rep` avec `rid = 'menu:<jour>:<repas>.<plat>'`.

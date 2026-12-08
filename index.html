@@ -87,6 +87,7 @@
    <button class="btn ghost">Rejoindre</button>
   </form>
   <div class="msg" id="famMsg"></div>
+  <p class="note" style="text-align:center">Vous travaillez dans une crèche ? <button type="button" class="linkbtn" id="createCreche2">Créer un espace crèche (essai)</button></p>
   <button class="link" data-logout>Se déconnecter</button>
  </div>
 </div>
@@ -229,6 +230,7 @@
   <h2 style="margin-top:28px">Vos familles</h2>
   <div id="famList" class="fams"></div>
   <div class="split" style="margin-top:10px"><button class="btn ghost" id="joinOther">+ Rejoindre avec un code</button><button class="btn ghost" id="createOther">+ Créer une famille</button></div>
+  <div class="row" style="margin-top:8px"><button class="btn ghost" id="createCreche">+ Créer un espace crèche (essai)</button></div>
   <p class="note" style="margin-top:6px">Grands-parents, nounou, famille recomposée : un même compte peut suivre plusieurs familles. Chaque famille a son code et ses membres.</p>
   <h3 class="h3" id="famCodeHead">Code et membres</h3>
   <p style="margin:0 0 8px">Code à donner à votre partenaire pour qu'il ou elle rejoigne le suivi :</p>
@@ -253,6 +255,26 @@
  <button data-tab="charts"><svg><use href="#i-chart"/></svg>Courbes</button>
  <button data-tab="rdv"><svg><use href="#i-rdvt"/></svg>Agenda</button>
  <button data-tab="fiche"><svg><use href="#i-id"/></svg>Fiche</button>
+</nav>
+</div>
+
+<!-- Espace crèche (essai) : menu de la semaine et repas enfant par enfant -->
+<div class="screen" id="scrCreche" hidden>
+<header class="chead">
+ <div class="wrap"><div class="top"><div><div class="ck">Espace crèche · essai</div><h1 id="cName">Crèche</h1><span class="age" id="cDate"></span></div>
+  <button class="btn ghost sm" id="cBack" hidden>Mes bébés</button></div></div>
+</header>
+<main class="wrap cwrap">
+ <section id="cRepas" data-cv="repas"></section>
+ <section id="cMenu" data-cv="menu" hidden></section>
+ <section id="cKids" data-cv="kids" hidden></section>
+ <section id="cSet" data-cv="set" hidden></section>
+</main>
+<nav class="tabbar ctab" aria-label="Sections de la crèche">
+ <button data-ctab="repas" aria-current="page"><svg><use href="#i-rep"/></svg>Repas</button>
+ <button data-ctab="menu"><svg><use href="#i-list"/></svg>Menu</button>
+ <button data-ctab="kids"><svg><use href="#i-id"/></svg>Enfants</button>
+ <button data-ctab="set"><svg><use href="#i-gear"/></svg>Crèche</button>
 </nav>
 </div>
 
