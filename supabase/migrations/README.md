@@ -36,3 +36,11 @@ Les migrations sont appliquées directement sur le projet Supabase. Les plus ré
   p_dry)` (suppression sur demande RGPD, refusée pour son propre compte) et `admin_journal()` (table `admin_log`,
   sans adresse e-mail). Ajouter un administrateur : `insert into admins (user_id) select id from auth.users where
   lower(email) = '…';`
+- `creche_transmissions` : chaque enfant inscrit à une crèche a un code parents (`creche_codes`, lisible par le
+  personnel ; `creche_child_code(p_baby, p_new)`). Les parents le saisissent sur la fiche de leur enfant :
+  `link_creche(p_code, p_baby)` (10 essais par heure, 4 familles au plus par enfant) crée un lien dans
+  `creche_links` (lu et retiré par la crèche ou les parents). Table `transmissions` (humeur et mot du jour, par
+  enfant ; `sent_at` et `notified_at` modifiables seulement par les fonctions). `send_transmission(p_baby, p_day)`
+  copie la journée de l'enfant à la crèche dans le journal de chaque enfant relié (`rid = 'creche:<enfant>:<jour>:<événement>'`,
+  un nouvel envoi remplace la copie). `my_creche_links()` et `parent_transmission(p_baby, p_day)` donnent aux
+  parents le nom de la crèche, l'humeur et le mot. La fonction `rappels` prévient les parents une fois par envoi.

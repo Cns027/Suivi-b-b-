@@ -595,7 +595,7 @@ body:has(#scrCreche:not([hidden])){overflow:hidden;padding-bottom:0}
 .chead .btn.sm{margin-left:0}
 .cwrap{padding-top:14px;display:grid;gap:10px}
 .cwrap section:not([hidden]){display:grid;gap:10px}
-.ctab{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ctab{grid-template-columns:repeat(5,minmax(0,1fr))}
 .ch2{font:700 22px "Baloo 2",sans-serif;margin:0}
 .cnav{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .cnav .arr{border:0;background:var(--card);border-radius:12px;width:44px;height:44px;font:700 20px Nunito,sans-serif;color:var(--ink);cursor:pointer;flex:none}
@@ -697,3 +697,33 @@ body:has(#scrAdmin:not([hidden])){overflow:hidden;padding-bottom:0}
 .annonce span{flex:1}
 .annonce button{background:none;border:0;color:inherit;font-size:22px;line-height:1;padding:4px 10px;cursor:pointer}
 #scrAdmin .tool .btn.ghost{background:var(--bg);border:1.5px solid var(--line)}
+/* Crèche : journée et transmissions aux parents */
+.jkid{background:var(--card);border:0;border-radius:16px;padding:10px 12px;display:grid;gap:6px;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%}
+.jkid .jt{display:flex;align-items:center;gap:10px}
+.jkid .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:700 18px "Baloo 2",sans-serif;background:var(--teal);flex:none}
+.jkid .jn{flex:1;min-width:0;display:grid}.jkid .jn small{font-size:13px;opacity:.75}
+.jst{font:700 12px Nunito,sans-serif;border-radius:99px;padding:3px 10px;white-space:nowrap}
+.jst.ok{background:light-dark(#d9e8d0,#2b3a26)}.jst.todo{background:light-dark(#efe0b4,#4a3f22)}.jst.none,.jst.idle{background:var(--bg);opacity:.8}
+.jchips{display:flex;gap:6px;flex-wrap:wrap}.jchips span{font-size:12.5px;background:var(--bg);border-radius:99px;padding:2px 9px}
+.jblk{border-top:1px solid var(--line);padding-top:8px;display:grid;gap:6px}
+.jblk>b{font-size:14.5px}.jblk>b small{font-weight:600;opacity:.65}
+.jrow{display:flex;justify-content:space-between;gap:8px;font-size:15px}.jrow small{opacity:.7;white-space:nowrap}
+.jits{display:flex;gap:6px;flex-wrap:wrap}.jits:empty{display:none}
+.jit{display:inline-flex;align-items:center;gap:2px;background:var(--card);border-radius:99px;padding:2px 2px 2px 12px;font-size:14px;font-weight:700}
+.jit button{border:0;background:none;color:inherit;font-size:18px;line-height:1;padding:4px 8px;cursor:pointer;opacity:.6}
+.jadd{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.jadd .btn{min-height:40px;padding:0 12px;font-size:14.5px}
+.jadd input{font:15px Nunito,sans-serif;border:1.5px solid var(--line);border-radius:10px;padding:0 8px;min-height:40px;background:var(--bg);color:var(--ink);box-sizing:border-box}
+.jtimes{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.jmood{display:flex;gap:6px;flex-wrap:wrap}.jmood .chip{min-height:40px;padding:0 12px;font-size:14.5px;border-radius:99px}
+.sheet textarea[name=jnote]{font:15px Nunito,sans-serif;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--bg);color:var(--ink);min-height:64px;resize:vertical}
+.cday{background:light-dark(#e3ead9,#2c3527);border-radius:18px;padding:12px 14px;display:grid;gap:5px;margin-bottom:12px}
+.cday[hidden]{display:none}
+.cday h3{margin:0 0 2px;font:700 17px Nunito,sans-serif;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.cday h3 small{font-weight:600;opacity:.7;font-size:13px;text-align:right}
+.cday .ci{display:flex;justify-content:space-between;gap:8px;border-top:1px solid light-dark(#cfd9c3,#3a4634);padding-top:5px;font-size:15px}
+.cday .ci small{opacity:.75;white-space:nowrap}
+.cmot{background:var(--bg);border-radius:12px;padding:8px 10px;font-size:14.5px}
+.clink{background:var(--card);border-radius:16px;padding:12px 14px;display:grid;gap:6px}.clink small{opacity:.75}.clink .btn{justify-self:start}
+.who.crc{background:light-dark(#d9e8d0,#2b3a26)}
+.cday .ci span{flex:1;min-width:0}

@@ -1,5 +1,5 @@
 // Fonction « rappels » : clé publique des notifications, rappels planifiés par famille (vitamines, repas, rendez-vous ;
-// toutes les 5 min), notification de test et suppression de compte.
+// toutes les 5 min), transmissions des crèches, notification de test et suppression de compte.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -83,8 +83,30 @@ async function runReminders() {
       try { sent += await remindBaby(b, tz, mine.length > 1 || users.some((u) => (nFam.get(u) ?? 0) > 1), users); } catch (e) { console.error("rappel", b.id, (e as Error).message); }
     }
   }
+  try { sent += await notifyTransmissions(mems ?? [], babies ?? []); } catch (e) { console.error("transmissions", (e as Error).message); }
   await admin.from("sent_notifs").delete().lt("sent_at", new Date(Date.now() - 3 * 86400e3).toISOString());
   return { sent };
+}
+
+// Transmission envoyée par une crèche : une notification aux membres de chaque famille reliée (une seule fois).
+async function notifyTransmissions(mems: { user_id: string; family_id: number }[], babies: { id: string; name: string; family_id: number }[]) {
+  const { data: tr } = await admin.from("transmissions").select("creche_baby,day,sent_at").not("sent_at", "is", null)
+    .is("notified_at", null).gte("sent_at", new Date(Date.now() - 12 * 3600e3).toISOString());
+  let sent = 0;
+  for (const t of tr ?? []) {
+    const { data: links } = await admin.from("creche_links").select("baby_id").eq("creche_baby", t.creche_baby);
+    if (!links?.length) continue;
+    const cb = babies.find((b) => b.id === t.creche_baby);
+    const { data: cf } = await admin.from("family").select("name").eq("id", cb?.family_id ?? -1).maybeSingle();
+    for (const l of links) {
+      const kid = babies.find((b) => b.id === l.baby_id);
+      if (!kid) continue;
+      const users = mems.filter((m) => m.family_id === kid.family_id).map((m) => m.user_id);
+      sent += await send({ title: `${kid.name || "Bébé"} · ${cf?.name || "Crèche"}`, body: "La journée à la crèche est arrivée : repas, sieste, changes et le mot de l'équipe.", tag: `crc-${t.creche_baby}-${t.day}` }, users);
+    }
+    await admin.from("transmissions").update({ notified_at: new Date().toISOString() }).eq("creche_baby", t.creche_baby).eq("day", t.day);
+  }
+  return sent;
 }
 
 // Rappels d'un bébé : vitamines, biberon, rendez-vous. Avec plusieurs bébés, le prénom est ajouté au titre.
