@@ -71,13 +71,16 @@ async function runReminders() {
     admin.from("babies").select("id,name,settings,profile,family_id").order("sort").order("created_at"),
   ]);
   let sent = 0;
+  // Un compte peut faire partie de plusieurs familles : on compte ses familles pour savoir s'il faut nommer le bébé.
+  const nFam = new Map<string, number>();
+  for (const m of mems ?? []) nFam.set(m.user_id, (nFam.get(m.user_id) ?? 0) + 1);
   for (const f of fams ?? []) {
     const users = (mems ?? []).filter((m) => m.family_id === f.id).map((m) => m.user_id);
     if (!users.length) continue;
     const tz = f.settings?.tz || "Europe/Brussels";
     const mine = (babies ?? []).filter((b) => b.family_id === f.id);
     for (const b of mine) {
-      try { sent += await remindBaby(b, tz, mine.length > 1, users); } catch (e) { console.error("rappel", b.id, (e as Error).message); }
+      try { sent += await remindBaby(b, tz, mine.length > 1 || users.some((u) => (nFam.get(u) ?? 0) > 1), users); } catch (e) { console.error("rappel", b.id, (e as Error).message); }
     }
   }
   await admin.from("sent_notifs").delete().lt("sent_at", new Date(Date.now() - 3 * 86400e3).toISOString());
@@ -173,13 +176,14 @@ Deno.serve(async (req) => {
       const n = await send({ title: "Nubi", body: "Les notifications fonctionnent sur ce téléphone.", tag: "test" }, [user.id]);
       return json({ sent: n });
     }
-    // Suppression du compte : si c'est le dernier membre, la famille et toutes ses données sont effacées.
+    // Suppression du compte : chaque famille dont c'est le dernier membre est effacée avec toutes ses données.
     if (body.action === "delete_account") {
-      const { data: me } = await admin.from("members").select("family_id").eq("user_id", user.id).maybeSingle();
-      if (me) {
-        const { count } = await admin.from("members").select("user_id", { count: "exact", head: true }).eq("family_id", me.family_id);
+      const { data: mine, error: e1 } = await admin.from("members").select("family_id").eq("user_id", user.id);
+      if (e1) throw e1;
+      for (const m of mine ?? []) {
+        const { count } = await admin.from("members").select("user_id", { count: "exact", head: true }).eq("family_id", m.family_id);
         if ((count ?? 0) <= 1) {
-          const { error } = await admin.from("family").delete().eq("id", me.family_id);
+          const { error } = await admin.from("family").delete().eq("id", m.family_id);
           if (error) throw error;
         }
       }
