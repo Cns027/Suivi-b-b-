@@ -1,0 +1,14 @@
+const {chromium}=require('playwright');const fs=require('fs');const SP=__dirname;
+(async()=>{const b=await chromium.launch();const errs=[];
+ const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,acceptDownloads:true});p.on('pageerror',e=>errs.push(e.message));
+ await p.addInitScript(()=>{if(!sessionStorage.x){localStorage.setItem('backupAt',String(Date.now()-40*864e5));sessionStorage.x=1}});
+ await p.route('**/vendor/supabase.js',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(SP+'/fake-supabase.js','utf8')}));
+ await p.route('**/sw.js',r=>r.fulfill({status:404,body:''}));
+ await p.goto('http://localhost:8772/');await p.waitForTimeout(1500);
+ console.log('alerte', await p.$$eval('#alerts .alert', a=>a.map(x=>x.textContent).filter(t=>/copie/.test(t)).join('|')));
+ await p.evaluate(()=>document.querySelector('[data-backup]').scrollIntoView({block:'center'}));
+ await p.screenshot({path:SP+'/bk.png'});
+ const [dl]=await Promise.all([p.waitForEvent('download',{timeout:8000}).catch(()=>null), p.click('[data-backup]')]);
+ await p.waitForTimeout(800);
+ console.log('download', dl && dl.suggestedFilename(), 'reste', await p.$$eval('#alerts .alert', a=>a.filter(x=>/copie/.test(x.textContent)).length));
+ console.log('errors',errs);await b.close()})();

@@ -12,3 +12,6 @@ Les migrations sont appliquées directement sur le projet Supabase. Les plus ré
   et fonction `purge_inactive()` lancée le 1er de chaque mois (pg_cron `purge-inactifs`) : supprime les comptes
   inutilisés depuis 3 ans et les familles dont plus aucun membre n'est actif. `select purge_inactive(true)` fait
   un essai sans rien supprimer.
+- `famille_gestion` : `new_family_code()` donne un nouveau code à la famille (l'ancien ne permet plus de la
+  rejoindre) ; `remove_member(uuid)` retire une personne arrivée après soi et supprime ses abonnements aux
+  notifications.

@@ -1,0 +1,26 @@
+const SP=__dirname;
+require(SP+'/tf.js')(async p=>{
+  const st=()=>p.evaluate(()=>({acts:[...document.querySelectorAll('#babyActs .act,#babyMinis .mini')].map(b=>b.textContent.trim()).join(','),stats:[...document.querySelectorAll('.stat')].map(x=>x.innerText.replace('\n',' ')).join(' | '),since:document.querySelector('#since').textContent+' '+document.querySelector('#sinceTxt').textContent,appert:!document.querySelector('#appert').hidden,alerts:[...document.querySelectorAll('#alerts .alert span')].map(x=>x.textContent)}));
+  console.log('BIB', await st());
+  await p.click('.gear'); await p.selectOption('#feeding','sein'); await p.waitForTimeout(200); await p.click('.back');
+  console.log('SEIN', await st());
+  await p.click('#babyActs [data-open=sei]'); await p.click('[data-side=g]'); await p.click('[data-m="20"]'); await p.click('#sheet [value=ok]'); await p.waitForTimeout(400);
+  console.log('after tétée', await st());
+  await p.screenshot({path:SP+'/al-sein.png'});
+  await p.click('#babyActs [data-open=sei]'); await p.waitForTimeout(150);
+  console.log('proposed side', await p.evaluate(()=>document.querySelector('[data-side][aria-pressed=true]').textContent));
+  await p.screenshot({path:SP+'/al-dlg.png'});
+  await p.click('#sheet [value=chrono]'); await p.waitForTimeout(400);
+  console.log('chrono', await st());
+  await p.click('[data-wake]'); await p.waitForTimeout(400);
+  console.log('after fin', (await st()).since, await p.evaluate(()=>document.querySelector('#toastTxt').textContent));
+  await p.click('.gear'); await p.selectOption('#feeding','mixte'); await p.waitForTimeout(200); await p.click('.back');
+  console.log('MIXTE', await st());
+  await p.screenshot({path:SP+'/al-mixte.png'});
+  await p.click('.tabbar [data-tab=log]'); await p.waitForTimeout(200);
+  console.log('filters', await p.evaluate(()=>[...document.querySelectorAll('#filters button')].map(b=>b.textContent).join(',')), await p.evaluate(()=>document.querySelector('#dStats').innerText.replace(/\n/g,' | ')));
+  await p.click('#chrome [data-for=log]'); console.log('pick', await p.evaluate(()=>[...document.querySelectorAll('[data-pick]')].map(b=>b.textContent).join(','))); await p.click('#sheet [value=cancel]');
+  await p.click('.tabbar [data-tab=charts]'); await p.click('[data-sub=week]'); await p.waitForTimeout(400);
+  console.log('week', await p.evaluate(()=>document.querySelector('#wkAvg').innerText.replace(/\n/g,' ')+' || '+[...document.querySelectorAll('#wkCharts h3')].map(h=>h.textContent).join(',')));
+  console.log('db', await p.evaluate(()=>__db.events.filter(e=>e.type==='sei').map(e=>[e.kind,!!e.t_end].join('/'))), await p.evaluate(()=>__db.babies[0].settings.feeding));
+});

@@ -189,7 +189,7 @@ $('#createForm').onsubmit = async e => {
   const { error } = await sb.rpc('create_family', { p_name: $('#newName').value.trim(), p_birth: $('#newBirth').value || null });
   btn.disabled = false;
   if (error) return msg('#famMsg', frErr(error));
-  route();
+  S.justCreated = true; route();
 };
 
 let recovering = false;
@@ -206,6 +206,39 @@ async function route() {
   show('scrApp'); await loadMembers(); startApp();
   sb.rpc('touch_seen').then(() => { }, () => { }); // dernière activité (durée de conservation des comptes)
   checkConsent();
+  if (S.justCreated) { S.justCreated = false; openOnboarding() }
+}
+// Premier lancement après la création de la famille : alimentation, inviter l'autre parent, rappels.
+function openOnboarding() {
+  const go = setInterval(() => { if (dlg.open) return; clearInterval(go); onbStep(0) }, 500);
+}
+function onbStep(i) {
+  const n = esc(S.settings.name || 'bébé'), fd = feeding();
+  const dots = `<div class="onb-dots">${[0, 1, 2].map(k => `<span${k === i ? ' class="on"' : ''}></span>`).join('')}</div>`;
+  const next = i < 2 ? `<button type="button" class="btn" data-onb="${i + 1}">Suivant</button>` : '<button class="btn" value="ok">C\'est parti</button>';
+  const body = [
+    `<h2>Bienvenue dans Nubi</h2><p style="margin:0">Comment nourrissez-vous ${n} ? Les boutons de l'accueil s'adaptent.</p>
+     <div class="chips" role="group" aria-label="Alimentation">${[['bib', 'Biberon'], ['sein', 'Allaitement'], ['mixte', 'Les deux']].map(([v, l]) => `<button type="button" class="chip" data-feed="${v}" aria-pressed="${fd === v}">${l}</button>`).join('')}</div>`,
+    `<h2>Invitez l'autre parent</h2><p style="margin:0">Avec ce code, votre partenaire, les grands-parents ou la personne qui garde ${n} voient le même suivi, en temps réel.</p>
+     <div class="row" style="margin:0"><span class="code">${esc(S.code || '—')}</span><button type="button" class="btn ghost" data-onbshare>${navigator.share ? 'Partager' : 'Copier'}</button></div>
+     <p class="note" style="margin:0">Vous le retrouverez dans Réglages › Famille.</p>`,
+    `<h2>Les rappels</h2><p style="margin:0">Nubi peut vous prévenir pour le prochain biberon, la vitamine D ou un rendez-vous, même quand l'app est fermée.</p>
+     ${isIOS && !standalone() ? '<p class="note" style="margin:0">Sur iPhone, installez d\'abord l\'app : dans Safari, touchez Partager puis « Sur l\'écran d\'accueil ». Vous pourrez ensuite activer les rappels dans Réglages.</p>' : '<button type="button" class="btn ghost" data-onbnotif>Activer les notifications</button><p class="note" style="margin:0">Vous pourrez choisir les rappels dans Réglages.</p>'}`][i];
+  sheet.innerHTML = `${dots}${body}<div class="foot">${i < 2 ? '<button class="btn ghost" value="cancel" formnovalidate>Passer</button>' : ''}${next}</div>`;
+  sheet.oninput = null; sheet.dataset.kind = 'onb'; sheet.get = () => ({});
+  sheet.onclick = async e => {
+    const st = e.target.closest('[data-onb]'); if (st) { onbStep(+st.dataset.onb); return }
+    const f = e.target.closest('[data-feed]');
+    if (f) { S.settings.feeding = f.dataset.feed; sheet.querySelectorAll('[data-feed]').forEach(b => b.setAttribute('aria-pressed', String(b === f))); saveSettings(); return }
+    if (e.target.closest('[data-onbshare]')) {
+      const txt = `Rejoins le suivi de ${S.settings.name || 'bébé'} sur Nubi : ${APP_URL}\nCode famille : ${S.code}`;
+      if (navigator.share) { try { await navigator.share({ title: 'Nubi', text: txt }) } catch { } return }
+      try { await navigator.clipboard.writeText(txt); toast('Invitation copiée') } catch { toast('Code : ' + S.code) }
+      return;
+    }
+    if (e.target.closest('[data-onbnotif]')) $('#notif').click();
+  };
+  showDlg();
 }
 async function checkConsent() {
   const { data, error } = await sb.from('consents').select('policy_version, accepted_at');
@@ -222,8 +255,9 @@ async function checkConsent() {
   }, 400);
 }
 async function loadMembers() {
-  const { data } = await sb.from('members').select('user_id, initial');
+  const { data } = await sb.from('members').select('user_id, initial, joined_at, last_seen');
   S.members = Object.fromEntries((data || []).map(m => [m.user_id, m.initial]));
+  S.memberList = (data || []).sort((a, b) => String(a.joined_at).localeCompare(String(b.joined_at)));
   if (!S.members[S.user.id]) {
     const ini = (S.user.email || '?')[0].toUpperCase();
     const { error } = await sb.from('members').update({ initial: ini }).eq('user_id', S.user.id);
@@ -351,7 +385,7 @@ function logItem2(e) {
   if (e.type === 'rep' && e.kind === 'collation') e = { ...e, type: 'col', kind: null };
   const d = e.type === 'col' ? [e.qty ? QTY[e.qty] : '', e.name ? esc(e.name) : ''].filter(Boolean).join(' · ').replace(/^$/, 'notée')
     : e.type === 'rep' ? esc(MEAL[e.kind] || 'Repas') + (e.qty ? ' · ' + QTY[e.qty].toLowerCase() : '') + (e.name ? ' · ' + esc(e.name) : '')
-    : e.type === 'slp' ? esc(SLP[e.kind] || 'Sommeil') + ' · ' + (e.t_end ? 'jusqu\'à ' + hm(e.t_end) + ' (' + dur(e.t_end - e.t) + ')' : 'en cours')
+    : e.type === 'slp' ? (SLP[e.kind] ? esc(SLP[e.kind]) + ' · ' : '') + (e.t_end ? 'jusqu\'à ' + hm(e.t_end) + ' (' + dur(e.t_end - e.t) + ')' : 'en cours')
     : e.type === 'sei' ? esc(SIDE_TXT[e.kind] || 'sein') + ' · ' + (e.t_end ? durM(Math.round((e.t_end - e.t) / 60000)) : 'en cours')
     : e.type === 'eau' ? esc(e.ml) + ' ml'
     : e.type === 'tir' ? esc(e.ml) + ' ml' + (e.kind ? ' · ' + esc(SIDE_TXT[e.kind]) : '')
@@ -377,7 +411,8 @@ function render() {
   const ts = today.filter(e => e.type === 'sei'), pp = tc.filter(e => e.kind !== 'caca').length, cc = tc.filter(e => e.kind !== 'pipi').length;
   const st0 = fd === 'sein' ? [[ts.length, 'tétée' + (ts.length > 1 ? 's' : '')], [durM(seiMin(today)), 'au sein'], [pp, 'pipis'], [cc, 'cacas']]
     : fd === 'mixte' ? [[ts.length, 'tétée' + (ts.length > 1 ? 's' : '')], [drunk + ' ml', 'en ' + plural(tb.length, 'biberon')], [pp, 'pipis'], [cc, 'cacas']]
-    : [[drunk + ' ml', 'bus aujourd\'hui'], [tb.length, 'biberons'], [pp, 'pipis'], [cc, 'cacas']];
+    : [[drunk + ' ml', 'au biberon'], [tb.length, 'biberon' + (tb.length > 1 ? 's' : '')], [pp, 'pipis'], [cc, 'cacas']];
+  st0.forEach(r => { if (r[1] === 'pipis' || r[1] === 'cacas') r[1] = r[0] > 1 ? r[1] : r[1].slice(0, -1) });
   [['sMl', 'lMl'], ['sBib', 'lBib'], ['sPipi', 'lPipi'], ['sCaca', 'lCaca']].forEach(([v, l], i) => { $('#' + v).textContent = st0[i][0]; $('#' + l).textContent = st0[i][1] });
   const A = ([k, l]) => `<button class="act a-${k}" data-open="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`, M = ([k, l]) => `<button class="mini a-${k}" data-open="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`;
   const lay = fd === 'sein' ? [[['sei', 'Tétée'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']], [['med', 'Médicament'], ['tir', 'Tire-lait']]]
@@ -435,6 +470,7 @@ function render() {
   if (fs.dataset.mode !== (big ? 'grand' : 'bebe')) { fs.dataset.mode = big ? 'grand' : 'bebe'; fs.innerHTML = fo.map(([v, l]) => `<option value="${v}">${l}</option>`).join('') }
   fs.value = feeding();
   $('#famCode').textContent = S.code || '—';
+  renderMembers();
   if (document.activeElement !== $('#myInit')) $('#myInit').value = S.members[S.user && S.user.id] || '';
 }
 function remState(r) {
@@ -481,6 +517,10 @@ function checkAlerts() {
     if ((d === today && r.at > Date.now()) || d === tom)
       out.push(`<div class="alert"><span>Rendez-vous ${d === today ? 'aujourd\'hui' : 'demain'} : ${esc(rdvName(r))} à ${hm(r.at)}</span><button data-tab="rdv">Voir</button></div>`);
   }
+  // Pas de sauvegarde automatique avec l'hébergement actuel : rappel d'en garder une copie tous les 30 jours.
+  const bk = +localStorage.getItem('backupAt') || 0;
+  if (!bk) localStorage.setItem('backupAt', String(Date.now()));
+  else if (Date.now() - bk > 30 * 864e5) out.push(`<div class="alert stack"><span>Pensez à garder une copie de vos données sur votre téléphone : rien n'est sauvegardé automatiquement.</span><span class="abtn"><button class="ghost" data-backlater>Plus tard</button><button data-backup>Télécharger</button></span></div>`);
   $('#alerts').innerHTML = out.join('');
 }
 
@@ -939,6 +979,76 @@ function ficheText() {
 }
 $('#editFiche').onclick = openFiche;
 $('#addVac').onclick = () => openVac(null);
+/* ---------- Résumé pour le pédiatre : 7, 14 ou 28 derniers jours, à montrer ou à enregistrer en PDF ---------- */
+let resDays = 14;
+async function openResume() {
+  $('#resume').hidden = false; document.documentElement.classList.add('resopen');
+  $('#resDays').querySelectorAll('[data-days]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.days === resDays)));
+  $('#resDoc').innerHTML = '<p class="note">Préparation du résumé…</p>';
+  const from = startOf(1 - resDays), to = startOf(1);
+  const [ev, gr, va, qs] = await Promise.all([
+    sb.from('events').select('*').eq('baby_id', S.bid).gte('t', from.toISOString()).lt('t', to.toISOString()).order('t'),
+    sb.from('growth').select('*').eq('baby_id', S.bid).order('measured_on'),
+    sb.from('vaccines').select('*').eq('baby_id', S.bid).order('given_on'),
+    sb.from('questions').select('*').eq('baby_id', S.bid).order('created_at')]);
+  if (ev.error) { $('#resDoc').innerHTML = '<p class="note">Résumé impossible à préparer : ' + esc(frErr(ev.error)) + '</p>'; return }
+  $('#resDoc').innerHTML = resumeHtml(ev.data.map(rowToEv), gr.data || [], va.data || [], qs.data || [], from, to);
+}
+function resumeHtml(list, growth, vac, qs, from, to) {
+  const p = S.profile, name = [S.settings.name, p.lastName].filter(Boolean).join(' ') || 'Bébé';
+  const ofType = (...t) => list.filter(e => t.includes(e.type));
+  const b0 = p.birthDate ? new Date(p.birthDate + 'T00:00') : null, start = b0 && b0 > from ? b0 : new Date(from);
+  const days = []; for (let d = new Date(start); d < to; d.setDate(d.getDate() + 1)) days.push(key(d));
+  const sum = (a, f) => a.reduce((s, e) => s + (+f(e) || 0), 0);
+  const slpMin = l => Math.round(sum(l.filter(e => e.type === 'slp'), e => Math.max(0, (e.t_end || Math.min(Date.now(), e.t + 16 * 3600e3)) - e.t)) / 60000);
+  const per = days.map(k => { const l = list.filter(e => key(new Date(e.t)) === k), c = l.filter(e => e.type === 'cou');
+    return { k, ml: sum(l.filter(e => e.type === 'bib'), e => e.ml), bib: l.filter(e => e.type === 'bib').length, sei: l.filter(e => e.type === 'sei').length,
+      slp: slpMin(l), pipi: c.filter(e => e.kind !== 'caca').length, caca: c.filter(e => e.kind !== 'pipi').length, n: l.length } });
+  const used = per.filter(d => d.n), avg = f => used.length ? sum(used, f) / used.length : 0;
+  const has = { bib: ofType('bib').length > 0, sei: ofType('sei').length > 0, slp: ofType('slp').length > 0 };
+  const dlab = k => new Date(k + 'T12:00').toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'numeric' });
+  const cols = [['Jour', d => dlab(d.k)], ...(has.bib ? [['Lait', d => d.ml ? d.ml + ' ml' : '—'], ['Biberons', d => d.bib || '—']] : []), ...(has.sei ? [['Tétées', d => d.sei || '—']] : []),
+    ...(has.slp ? [['Sommeil', d => d.slp ? durM(d.slp) : '—']] : []), ['Pipis', d => d.pipi || '—'], ['Cacas', d => d.caca || '—']];
+  const avgRow = { k: '', ml: Math.round(avg(d => d.ml)), bib: Math.round(avg(d => d.bib) * 10) / 10, sei: Math.round(avg(d => d.sei) * 10) / 10, slp: Math.round(avg(d => d.slp)), pipi: Math.round(avg(d => d.pipi) * 10) / 10, caca: Math.round(avg(d => d.caca) * 10) / 10 };
+  const fmtAvg = (l, f) => l === 'Jour' ? 'Moyenne' : String(f(avgRow)).replace('.', ',');
+  const table = used.length ? `<table><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${[...per].reverse().map(d => `<tr${d.n ? '' : ' class="nodata"'}>${cols.map(c => `<td>${esc(String(c[1](d)))}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr>${cols.map(c => `<td>${esc(fmtAvg(c[0], c[1]))}</td>`).join('')}</tr></tfoot></table>` : '<p>Rien n\'a été noté pendant cette période.</p>';
+  // Points d'attention
+  const spit = ofType('bib').filter(e => e.spit), vom = spit.filter(e => e.spit === 'vom').length;
+  const stools = ofType('cou').filter(e => e.color && STOOL[e.color]), colors = Object.keys(STOOL).map(c => [c, stools.filter(e => e.color === c).length]).filter(x => x[1]);
+  const temps = ofType('tmp'), fevers = temps.filter(e => +e.c >= FEVER), tmax = temps.length ? Math.max(...temps.map(e => +e.c)) : null;
+  const meds = {}; ofType('med').forEach(e => { const k = (e.name || 'Médicament').trim(); (meds[k] = meds[k] || []).push(e) });
+  const when = t => new Date(t).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' }) + ' ' + hm(t);
+  const att = [
+    tmax != null && `Température la plus haute : <b>${esc(fmtT(tmax))}</b>${fevers.length ? ` · fièvre (≥ ${FEVER} °C) notée ${fevers.length} fois : ${fevers.slice(-6).map(e => esc(when(e.t) + ' ' + fmtT(e.c))).join(', ')}` : ''}`,
+    spit.length && `Régurgitations ou vomissements après un biberon : ${spit.length - vom} régurgitation${spit.length - vom > 1 ? 's' : ''}, ${vom} vomissement${vom > 1 ? 's' : ''}`,
+    colors.length && `Couleur des selles notée : ${colors.map(([c, n]) => esc(STOOL[c].l.toLowerCase()) + ' (' + n + ')').join(', ')}${colors.some(x => x[0] === 'pale') ? ' · <b>selles pâles notées</b>' : ''}`,
+  ].filter(Boolean);
+  const medL = Object.entries(meds).map(([n, l]) => `<li><b>${esc(n)}</b> : ${l.length} prise${l.length > 1 ? 's' : ''}${l[l.length - 1].dose ? ', dernière dose ' + esc(l[l.length - 1].dose) : ''} · du ${esc(when(l[0].t))} au ${esc(when(l[l.length - 1].t))}</li>`);
+  const vits = {}; ofType('vit').forEach(e => { const k = e.name || 'Vitamine'; vits[k] = (vits[k] || 0) + 1 });
+  Object.entries(vits).forEach(([n, c]) => medL.push(`<li><b>${esc(n)}</b> : ${c} prise${c > 1 ? 's' : ''} sur ${resDays} jours</li>`));
+  // Croissance : naissance + 5 dernières mesures
+  const sd = d => new Date(d + 'T12:00').toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: '2-digit' });
+  const g = growth.slice(-5).map(r => `<tr><td>${esc(sd(r.measured_on))}</td><td>${r.weight_g != null ? esc(GM.weight.u(r.weight_g)) : '—'}</td><td>${r.length_cm != null ? esc(GM.length.u(r.length_cm)) : '—'}</td><td>${r.head_cm != null ? esc(GM.head.u(r.head_cm)) : '—'}</td></tr>`);
+  if (p.birthDate && (p.weight || p.length || p.head) && !growth.some(r => r.measured_on === p.birthDate)) g.unshift(`<tr><td>${esc(sd(p.birthDate))} (naiss.)</td><td>${p.weight ? esc(GM.weight.u(+p.weight)) : '—'}</td><td>${p.length ? esc(GM.length.u(+p.length)) : '—'}</td><td>${p.head ? esc(GM.head.u(+p.head)) : '—'}</td></tr>`);
+  const facts = ficheFacts().filter(f => ['Groupe sanguin', 'Allergies', 'Traitements en cours', 'Alimentation', 'Terme prévu'].includes(f.l));
+  const vacIn = vac.filter(v => Date.parse(v.given_on + 'T12:00') >= from - 0 && Date.parse(v.given_on + 'T12:00') < to);
+  const openQ = qs.filter(q => !q.done);
+  const sec = (t, body) => body ? `<section><h3>${t}</h3>${body}</section>` : '';
+  return `<header><div><h2>${esc(name)}</h2><p>${p.birthDate ? 'Né' + (p.sex === 'F' ? 'e' : '') + ' le ' + esc(longD(p.birthDate)) + ' · ' + esc(ageText(p)) : ''}${corrText(p) ? ' · âge corrigé : ' + esc(corrText(p)) : ''}</p></div>
+    <p class="per">Résumé du ${esc(longD(days[0]))} au ${esc(longD(days[days.length - 1]))}<br><small>Préparé avec Nubi le ${esc(new Date().toLocaleDateString('fr-BE'))}</small></p></header>
+  ${sec('À savoir', facts.length ? `<ul class="kv">${facts.map(f => `<li><small>${esc(f.l)}</small>${esc(f.v).replace(/\n/g, ' · ')}</li>`).join('')}</ul>` : '')}
+  ${sec('Points d\'attention', att.length ? `<ul>${att.map(x => `<li>${x}</li>`).join('')}</ul>` : '<p>Pas de fièvre, de vomissement ni de selles pâles notés.</p>')}
+  ${sec('Questions à poser', openQ.length ? `<ul class="qlist">${openQ.map(q => `<li>${esc(q.text)}</li>`).join('')}</ul>` : '')}
+  ${sec('Jour par jour', table)}
+  ${sec('Médicaments et vitamines', medL.length ? `<ul>${medL.join('')}</ul>` : '<p>Aucun noté pendant cette période.</p>')}
+  ${sec('Croissance', g.length ? `<table><thead><tr><th>Date</th><th>Poids</th><th>Taille</th><th>Crâne</th></tr></thead><tbody>${g.join('')}</tbody></table>` : '<p>Aucune mesure notée.</p>')}
+  ${sec('Vaccins', vac.length ? `<ul>${vac.map(v => `<li>${esc(longD(v.given_on))} : <b>${esc(v.name)}</b>${v.dose ? ' · ' + esc(v.dose) : ''}${vacIn.includes(v) ? ' <small>(pendant la période)</small>' : ''}</li>`).join('')}</ul>` : '<p>Aucun vaccin noté.</p>')}
+  <p class="disc">Informations notées par les parents dans l'app Nubi. Ce résumé ne remplace pas le carnet de santé ni l'avis d'un professionnel.</p>`;
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-resume]')) openResume() });
+$('#resClose').onclick = () => { $('#resume').hidden = true; document.documentElement.classList.remove('resopen') };
+$('#resDays').onclick = e => { const b = e.target.closest('[data-days]'); if (!b) return; resDays = +b.dataset.days; openResume() };
+$('#resPrint').onclick = () => { const t = document.title; document.title = 'Résumé ' + (S.settings.name || 'bébé') + ' ' + key(new Date()); window.print(); setTimeout(() => document.title = t, 1000) };
 $('#copyFiche').onclick = async () => { try { await navigator.clipboard.writeText(ficheText()); toast('Fiche copiée : à coller dans un message pour la nounou ou les grands-parents.') } catch { toast('Copie impossible sur cet appareil') } };
 document.addEventListener('click', e => {
   const w = e.target.closest('[data-vac]'); if (w) { openVac(S.vac.find(x => x.id === w.dataset.vac)); return }
@@ -1274,6 +1384,9 @@ dlg.addEventListener('close', () => {
   }
   if (sheet.dataset.kind === 'delbaby') { if (dlg.returnValue === 'ok') delBaby(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'delacct') { if (dlg.returnValue === 'ok') delAccount(); dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'onb') { dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'newcode') { if (dlg.returnValue === 'ok') newCode().then(ok => ok && toast('Nouveau code : ' + S.code)); dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'rmmem') { if (dlg.returnValue === 'ok') removeMember(sheet.dataset.uid, sheet.get().code); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'consent') {
     if (dlg.returnValue === 'ok') sb.rpc('accept_policy', { p_version: POLICY_VERSION }).then(({ error }) => toast(error ? 'Accord non enregistré, il vous sera redemandé' : 'Merci, c\'est enregistré'));
     dlg.returnValue = ''; return;
@@ -1311,6 +1424,8 @@ document.addEventListener('click', e => {
   const bd = e.target.closest('[data-bdel]'); if (bd) return openDelBaby(bd.dataset.bdel);
   const wk = e.target.closest('[data-wake]'); if (wk) { wake(wk.dataset.wake); return }
   const bo = e.target.closest('[data-binok]'); if (bo) { localStorage.setItem('binOk', bo.dataset.binok); render(); return }
+  if (e.target.closest('[data-backup]')) { $('#exportData').click(); return }
+  if (e.target.closest('[data-backlater]')) { localStorage.setItem('backupAt', String(Date.now() - 23 * 864e5)); render(); return }
   const o = e.target.closest('[data-open]'); if (o) { S.stampOff = o.closest('#vLog,[data-for=log]') ? S.offset : 0; return open(o.dataset.open) }
   const gt = e.target.closest('[data-go]'); if (gt) { const [t, f] = gt.dataset.go.split(':'); if (t === 'log') { S.filter = f || 'all'; if (S.offset) { S.offset = 0; loadEvents() } } if (t === 'charts') S.sub = f || 'gro'; return setTab(t) }
   const fl = e.target.closest('[data-filter]'); if (fl) { S.filter = fl.dataset.filter; render(); return }
@@ -1386,6 +1501,39 @@ $('#kidBtns').onclick = e => {
   S.settings.kidShow = [...on, ...hidden]; saveSettings();
 };
 $('#feeding').onchange = () => { S.settings.feeding = $('#feeding').value; saveSettings() };
+// Membres de la famille : liste, retrait d'une personne arrivée après soi, nouveau code famille.
+function renderMembers() {
+  const seenTxt = t => { if (!t) return ''; const d = Math.floor((Date.now() - new Date(t)) / 864e5); return d < 1 ? 'actif aujourd\'hui' : d < 2 ? 'actif hier' : 'actif il y a ' + (d < 60 ? d + ' jours' : Math.round(d / 30) + ' mois') };
+  const list = S.memberList || [], me = list.find(m => m.user_id === (S.user && S.user.id));
+  const html = list.map(m => {
+    const mine = m === me, canRm = me && !mine && String(m.joined_at) > String(me.joined_at);
+    return `<li><span class="ini">${esc(m.initial || '?')}</span><div><b>${esc(m.initial || 'Sans initiale')}${mine ? ' <small>(vous)</small>' : ''}</b><small>a rejoint le ${esc(shortD(m.joined_at))}${m.last_seen && !mine ? ' · ' + seenTxt(m.last_seen) : ''}</small></div>${canRm ? `<button class="btn ghost" data-rmmem="${esc(m.user_id)}">Retirer</button>` : ''}</li>`;
+  }).join('');
+  if ($('#memList').innerHTML !== html) $('#memList').innerHTML = html;
+}
+async function newCode() {
+  const { data, error } = await sb.rpc('new_family_code');
+  if (error || !data) { toast('Le code n\'a pas pu être changé'); return false }
+  S.code = data; $('#famCode').textContent = data; return true;
+}
+$('#newCode').onclick = () => {
+  sheet.innerHTML = `<h2>Changer le code famille ?</h2><p style="margin:0">L'ancien code ne permettra plus de rejoindre la famille. Les personnes déjà dans la famille gardent leur accès.</p><div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Changer le code</button></div>`;
+  sheet.onclick = null; sheet.oninput = null; sheet.dataset.kind = 'newcode'; sheet.get = () => ({}); showDlg();
+};
+$('#memList').onclick = e => {
+  const b = e.target.closest('[data-rmmem]'); if (!b) return;
+  const m = (S.memberList || []).find(x => x.user_id === b.dataset.rmmem); if (!m) return;
+  sheet.innerHTML = `<h2>Retirer ${esc(m.initial || 'cette personne')} ?</h2><p style="margin:0">Cette personne ne verra plus le suivi et ne recevra plus de rappels. Ce qu'elle a noté reste dans le journal.</p><label class="chk"><input type="checkbox" name="code" checked><span>Changer aussi le code famille, pour qu'elle ne puisse pas revenir</span></label><div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn danger" value="ok">Retirer</button></div>`;
+  sheet.onclick = null; sheet.oninput = null; sheet.dataset.kind = 'rmmem'; sheet.dataset.uid = m.user_id;
+  sheet.get = () => ({ code: sheet.querySelector('[name=code]').checked }); showDlg();
+};
+async function removeMember(uid, alsoCode) {
+  const { error } = await sb.rpc('remove_member', { p_user: uid });
+  if (error) { toast(error.message || 'La personne n\'a pas pu être retirée'); return }
+  const changed = alsoCode ? await newCode() : false;
+  await loadMembers(); renderMembers();
+  toast('Personne retirée' + (changed ? ' · nouveau code : ' + S.code : ''));
+}
 $('#copyCode').onclick = async () => { try { await navigator.clipboard.writeText(S.code); toast('Code copié') } catch { toast('Code : ' + S.code) } };
 
 /* ---------- notifications push ---------- */
@@ -1405,7 +1553,7 @@ async function updateNotifUI() {
 $('#notif').onclick = async () => {
   try {
     const perm = await Notification.requestPermission();
-    if (perm !== 'granted') { toast('Notifications refusées. Réglages iPhone › Notifications › Bébé pour les autoriser.'); return }
+    if (perm !== 'granted') { toast('Notifications refusées. Réglages iPhone › Notifications › Nubi pour les autoriser.'); return }
     const r = await fetch(FN + '?vapid=1', { headers: { apikey: cfg.key } }); const { publicKey } = await r.json();
     const reg = await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(publicKey) });
@@ -1440,7 +1588,7 @@ $('#exportData').onclick = async () => {
     a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
     a.download = 'nubi-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    toast('Fichier téléchargé');
+    toast('Fichier téléchargé'); localStorage.setItem('backupAt', String(Date.now())); render();
   } catch (err) { toast('Téléchargement impossible : ' + frErr(err)) }
   btn.disabled = false;
 };

@@ -1,0 +1,12 @@
+const SP=__dirname;const fs=require('fs');const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:390,height:844}});const ext=[];
+p.on('request',r=>{const u=new URL(r.url());if(!['localhost'].includes(u.hostname))ext.push(u.hostname)});
+await p.route('**/vendor/supabase.js',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(SP+'/fake-supabase.js','utf8')}));
+await p.route('**/sw.js',r=>r.fulfill({status:404,body:''}));
+await p.goto('http://localhost:8772/');await p.waitForTimeout(1500);
+console.log('fonts', await p.evaluate(async()=>{await document.fonts.ready;return [...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family+' '+f.weight).join(', ')}));
+console.log('h1 font', await p.evaluate(()=>getComputedStyle(document.querySelector('#title')).fontFamily));
+console.log('external hosts', [...new Set(ext)]);
+await p.goto('http://localhost:8772/confidentialite.html');await p.waitForTimeout(800);
+console.log('confid fonts', await p.evaluate(async()=>{await document.fonts.ready;return [...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family+' '+f.weight).join(', ')}));
+await b.close()})();

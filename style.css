@@ -158,7 +158,7 @@ textarea{font:16px Nunito,sans-serif;color:var(--ink);background:var(--bg);borde
 .avg{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:480px){.avg{grid-template-columns:repeat(3,minmax(0,1fr))}.avg b{font-size:19px}}
 .gchart{margin-top:18px}.gchart h3{font:700 18px "Baloo 2",sans-serif;margin:0 0 4px}
-.gfig{position:relative;height:220px;touch-action:pan-y}
+.gfig{position:relative;height:220px;touch-action:pan-y;background:var(--bg);box-shadow:0 0 0 10px var(--bg);border-radius:4px}
 .gfig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .gfig .ax{fill:var(--soft);font:12px Nunito,sans-serif}
 .gfig .grid{stroke:var(--line);stroke-width:1}
@@ -522,3 +522,46 @@ html:has(#scrApp:not([hidden])),body:has(#scrApp:not([hidden])){height:100%;over
 #kidBtns .chip[aria-pressed=false]{opacity:.65}
 .actions[hidden],.minis[hidden]{display:none!important}
 .mini>svg{flex:none}
+
+/* Membres de la famille */
+.mems{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.mems li{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:8px 10px}
+.mems li>div{flex:1;min-width:0;display:grid}.mems small{opacity:.75;font-size:13px}.mems b small{font-weight:600}
+.mems .ini{width:36px;height:36px;border-radius:50%;background:var(--teal);display:grid;place-items:center;font:700 16px "Baloo 2",sans-serif;flex:none}
+.mems .btn{min-height:40px;padding:0 12px}
+/* Résumé pour le pédiatre */
+.resbtn{margin-top:12px;width:100%}
+.resume{position:fixed;inset:0;z-index:8;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.resume[hidden]{display:none}
+.rbar{position:sticky;top:0;z-index:1;display:flex;gap:10px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:var(--bg);border-bottom:1px solid var(--line)}
+.rbar .chips{flex:1;gap:6px}.rbar .chip{min-height:40px;font-size:14px;padding:0 4px}.rbar .btn{min-height:44px}
+.rdoc{max-width:760px;margin:0 auto;padding:16px 16px calc(40px + env(safe-area-inset-bottom));color:var(--ink)}
+.rdoc header{background:none;color:inherit;padding:0 0 10px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px;border-bottom:2px solid var(--deep);padding-bottom:10px}
+.rdoc h2{font-size:28px}.rdoc header p{margin:2px 0 0}.rdoc .per{font-weight:700}.rdoc .per small{font-weight:400;opacity:.75}
+.rdoc h3{font:700 18px "Baloo 2",sans-serif;margin:18px 0 6px}
+.rdoc ul{margin:0;padding-left:20px}.rdoc li{margin:3px 0}
+.rdoc .kv{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 16px}.rdoc .kv small{display:block;opacity:.7;font-size:12px}
+.rdoc table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.rdoc th,.rdoc td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.rdoc th:first-child,.rdoc td:first-child{text-align:left}
+.rdoc th{font-size:12px;opacity:.75;font-weight:700}.rdoc tfoot td{font-weight:800;border-top:2px solid var(--line);border-bottom:0}
+.rdoc tr.nodata td{opacity:.45}
+.rdoc section{overflow-x:auto}
+.rdoc .disc{font-size:12px;opacity:.7;margin-top:22px}
+.resopen,.resopen body{overflow:hidden}
+@media print{
+ html,body{background:#fff!important;overflow:visible!important;height:auto!important}
+ body>*:not(#resume){display:none!important}
+ .resume{position:static;overflow:visible;background:#fff}
+ .rbar{display:none}
+ .rdoc{max-width:none;padding:0;color:#000;font-size:12px}
+ .rdoc section{break-inside:avoid;overflow:visible}
+ .rdoc th,.rdoc td{border-color:#ccc}
+ #sky{display:none!important}
+}
+
+/* Premier lancement */
+.onb-dots{display:flex;gap:6px;justify-content:center}.onb-dots span{width:8px;height:8px;border-radius:50%;background:var(--line)}.onb-dots .on{background:var(--deep);width:22px;border-radius:4px}
+
+.alert .abtn{display:flex;gap:6px;flex:none}.alert button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px currentColor}
+.alert.stack{flex-wrap:wrap}.alert.stack>span:first-child{flex:1 1 100%}.alert.stack .abtn{margin-left:auto}

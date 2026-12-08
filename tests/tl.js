@@ -1,0 +1,20 @@
+const SP=__dirname;
+require(SP+'/tf.js')(async p=>{
+  const acts=()=>p.evaluate(()=>[...document.querySelectorAll('#babyMinis .mini')].map(b=>b.textContent.trim()).join(','));
+  console.log('bib minis', await acts());
+  await p.click('#vHome .gear'); await p.selectOption('#feeding','mixte'); await p.waitForTimeout(200); await p.click('.back');
+  console.log('mixte minis', await acts());
+  await p.click('#babyMinis [data-open=tir]'); await p.click('[data-ml="120"]'); await p.click('[data-side=g]'); await p.click('#sheet [value=ok]'); await p.waitForTimeout(400);
+  await p.screenshot({path:SP+'/tl-home.png'});
+  console.log('home log top', await p.evaluate(()=>document.querySelector('#homeLog li .d').textContent));
+  await p.click('#babyMinis [data-open=tir]'); await p.waitForTimeout(150);
+  console.log('prefill', await p.evaluate(()=>document.querySelector('#tml').textContent+' '+document.querySelector('[data-side][aria-pressed=true]').textContent));
+  await p.screenshot({path:SP+'/tl-dlg.png'}); await p.click('#sheet [value=cancel]');
+  await p.click('.tabbar [data-tab=log]'); await p.waitForTimeout(200);
+  console.log('filters', await p.evaluate(()=>[...document.querySelectorAll('#filters button')].map(b=>b.textContent).join(',')), '|', await p.evaluate(()=>document.querySelector('#dStats').innerText.replace(/\n/g,' | ')));
+  await p.click('[data-filter=tir]'); console.log('rows', await p.locator('#log li').count());
+  await p.click('.tabbar [data-tab=charts]'); await p.click('[data-sub=week]'); await p.waitForTimeout(400);
+  console.log('week', await p.evaluate(()=>[...document.querySelectorAll('#wkCharts h3')].map(h=>h.textContent).join(',')));
+  await p.click('.tabbar [data-tab=home]'); await p.click('#vHome .gear'); await p.selectOption('#feeding','bib'); await p.waitForTimeout(200); await p.click('.back');
+  console.log('bib minis after tir exists', await acts());
+});
