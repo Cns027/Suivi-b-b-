@@ -492,7 +492,7 @@ html:has(#scrApp:not([hidden])),body:has(#scrApp:not([hidden])){height:100%;over
 .cl{fill:light-dark(#fffdf8,rgba(255,255,255,.05));stroke:light-dark(#e6dcc8,rgba(255,255,255,.09));stroke-width:2}
 .cf path{fill:none;stroke:light-dark(#b4a993,rgba(255,255,255,.28));stroke-width:2.2;stroke-linecap:round}
 .cf circle{fill:light-dark(#f2cdc1,rgba(240,170,160,.22))}
-#vHome header{position:relative;z-index:0}
+#vHome header{position:relative;z-index:2}
 .hsky{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
 .hsky .cl{fill:light-dark(rgba(255,255,255,.5),rgba(255,255,255,.06));stroke:none}
 .hsky .cf path{stroke:light-dark(rgba(58,59,47,.35),rgba(255,255,255,.25))}
