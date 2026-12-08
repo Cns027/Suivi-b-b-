@@ -30,6 +30,7 @@ if(window.__creche){const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padS
  for(let i=0;i<5;i++){const d=new Date(m);d.setDate(d.getDate()+i);db.menus.push({family_id:5,day:ymd(d),items:JSON.parse(JSON.stringify(wk[0]))})}
  const p=new Date(m);p.setDate(p.getDate()-7);db.menus.push({family_id:5,day:ymd(p),items:{'diner.plat':{n:'Lasagnes',a:['gluten','lait'],alt:'Riz aux légumes'}}});
 }
+if(window.__newmember)db.members.filter(m=>m.user_id===me).forEach(m=>m.joined_at=new Date().toISOString());
 const FAM=db.family;if(window.__nofam)db.family=[];window.__rpc=[];
 function q(table){let rows=db[table].slice(),op='select',payload=null,single=false;const f=[];
  const api={select(){return api},gte(c,v){f.push(r=>r[c]>=v);return api},lt(c,v){f.push(r=>r[c]<v);return api},eq(c,v){f.push(r=>r[c]==v);return api},lte(c,v){f.push(r=>r[c]<=v);return api},in(c,v){f.push(r=>v.includes(r[c]));return api},order(){return api},range(a,b){f.push(()=>true);api._r=[a,b];return api},

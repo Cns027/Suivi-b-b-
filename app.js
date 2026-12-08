@@ -238,7 +238,8 @@ async function route() {
   show('scrApp'); await loadMembers(); startApp();
   sb.rpc('touch_seen').then(() => { }, () => { }); // dernière activité (durée de conservation des comptes)
   checkConsent();
-  if (S.justCreated) { S.justCreated = false; openOnboarding() }
+  if (S.justCreated) { S.justCreated = false; localStorage.setItem(tutoKey('fam'), 'createur'); openOnboarding() }
+  else maybeTuto('fam', S.fid);
 }
 // Premier lancement après la création de la famille : alimentation, inviter l'autre parent, rappels.
 function openOnboarding() {
@@ -1421,6 +1422,7 @@ dlg.addEventListener('close', () => {
   if (sheet.dataset.kind === 'delacct') { if (dlg.returnValue === 'ok') delAccount(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'onb') { dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'fampick') { dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'tuto') { saveTutoIni(); localStorage.setItem(tutoKey(sheet.dataset.tutoKind), String(Date.now())); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'cmenu') { if (dlg.returnValue === 'ok') { const v = sheet.get(); saveCMenu(v.day, v.items) } dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'ckid') { if (dlg.returnValue === 'ok' || dlg.returnValue === 'del') saveCKid(sheet.get(), dlg.returnValue === 'del'); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'newcreche') { if (dlg.returnValue === 'ok') newCreche(sheet.get().name); dlg.returnValue = ''; return }
@@ -1726,7 +1728,7 @@ async function openCreche(fid) {
   C.week = mondayOf(wd === 6 || wd === 0 ? addD(now, 2) : now);
   C.day = ymd(wd === 6 ? addD(now, 2) : wd === 0 ? addD(now, 1) : now);
   const h = now.getHours() + now.getMinutes() / 60; C.meal = C.meal || (h < 10.5 ? 'collation' : h < 14.5 ? 'diner' : 'gouter');
-  show('scrCreche'); setCTab(C.tab); renderCreche();
+  show('scrCreche'); setCTab(C.tab); renderCreche(); maybeTuto('creche', fid);
   await Promise.all([loadCMenus(), loadCEvents()]); renderCreche();
 }
 async function loadCMenus() {
@@ -1892,7 +1894,7 @@ function renderCSet() {
   <ul class="mems">${mem.map(m => `<li><span class="ini">${esc(m.initial || '?')}</span><div><b>${esc(m.initial || 'Sans initiale')}${m.user_id === me ? ' <small>(vous)</small>' : ''}</b><small>a rejoint le ${esc(shortD(m.joined_at))}</small></div></li>`).join('')}</ul>
   <div class="split" style="margin:0"><button class="btn ghost" data-joinfam>+ Rejoindre une famille</button><button class="btn ghost" data-newfam>+ Créer une famille</button></div>
   <p class="cnote">Version d'essai : le menu de la semaine et les repas enfant par enfant. Les transmissions vers les parents viendront ensuite.</p>
-  <div class="row" style="margin:0">${S.babies.length ? '<button class="btn ghost" data-cback>Retour à mes bébés</button>' : ''}<button class="btn ghost quit" data-leavefam="${f.id}">Quitter l'espace crèche</button><button class="btn ghost" data-logout>Se déconnecter</button></div>`;
+  <div class="row" style="margin:0">${S.babies.length ? '<button class="btn ghost" data-cback>Retour à mes bébés</button>' : ''}<button class="btn ghost" data-tuto-open="creche">Revoir le tutoriel</button><button class="btn ghost quit" data-leavefam="${f.id}">Quitter l'espace crèche</button><button class="btn ghost" data-logout>Se déconnecter</button></div>`;
 }
 function openNewCreche() {
   sheet.innerHTML = `<h2>Créer un espace crèche</h2>
@@ -1942,6 +1944,59 @@ document.addEventListener('click', async e => {
     cFam().code = data; renderCSet(); return toast('Nouveau code du personnel : ' + data);
   }
 });
+
+/* ---------- mini tutoriel : à l'arrivée d'un nouveau membre, et à revoir dans les réglages ---------- */
+const tile = (i, bg) => `<span class="ti" style="background:var(--${bg})"><svg><use href="#i-${i}"/></svg></span>`;
+const TUTO = {
+  fam: [
+    ['Noter en un geste', `<div class="tuto-ill">${tile('bib', 'coral')}${tile('cou', 'sage')}${tile('slp', 'slp')}${tile('vit', 'vit')}</div>`,
+      'Sur « Aujourd\'hui », touchez un bouton : biberon, couche, sommeil… C\'est noté tout de suite, à l\'heure actuelle. Juste après, vous pouvez annuler ou changer l\'heure.'],
+    ['Tout retrouver', `<div class="tuto-ill">${tile('list', 'card')}${tile('chart', 'card')}${tile('rdvt', 'card')}${tile('id', 'card')}</div>`,
+      '<b>Journal</b> : tout ce qui a été noté, jour par jour ; touchez une ligne pour la modifier. <b>Courbes</b> : poids et taille. <b>Agenda</b> : rendez-vous et vaccins. <b>Fiche</b> : les infos santé à montrer au médecin.'],
+    ['À plusieurs, en direct', `<div class="tuto-ill"><span class="ti ini">P</span><span class="ti ini">M</span><span class="ti" style="background:var(--card)"><svg><use href="#i-home"/></svg></span></div>`,
+      'Tout est partagé en direct avec les autres membres de la famille. Votre initiale montre qui a noté quoi dans le journal.', 'ini'],
+    ['Les rappels', `<div class="tuto-ill">${tile('vit', 'vit')}${tile('bib', 'coral')}${tile('rdvt', 'tmp')}</div>`,
+      'Nubi peut vous prévenir pour la vitamine, le prochain repas ou un rendez-vous, même quand l\'app est fermée.', 'notif']],
+  creche: [
+    ['Le menu de la semaine', `<div class="tuto-ill">${tile('list', 'card')}<span class="tuto-tags"><span class="al">Lait</span><span class="al">Poisson</span></span></div>`,
+      'Dans l\'onglet <b>Menu</b>, saisissez une fois le menu de la semaine : collation, dîner et goûter. Pour chaque plat, cochez les allergènes et indiquez le plat de remplacement. « Copier la semaine passée » évite de tout retaper.'],
+    ['Les repas, enfant par enfant', `<div class="tuto-ill">${tile('rep', 'rep')}<span class="tuto-q"><b class="on">Tout</b><b>Bien</b><b>Un peu</b><b>Rien</b></span></div>`,
+      'Dans l\'onglet <b>Repas</b>, choisissez le repas et le plat, puis touchez ce que chaque enfant a mangé. « Tout le monde : tout mangé » remplit tout d\'un coup : il ne reste qu\'à corriger les exceptions, puis à enregistrer.'],
+    ['Les enfants et leurs allergies', `<div class="tuto-ill">${tile('id', 'card')}<span class="tuto-tags"><span class="al">Œuf</span><span class="al">Arachide</span></span></div>`,
+      'Dans l\'onglet <b>Enfants</b>, inscrivez chaque enfant avec ses allergies. À l\'écran Repas, un enfant allergique reçoit automatiquement le plat de remplacement prévu, ou un avertissement s\'il n\'y en a pas.'],
+    ['Le code du personnel', `<div class="tuto-ill"><span class="code" style="font-size:22px">LAPINS</span></div>`,
+      'Donnez-le seulement à vos collègues : avec ce code, on voit tous les enfants inscrits. Vous pouvez le changer à tout moment dans l\'onglet <b>Crèche</b>.']]
+};
+const tutoKey = k => 'tuto:' + k + ':' + (S.user ? S.user.id : '');
+function openTuto(k, i = 0) {
+  const steps = TUTO[k], [title, ill, txt, extra] = steps[i], last = i === steps.length - 1;
+  const dots = `<div class="onb-dots">${steps.map((_, j) => `<span${j === i ? ' class="on"' : ''}></span>`).join('')}</div>`;
+  const more = extra === 'ini' ? `<label class="f" style="margin:0">Votre initiale<input name="tini" maxlength="2" autocapitalize="characters" autocomplete="off" value="${esc((S.members || {})[S.user && S.user.id] || '')}" placeholder="Ex. P ou M"></label>`
+    : extra === 'notif' ? (isIOS && !standalone() ? '<p class="note" style="margin:0">Sur iPhone, installez d\'abord l\'app : dans Safari, touchez Partager puis « Sur l\'écran d\'accueil ». Vous pourrez ensuite activer les rappels dans Réglages.</p>' : '<button type="button" class="btn ghost" data-onbnotif>Activer les notifications</button>') : '';
+  sheet.innerHTML = `${dots}${ill}<h2>${title}</h2><p style="margin:0">${txt}</p>${more}${last ? `<p class="note" style="margin:0">Vous pourrez revoir ce tutoriel dans ${k === 'creche' ? 'l\'onglet Crèche' : 'Réglages'}.</p>` : ''}
+  <div class="foot">${i ? `<button type="button" class="btn ghost" data-tuto="${i - 1}">Retour</button>` : '<button class="btn ghost" value="cancel" formnovalidate>Passer</button>'}${last ? '<button class="btn" value="ok">C\'est compris</button>' : `<button type="button" class="btn" data-tuto="${i + 1}">Suivant</button>`}</div>`;
+  sheet.oninput = null; sheet.dataset.kind = 'tuto'; sheet.dataset.tutoKind = k; sheet.get = () => ({});
+  sheet.onclick = e => {
+    const st = e.target.closest('[data-tuto]'); if (st) { saveTutoIni(); openTuto(k, +st.dataset.tuto); return }
+    if (e.target.closest('[data-onbnotif]')) $('#notif').click();
+  };
+  showDlg();
+}
+// L'initiale choisie dans le tutoriel est enregistrée pour toutes vos familles.
+async function saveTutoIni() {
+  const inp = sheet.querySelector('[name=tini]'); if (!inp) return;
+  const v = inp.value.trim().toUpperCase(); if (!v || v === (S.members || {})[S.user.id]) return;
+  const { error } = await sb.from('members').update({ initial: v }).eq('user_id', S.user.id);
+  if (!error) { S.members[S.user.id] = v; (S.allMembers || []).forEach(m => { if (m.user_id === S.user.id) m.initial = v }); renderMembers(); renderFams() }
+}
+// Montré une fois à un nouveau membre (arrivé il y a moins de 3 jours dans cette famille ou cette crèche).
+function maybeTuto(k, fid) {
+  if (localStorage.getItem(tutoKey(k))) return;
+  const m = (S.allMembers || []).find(x => x.user_id === (S.user && S.user.id) && x.family_id === fid);
+  if (!m || Date.now() - new Date(m.joined_at) > 3 * 864e5) { localStorage.setItem(tutoKey(k), 'ancien'); return }
+  const go = setInterval(() => { if (dlg.open) return; clearInterval(go); if (!localStorage.getItem(tutoKey(k))) openTuto(k) }, 500);
+}
+document.addEventListener('click', e => { const t = e.target.closest('[data-tuto-open]'); if (t) openTuto(t.dataset.tutoOpen) });
 
 /* ---------- notifications push ---------- */
 const standalone = () => window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
