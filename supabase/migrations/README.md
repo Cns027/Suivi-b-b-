@@ -44,3 +44,6 @@ Les migrations sont appliquées directement sur le projet Supabase. Les plus ré
   copie la journée de l'enfant à la crèche dans le journal de chaque enfant relié (`rid = 'creche:<enfant>:<jour>:<événement>'`,
   un nouvel envoi remplace la copie). `my_creche_links()` et `parent_transmission(p_baby, p_day)` donnent aux
   parents le nom de la crèche, l'humeur et le mot. La fonction `rappels` prévient les parents une fois par envoi.
+- `creche_accueil_presence` : colonnes `transmissions.arrived_at` et `left_at` (arrivée et départ du jour, notées par
+  le personnel, envoyées aux parents avec la journée ; `parent_transmission` les renvoie). Le groupe et les jours de
+  présence d'un enfant sont dans `babies.profile` (`group`, `days` : 1 = lundi … 5 = vendredi).

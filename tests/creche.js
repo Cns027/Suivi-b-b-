@@ -7,7 +7,8 @@ require(SP+'/tf.js')(async p=>{
   if(/Inès|Noah/.test(bar))throw new Error('les enfants de la crèche ne doivent pas être dans la barre');
   await p.click('#babyBar [data-creche="5"]'); await p.waitForTimeout(600);
   if(await p.$eval('#scrCreche',e=>e.hidden))throw new Error('écran crèche non affiché');
-  // Écran 3 : repas par enfant
+  // Écran 3 : repas par enfant (l'espace s'ouvre sur l'Accueil)
+  await p.click('.ctab [data-ctab=repas]'); await p.waitForTimeout(200);
   await p.click('[data-cmeal=diner]'); await p.click('[data-ccourse=plat]'); await p.waitForTimeout(200);
   console.log('plat', await p.textContent('.cdname'));
   console.log('enfants', await txt(p,'#cRepas .ckid .ktop'));

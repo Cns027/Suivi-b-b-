@@ -1,15 +1,16 @@
-// Crèche : onglet Journée (sieste, change, température, médicament, humeur, mot), envoi aux parents,
+// Crèche : fiche du jour depuis l'Accueil (sieste, change, température, médicament, humeur, mot), envoi aux parents,
 // puis côté parents : carte « À la crèche aujourd'hui », étiquette « crèche » dans le journal, section Crèche de la fiche.
 const SP=__dirname;
 require(SP+'/tf.js')(async p=>{
   await p.evaluate(()=>{for(const k of ['fam','creche'])localStorage.setItem('tuto:'+k+':u1','vu')});
   await p.click('#babyBar [data-creche="5"]'); await p.waitForTimeout(800);
   // repas du dîner notés depuis l'écran Repas (le plat du jour)
+  await p.click('.ctab [data-ctab=repas]'); await p.waitForTimeout(200);
   await p.click('[data-cmeal=diner]').catch(()=>{}); await p.waitForTimeout(200);
   if(await p.isVisible('[data-call]')){await p.click('[data-call]');await p.waitForTimeout(200);await p.click('#cSave');await p.waitForTimeout(600)}
-  await p.click('.ctab [data-ctab=jour]'); await p.waitForTimeout(300);
-  const st=await p.innerText('#cJour'); console.log('statuts', (st.match(/Parents non reliés|Rien noté|À envoyer|Envoyé \d\d:\d\d/g)||[]).join(','));
-  if(!/Rien noté|À envoyer/.test(st)||!/Parents non reliés/.test(st))throw new Error('statuts de départ');
+  await p.click('.ctab [data-ctab=accueil]'); await p.waitForTimeout(300);
+  const st=await p.innerText('#cAccueil'); console.log('statuts', (st.match(/Parents non reliés|Rien noté|À envoyer|Envoyé \d\d:\d\d/g)||[]).join(','));
+  if(!/À envoyer/.test(st))throw new Error('statuts de départ');
   await p.click('[data-jkid="c5"]'); await p.waitForTimeout(300);
   if(!/Eli · aujourd'hui/.test(await p.textContent('#sheet h2')))throw new Error('fiche du jour');
   await p.click('#sheet [data-jslp]'); await p.waitForTimeout(400);
@@ -33,7 +34,7 @@ require(SP+'/tf.js')(async p=>{
   if(tr.mood!=='joyeux'||!tr.note)throw new Error('humeur/mot non enregistrés');
   const copies=await p.evaluate(()=>window.__db.events.filter(e=>e.baby_id==='b1'&&String(e.rid||'').startsWith('creche:')).map(e=>e.type).join(','));
   console.log('copies', copies); if(!/slp/.test(copies)||!/med/.test(copies)||!/tmp/.test(copies))throw new Error('copie dans le journal');
-  const st2=await p.innerText('#cJour'); if(!/Envoyé \d\d:\d\d/.test(st2))throw new Error('statut envoyé');
+  const st2=await p.innerText('#cAccueil'); if(!/Envoyé \d\d:\d\d/.test(st2))throw new Error('statut envoyé');
   await p.screenshot({path:SP+'/jour-liste.png'});
   // code parents dans la fiche de l'enfant
   await p.click('.ctab [data-ctab=kids]'); await p.waitForTimeout(300);

@@ -1723,7 +1723,7 @@ const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); retu
 const mondayOf = d => { const x = new Date(d); x.setHours(12, 0, 0, 0); return addD(x, -((x.getDay() + 6) % 7)) };
 const fDay = (d, o) => new Date(d).toLocaleDateString('fr-BE', o);
 const alTags = a => (a || []).map(k => `<span class="al">${esc(ALN[k] || k)}</span>`).join('');
-const C = { fid: null, tab: 'repas', week: null, day: null, menus: {}, evs: [], jevs: [], trans: {}, links: {}, meal: null, course: {}, pend: {} };
+const C = { fid: null, tab: 'accueil', grp: '', sel: new Set(), selMode: false, couPick: false, week: null, day: null, menus: {}, evs: [], jevs: [], trans: {}, links: {}, meal: null, course: {}, pend: {} };
 const cFam = () => S.creches.find(c => c.id === C.fid);
 const cKids = () => S.ckids.filter(k => k.family_id === C.fid).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr'));
 async function openCreche(fid) {
@@ -1748,7 +1748,7 @@ async function loadCEvents() {
   // Journée de chaque enfant : repas du menu, puis siestes, changes, température, médicaments ; humeur, mot et liens parents.
   const [ev, tr, ln] = await Promise.all([
     sb.from('events').select('id,baby_id,type,rid,qty,name,kind,t,t_end,c,dose,created_at').in('baby_id', ids).gte('t', d0.toISOString()).lt('t', addD(d0, 1).toISOString()),
-    sb.from('transmissions').select('creche_baby,day,mood,note,updated_at,sent_at').in('creche_baby', ids).eq('day', ymd(d0)),
+    sb.from('transmissions').select('creche_baby,day,mood,note,updated_at,sent_at,arrived_at,left_at').in('creche_baby', ids).eq('day', ymd(d0)),
     sb.from('creche_links').select('creche_baby').in('creche_baby', ids)]);
   if (!ev.error) { const all = ev.data || [], menu = e => String(e.rid || '').startsWith('menu:'); C.evs = all.filter(e => e.type === 'rep' && menu(e)); C.jevs = all.filter(e => !menu(e)) }
   if (!tr.error) C.trans = Object.fromEntries((tr.data || []).map(t => [t.creche_baby, t]));
@@ -1765,7 +1765,7 @@ function renderCreche() {
   $('#cName').textContent = f.name || 'Crèche';
   $('#cDate').textContent = fDay(new Date(), { weekday: 'long', day: 'numeric', month: 'long' });
   $('#cBack').hidden = !S.babies.length;
-  if (C.tab === 'repas') renderCRepas(); else if (C.tab === 'menu') renderCMenu(); else if (C.tab === 'jour') renderCJour(); else if (C.tab === 'kids') renderCKids(); else renderCSet();
+  if (C.tab === 'repas') renderCRepas(); else if (C.tab === 'menu') renderCMenu(); else if (C.tab === 'accueil') renderCAccueil(); else if (C.tab === 'kids') renderCKids(); else renderCSet();
 }
 // Plat servi à un enfant : le plat de remplacement s'il est allergique à un ingrédient du plat.
 function served(kid, dish) {
@@ -1773,7 +1773,7 @@ function served(kid, dish) {
   return { bad, name: bad.length ? (dish.alt || '') : dish.n };
 }
 function renderCRepas() {
-  const today = ymd(new Date()), items = C.menus[today] || {}, kids = cKids();
+  const today = ymd(new Date()), items = C.menus[today] || {}, kids = cKidsG();
   const [mk, ml, , courses] = CMEALS.find(m => m[0] === C.meal);
   const ck = C.course[mk] && courses.some(c => c[0] === C.course[mk]) ? C.course[mk] : courses[courses.length > 1 ? 1 : 0][0];
   const slot = mk + '.' + ck, dish = items[slot] || {}, cl = courses.find(c => c[0] === ck)[1];
@@ -1781,6 +1781,7 @@ function renderCRepas() {
   const npend = Object.keys(C.pend).length;
   let h = `<div class="ch2">${esc(ml)} · ${esc(fDay(new Date(), { weekday: 'long', day: 'numeric' }))}</div>
   <div class="cmeals" role="group" aria-label="Repas">${CMEALS.map(([k, l]) => `<button type="button" class="chip" data-cmeal="${k}" aria-pressed="${k === mk}">${l}</button>`).join('')}</div>`;
+  h += grpChips();
   if (courses.length > 1) h += `<div class="cseg" role="group" aria-label="Plat">${courses.map(([k, l]) => `<button type="button" data-ccourse="${k}" aria-pressed="${k === ck}">${l}</button>`).join('')}</div>`;
   if (!kids.length) h += `<p class="cnote">Aucun enfant inscrit pour l'instant. Ajoutez-les dans l'onglet « Enfants », avec leurs allergies.</p>`;
   else if (!dish.n) h += `<p class="cnote">Pas de ${esc(cl.toLowerCase())} au menu d'aujourd'hui. Ajoutez-le dans l'onglet « Menu ».</p><button class="btn ghost" data-ctab="menu">Ouvrir le menu</button>`;
@@ -1862,7 +1863,7 @@ async function copyCWeek() {
 }
 function renderCKids() {
   const kids = cKids();
-  $('#cKids').innerHTML = `<div class="ch2">Enfants inscrits</div><div class="cklist" style="display:grid;gap:8px">${kids.map(k => `<div class="ckid"><span class="av">${esc((k.name || '?')[0].toUpperCase())}</span><div><b>${esc(k.name || 'Enfant')}${alTags((k.profile || {}).allergens)}</b><small>${esc(ageText(k.profile || {}) || 'Date de naissance non renseignée')}</small></div><button class="btn ghost sm" data-ckid="${esc(k.id)}">Modifier</button></div>`).join('') || '<p class="cnote">Aucun enfant pour l\'instant.</p>'}</div>
+  $('#cKids').innerHTML = `<div class="ch2">Enfants inscrits</div><div class="cklist" style="display:grid;gap:8px">${kids.map(k => `<div class="ckid"><span class="av">${esc((k.name || '?')[0].toUpperCase())}</span><div><b>${esc(k.name || 'Enfant')}${alTags((k.profile || {}).allergens)}</b><small>${esc(ageText(k.profile || {}) || 'Date de naissance non renseignée')}${(k.profile || {}).group ? ' · ' + esc(k.profile.group) : ''}</small></div><button class="btn ghost sm" data-ckid="${esc(k.id)}">Modifier</button></div>`).join('') || '<p class="cnote">Aucun enfant pour l\'instant.</p>'}</div>
   <button class="btn" data-ckid="">+ Ajouter un enfant</button>
   <p class="cnote">Indiquez les allergies de chaque enfant : l'écran « Repas » montre alors le plat de remplacement prévu dans le menu.</p>`;
 }
@@ -1871,15 +1872,24 @@ function openCKid(id) {
   sheet.innerHTML = `<h2>${k ? esc(k.name || 'Enfant') : 'Ajouter un enfant'}</h2>
   <div class="split"><label class="f">Prénom<input name="kname" required maxlength="50" autocomplete="off" value="${esc((k && k.name) || '')}"></label><label class="f">Date de naissance<input type="date" name="kbirth" value="${esc(p.birthDate || '')}"></label></div>
   <label class="f" style="margin-bottom:4px">Allergies</label><div class="alchips">${ALLERG.map(([v, t]) => `<button type="button" class="chip" data-al="${v}" aria-pressed="${a.includes(v)}">${t}</button>`).join('')}</div>
+  <label class="f" style="margin-bottom:4px">Groupe <small style="font-weight:600;opacity:.7">(facultatif)</small></label>
+  <div class="alchips">${cGroups().map(g => `<button type="button" class="chip" data-kgrp="${esc(g)}" aria-pressed="${p.group === g}">${esc(g)}</button>`).join('')}<input name="kgnew" maxlength="30" autocomplete="off" placeholder="${cGroups().length ? 'ou nouveau groupe' : 'Ex. Bébés, Moyens'}" aria-label="Nouveau groupe" class="kgnew"></div>
+  <label class="f" style="margin-bottom:4px">Jours de présence</label>
+  <div class="alchips">${WDS.map(([d, l]) => `<button type="button" class="chip" data-kwd="${d}" aria-pressed="${(p.days || []).includes(d)}">${l}</button>`).join('')}</div>
+  <p class="note" style="margin:-4px 0 0">Aucun jour choisi : attendu·e tous les jours.</p>
   ${k ? `<div class="jblk"><b>Code parents</b><p class="note" style="margin:0">À donner aux parents de ${esc(k.name || 'cet enfant')} seulement : ils le saisissent dans leur app (fiche de leur enfant › Crèche) pour recevoir la journée. Ils ne voient que leur enfant.</p><div id="pcode"><p class="note" style="margin:0">Chargement…</p></div></div>` : ''}
   <div class="foot">${k ? '<button class="btn ghost quit" value="del" formnovalidate>Retirer</button>' : ''}<button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
-  sheet.oninput = null;
-  sheet.onclick = async e => { const c = e.target.closest('[data-al]'); if (c) { c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') !== 'true'); return } if (k) await pcodeClick(e, k.id) };
+  sheet.oninput = e => { if (e.target.name === 'kgnew' && e.target.value.trim()) sheet.querySelectorAll('[data-kgrp]').forEach(b => b.setAttribute('aria-pressed', 'false')) };
+  sheet.onclick = async e => {
+    const c = e.target.closest('[data-al], [data-kwd]'); if (c) { c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') !== 'true'); return }
+    const g = e.target.closest('[data-kgrp]'); if (g) { const on = g.getAttribute('aria-pressed') !== 'true'; sheet.querySelectorAll('[data-kgrp]').forEach(b => b.setAttribute('aria-pressed', String(on && b === g))); if (on) sheet.querySelector('[name=kgnew]').value = ''; return }
+    if (k) await pcodeClick(e, k.id);
+  };
   sheet.dataset.kind = 'ckid';
-  sheet.get = () => { const f = new FormData(sheet); return { id, name: String(f.get('kname') || '').trim(), birth: String(f.get('kbirth') || ''), allergens: [...sheet.querySelectorAll('[data-al][aria-pressed=true]')].map(b => b.dataset.al) } };
+  sheet.get = () => { const f = new FormData(sheet); return { id, name: String(f.get('kname') || '').trim(), birth: String(f.get('kbirth') || ''), allergens: [...sheet.querySelectorAll('[data-al][aria-pressed=true]')].map(b => b.dataset.al), group: String(f.get('kgnew') || '').trim() || (sheet.querySelector('[data-kgrp][aria-pressed=true]') || { dataset: {} }).dataset.kgrp || null, days: [...sheet.querySelectorAll('[data-kwd][aria-pressed=true]')].map(b => +b.dataset.kwd) } };
   showDlg(); if (k) loadPCode(k.id);
 }
-async function saveCKid({ id, name, birth, allergens }, del) {
+async function saveCKid({ id, name, birth, allergens, group, days }, del) {
   const k = S.ckids.find(x => x.id === id);
   if (del) {
     if (!k) return;
@@ -1889,6 +1899,8 @@ async function saveCKid({ id, name, birth, allergens }, del) {
   }
   if (!name) return;
   const profile = { ...((k && k.profile) || {}), allergens }; if (birth) profile.birthDate = birth; else delete profile.birthDate;
+  if (group) profile.group = group.slice(0, 30); else delete profile.group;
+  if (days && days.length) profile.days = days; else delete profile.days;
   const r = k ? await sb.from('babies').update({ name, profile }).eq('id', id).select().single()
     : await sb.from('babies').insert({ name, profile, family_id: C.fid, settings: { interval: 0, reminders: [], stage: 'grand' }, sort: cKids().length }).select().single();
   if (r.error) return toast('Non enregistré : ' + frErr(r.error));
@@ -1920,7 +1932,7 @@ const kidEv = id => (C.jevs || []).filter(e => e.baby_id === id).sort((a, b) => 
 const kidMeals = id => C.evs.filter(e => e.baby_id === id).sort((a, b) => String(a.rid).localeCompare(String(b.rid)));
 function kidState(k) {
   const ev = kidEv(k.id), meals = kidMeals(k.id), tr = C.trans[k.id] || {}, nl = C.links[k.id] || 0;
-  const has = ev.length || meals.length || tr.mood || tr.note;
+  const has = ev.length || meals.length || tr.mood || tr.note || tr.arrived_at || tr.left_at;
   const last = Math.max(0, ...[tr.updated_at, ...ev.map(e => e.created_at), ...meals.map(e => e.created_at)].filter(Boolean).map(Date.parse));
   const st = !nl ? ['none', 'Parents non reliés'] : tr.sent_at && !(last > Date.parse(tr.sent_at) + 1000) ? ['ok', 'Envoyé ' + hm(tr.sent_at)]
     : tr.sent_at ? ['todo', 'Modifié · à renvoyer'] : has ? ['todo', 'À envoyer'] : ['idle', 'Rien noté'];
@@ -1936,20 +1948,83 @@ function kidChips(s) {
   if (s.tr.note) c.push('Mot ✓');
   return c;
 }
-function renderCJour() {
-  const kids = cKids();
-  const ready = kids.filter(k => { const s = kidState(k); return s.nl && s.has && s.st[0] === 'todo' });
-  let h = `<div class="ch2">Journée · transmissions</div>`;
-  if (!kids.length) h += `<p class="cnote">Aucun enfant inscrit pour l'instant. Ajoutez-les dans l'onglet « Enfants ».</p>`;
-  else h += `<p class="note" style="margin:0">Touchez un enfant pour noter sieste, changes, température, médicaments, humeur et un mot. Les repas viennent de l'écran « Repas ».</p>` + kids.map(k => {
-    const s = kidState(k), plat = s.meals.find(e => /diner\.plat$/.test(e.rid)) || s.meals.find(e => e.kind === 'diner');
-    const line = plat ? 'Dîner : ' + (QTYW[plat.qty] || 'noté') : s.meals.length ? plural(s.meals.length, 'repas') + ' noté' + (s.meals.length > 1 ? 's' : '') : 'Repas pas encore notés';
-    const chips = kidChips(s);
-    return `<button type="button" class="jkid" data-jkid="${esc(k.id)}"><span class="jt"><span class="av">${esc((k.name || '?')[0].toUpperCase())}</span><span class="jn"><b>${esc(k.name || 'Enfant')}${alTags((k.profile || {}).allergens)}</b><small>${esc(line)}</small></span><span class="jst ${s.st[0]}">${esc(s.st[1])}</span></span>${chips.length ? `<span class="jchips">${chips.map(c => `<span>${esc(c)}</span>`).join('')}</span>` : ''}</button>`;
-  }).join('');
-  if (ready.length) h += `<button class="btn csave" data-jsendall>Envoyer ${ready.length > 1 ? 'les ' + ready.length + ' transmissions prêtes' : 'la transmission prête'}</button>`;
-  else if (kids.length && kids.every(k => !C.links[k.id])) h += `<p class="cnote">Pour envoyer la journée aux parents, donnez-leur le code parents de leur enfant (onglet « Enfants », touchez l'enfant).</p>`;
-  $('#cJour').innerHTML = h;
+// Accueil du groupe : présence, sieste, gestes groupés et envoi de fin de journée (remplace l'ancien onglet Journée).
+const WD = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const WDS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mer'], [4, 'Jeu'], [5, 'Ven']];
+const cGroups = () => [...new Set(cKids().map(k => (k.profile || {}).group).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+const cKidsG = () => { const g = C.grp; return g && cGroups().includes(g) ? cKids().filter(k => (k.profile || {}).group === g) : cKids() };
+const expectedToday = k => { const d = (k.profile || {}).days; return !d || !d.length || d.includes(new Date().getDay()) };
+function presence(k, s) {
+  const tr = s.tr, slp = s.ev.find(e => e.type === 'slp' && !e.t_end), fever = s.ev.some(e => e.type === 'tmp' && +e.c >= 38);
+  const arr = tr.arrived_at ? 'Arrivée ' + hm(tr.arrived_at) : 'Arrivée non notée';
+  if (tr.left_at) return { o: 1, dot: '', slp: false, fever, line: arr + ' · départ ' + hm(tr.left_at) };
+  if (tr.arrived_at || s.ev.length || s.meals.length) return { o: 0, dot: fever ? 'warn' : slp ? 'slp' : 'here', slp: !!slp, fever, line: arr + (slp ? ' · sieste depuis ' + hm(slp.t) : '') + (fever ? ' · fièvre' : '') };
+  if (!expectedToday(k)) return { o: 3, dot: '', off: 1, line: 'Pas de présence prévue le ' + WD[new Date().getDay()] };
+  return { o: 2, dot: '', off: 1, line: 'Pas encore là' };
+}
+const grpChips = () => { const gs = cGroups(); if (!gs.length) return ''; const n = g => cKids().filter(k => !g || (k.profile || {}).group === g).length, cur = gs.includes(C.grp) ? C.grp : '';
+  return `<div class="cgrp" role="group" aria-label="Groupe">${['', ...gs].map(g => `<button type="button" class="chip" data-cgrp="${esc(g)}" aria-pressed="${g === cur}">${esc(g || 'Tous')} · ${n(g)}</button>`).join('')}</div>` };
+function renderCAccueil() {
+  const kids = cKidsG().map(k => { const s = kidState(k); return { k, s, p: presence(k, s) } }).sort((a, b) => a.p.o - b.p.o || (a.k.name || '').localeCompare(b.k.name || '', 'fr'));
+  const ready = cKids().filter(k => { const s = kidState(k); return s.nl && s.has && s.st[0] === 'todo' });
+  const here = kids.filter(x => x.p.o === 0);
+  C.sel = new Set([...(C.sel || [])].filter(id => kids.some(x => x.k.id === id)));
+  let h = grpChips();
+  if (!cKids().length) h += `<p class="cnote">Aucun enfant inscrit pour l'instant. Ajoutez-les dans l'onglet « Enfants », avec leurs allergies, leur groupe et leurs jours de présence.</p>`;
+  else {
+    h += `<div class="csum"><div><b>${here.length}</b><small>présent${here.length > 1 ? 's' : ''}</small></div><div><b>${here.filter(x => x.p.slp).length}</b><small>dor${here.filter(x => x.p.slp).length > 1 ? 'ment' : 't'}</small></div><div><b>${kids.filter(x => x.p.fever).length}</b><small>à surveiller</small></div></div>`;
+    h += kids.map(({ k, s, p }) => {
+      const plat = s.meals.find(e => /diner\.plat$/.test(e.rid)) || s.meals.find(e => e.kind === 'diner');
+      const chips = [...(plat ? ['Dîner : ' + (QTYW[plat.qty] || 'noté')] : []), ...kidChips(s).filter(c => !/^Sieste en cours/.test(c))];
+      const on = C.sel.has(k.id), st = s.nl && s.st[0] !== 'idle' ? `<span class="jst ${s.st[0]}">${esc(s.st[1])}</span>` : '';
+      return `<button type="button" class="jkid${p.off ? ' off' : ''}${on ? ' on' : ''}" data-jkid="${esc(k.id)}" aria-pressed="${C.selMode ? on : 'false'}"><span class="jt">${C.selMode ? `<span class="sel">${on ? '✓' : ''}</span>` : ''}<span class="av ${p.dot}">${esc((k.name || '?')[0].toUpperCase())}</span><span class="jn"><b>${esc(k.name || 'Enfant')}${alTags((k.profile || {}).allergens)}</b><small>${esc(p.line)}</small></span>${st}</span>${chips.length ? `<span class="jchips">${chips.map(c => `<span>${esc(c)}</span>`).join('')}</span>` : ''}</button>`;
+    }).join('');
+    h += C.selMode ? '' : `<button class="btn ghost" data-gsel>Sélectionner plusieurs enfants</button>`;
+    if (!C.selMode && ready.length) h += `<button class="btn" data-jsendall>Fin de journée : envoyer ${ready.length > 1 ? 'les ' + ready.length + ' transmissions' : 'la transmission'}</button>`;
+    else if (!C.selMode && cKids().every(k => !C.links[k.id])) h += `<p class="cnote">Pour envoyer la journée aux parents, donnez-leur le code parents de leur enfant (onglet « Enfants », touchez l'enfant).</p>`;
+  }
+  if (C.selMode) {
+    const sel = kids.filter(x => C.sel.has(x.k.id)), allSleep = sel.length && sel.every(x => x.p.slp), n = sel.length;
+    h += `<div class="gbar"><div class="gt"><span>${n ? plural(n, 'enfant') + ' sélectionné' + (n > 1 ? 's' : '') : 'Touchez les enfants'}</span><button type="button" data-gall>${n ? 'Tout désélectionner' : 'Tous les présents'}</button><button type="button" data-gquit>Terminer</button></div>
+     ${C.couPick ? `<div class="gb"><button type="button" data-gcou="pipi" style="background:var(--pot)">Pipi</button><button type="button" data-gcou="caca" style="background:var(--pot)">Selles</button><button type="button" data-gcou="both" style="background:var(--pot)">Les deux</button><button type="button" data-gcou="" style="background:var(--card)">Annuler</button></div>`
+      : `<div class="gb"><button type="button" data-gact="arr" style="background:var(--sage)"${n ? '' : ' disabled'}><svg><use href="#i-home"/></svg>Arrivée</button><button type="button" data-gact="slp" style="background:var(--slp)"${n ? '' : ' disabled'}><svg><use href="#i-slp"/></svg>${allSleep ? 'Réveil' : 'Sieste'}</button><button type="button" data-gact="cou" style="background:var(--pot)"${n ? '' : ' disabled'}><svg><use href="#i-cou"/></svg>Change</button><button type="button" data-gact="dep" style="background:var(--coral)"${n ? '' : ' disabled'}><svg><use href="#i-home"/></svg>Départ</button></div>`}</div>`;
+  }
+  $('#cAccueil').innerHTML = h;
+}
+// Gestes groupés : le même geste noté pour tous les enfants sélectionnés.
+async function groupAct(a, kind) {
+  const ids = [...C.sel], now = new Date().toISOString(); let n = 0, fail = 0;
+  for (const id of ids) {
+    const k = S.ckids.find(x => x.id === id); if (!k) continue;
+    const s = kidState(k), slp = s.ev.find(e => e.type === 'slp' && !e.t_end), tr = s.tr;
+    let r = null;
+    if (a === 'arr') { if (tr.arrived_at && !tr.left_at) continue; r = (await touchT(id, { arrived_at: now, left_at: null })) ? {} : { error: 1 } }
+    else if (a === 'dep') { if (tr.left_at) continue; if (slp) await sb.from('events').update({ t_end: now }).eq('id', slp.id); r = (await touchT(id, { left_at: now })) ? {} : { error: 1 } }
+    else if (a === 'wake') { if (!slp) continue; r = await sb.from('events').update({ t_end: now }).eq('id', slp.id) }
+    else if (a === 'slp') { if (slp) continue; r = await sb.from('events').insert({ baby_id: id, type: 'slp', kind: 'sieste', t: now }) }
+    else if (a === 'cou') r = await sb.from('events').insert({ baby_id: id, type: 'cou', kind, t: now });
+    if (!r) continue; if (r.error) fail++; else { n++; if (a !== 'arr' && a !== 'dep') await touchT(id) }
+  }
+  C.sel = new Set(); C.selMode = false; C.couPick = false;
+  await loadCEvents(); renderCreche();
+  const W = { arr: 'Arrivée notée', dep: 'Départ noté', wake: 'Réveil noté', slp: 'Sieste notée', cou: 'Change noté' };
+  toast(fail ? 'Enregistrement incomplet : réessayez' : n ? W[a] + ' pour ' + plural(n, 'enfant') : 'Rien à noter pour ces enfants');
+}
+async function accClick(e) {
+  if ($('#scrCreche').hidden || dlg.open) return false;
+  const g = e.target.closest('[data-cgrp]'); if (g) { C.grp = g.dataset.cgrp; renderCreche(); return true }
+  if (e.target.closest('[data-gsel]')) { C.selMode = true; C.sel = new Set(); renderCAccueil(); return true }
+  if (e.target.closest('[data-gquit]')) { C.selMode = false; C.couPick = false; C.sel = new Set(); renderCAccueil(); return true }
+  if (e.target.closest('[data-gall]')) { C.sel = C.sel.size ? new Set() : new Set(cKidsG().filter(k => presence(k, kidState(k)).o === 0).map(k => k.id)); renderCAccueil(); return true }
+  const ga = e.target.closest('[data-gact]'); if (ga) {
+    const a = ga.dataset.gact;
+    if (a === 'cou') { C.couPick = true; renderCAccueil(); return true }
+    const sel = [...C.sel].map(id => S.ckids.find(k => k.id === id)).filter(Boolean);
+    groupAct(a === 'slp' && sel.length && sel.every(k => presence(k, kidState(k)).slp) ? 'wake' : a); return true;
+  }
+  const gc = e.target.closest('[data-gcou]'); if (gc) { if (gc.dataset.gcou) groupAct('cou', gc.dataset.gcou); else { C.couPick = false; renderCAccueil() } return true }
+  const jk = e.target.closest('[data-jkid]'); if (jk && C.selMode) { const id = jk.dataset.jkid; if (C.sel.has(id)) C.sel.delete(id); else C.sel.add(id); renderCAccueil(); return true }
+  return false;
 }
 const CD = { id: null, mood: null, note: '' };
 const atToday = v => { const [h, m] = String(v || '').split(':').map(Number); const d = new Date(); if (Number.isNaN(h)) return d; d.setHours(h, m || 0, 0, 0); return d };
@@ -1960,7 +2035,9 @@ function openCDay(id) {
   const s = kidState(k), by = t => s.ev.filter(e => e.type === t);
   const item = (e, txt) => `<span class="jit">${esc(txt)}<button type="button" data-jdel="${esc(e.id)}" aria-label="Supprimer">×</button></span>`;
   const slp = by('slp'), cur = slp.find(e => !e.t_end);
+  const tr = s.tr, pres = (f, lbl, inp, btn) => tr[f] ? `<span class="jit">${lbl} ${hm(tr[f])}<button type="button" data-jpres="${f}" aria-label="Effacer">×</button></span>` : `<span class="jtimes"><input type="time" name="${inp}" value="${nowHM()}" aria-label="${lbl}"><button type="button" class="btn ghost" data-${btn}>${lbl}</button></span>`;
   sheet.innerHTML = `<h2>${esc(k.name || 'Enfant')} · aujourd'hui</h2>
+  <div class="jblk"><b>Présence</b><div class="jadd">${pres('arrived_at', 'Arrivée', 'pa', 'jarr')}${pres('left_at', 'Départ', 'pd', 'jdep')}</div></div>
   <div class="jblk"><b>Repas <small>(écran « Repas »)</small></b>${s.meals.length ? s.meals.map(e => `<div class="jrow"><span>${esc(mealTxt(e))}</span><small>${esc(QTYW[e.qty] || '')}</small></div>`).join('') : '<p class="note" style="margin:0">Pas encore notés.</p>'}</div>
   <div class="jblk"><b>Sieste</b><div class="jits">${slp.map(e => item(e, e.t_end ? hm(e.t) + ' → ' + hm(e.t_end) : 'depuis ' + hm(e.t))).join('')}</div>
    <div class="jadd">${cur ? `<button type="button" class="btn" data-jwake="${esc(cur.id)}">Réveil maintenant</button>` : `<button type="button" class="btn ghost" data-jslp>S'endort maintenant</button>`}
@@ -1996,6 +2073,14 @@ async function cdayClick(e) {
   const f = n => (sheet.querySelector(`[name=${n}]`) || {}).value || '';
   const id = CD.id, ins = row => sb.from('events').insert({ baby_id: id, ...row });
   const d = e.target.closest('[data-jdel]'); if (d) return cdayAct(sb.from('events').delete().eq('id', d.dataset.jdel), 'Supprimé');
+  const pr = e.target.closest('[data-jpres]'); if (pr) { await touchT(id, { [pr.dataset.jpres]: null }); return cdayAct(Promise.resolve({})) }
+  if (e.target.closest('[data-jarr], [data-jdep]')) {
+    const dep = !!e.target.closest('[data-jdep]'), t = atToday(f(dep ? 'pd' : 'pa')), tr = C.trans[id] || {};
+    if (dep && tr.arrived_at && t < new Date(tr.arrived_at)) return toast('Le départ doit être après l\'arrivée');
+    if (!dep && tr.left_at && t > new Date(tr.left_at)) return toast('L\'arrivée doit être avant le départ');
+    if (!(await touchT(id, { [dep ? 'left_at' : 'arrived_at']: t.toISOString() }))) return toast('Non enregistré');
+    return cdayAct(Promise.resolve({}));
+  }
   if (e.target.closest('[data-jslp]')) return cdayAct(ins({ type: 'slp', kind: 'sieste', t: new Date().toISOString() }));
   const w = e.target.closest('[data-jwake]'); if (w) return cdayAct(sb.from('events').update({ t_end: new Date().toISOString() }).eq('id', w.dataset.jwake));
   if (e.target.closest('[data-jslpadd]')) {
@@ -2114,7 +2199,8 @@ function renderCDayCard() {
     : e.type === 'med' ? row(hm(e.t) + ' · ' + esc(e.name || 'Médicament'), esc(e.dose || ''))
     : row(hm(e.t) + ' · ' + esc(e.type), ''));
   const name = (t && t.creche) || (myCLinks()[0] || {}).creche || 'Crèche';
-  box.innerHTML = `<h3>À la crèche aujourd'hui <small>${esc(name)}${t && t.sent_at ? ' · ' + hm(t.sent_at) : ''}</small></h3>${lines.join('')}
+  const pres = t && (t.arrived_at || t.left_at) ? row('Présence', [t.arrived_at ? 'arrivée ' + hm(t.arrived_at) : '', t.left_at ? 'départ ' + hm(t.left_at) : ''].filter(Boolean).join(' · ')) : '';
+  box.innerHTML = `<h3>À la crèche aujourd'hui <small>${esc(name)}${t && t.sent_at ? ' · ' + hm(t.sent_at) : ''}</small></h3>${pres}${lines.join('')}
    ${t && t.mood ? row('Humeur', moodTxt(t.mood)) : ''}${t && t.note ? `<div class="cmot">« ${esc(t.note)} »</div>` : ''}`;
   box.hidden = false;
 }
@@ -2151,7 +2237,7 @@ document.addEventListener('click', async e => {
   }
   const all = e.target.closest('[data-call]'); if (all) {
     const slot = $('#cRepas').dataset.slot, today = ymd(new Date());
-    for (const kid of cKids()) { const k = kid.id + '|' + slot, ex = C.evs.find(x => x.baby_id === kid.id && x.rid === 'menu:' + today + ':' + slot); if (ex && ex.qty === 'tout') delete C.pend[k]; else C.pend[k] = 'tout' }
+    for (const kid of cKidsG()) { const k = kid.id + '|' + slot, ex = C.evs.find(x => x.baby_id === kid.id && x.rid === 'menu:' + today + ':' + slot); if (ex && ex.qty === 'tout') delete C.pend[k]; else C.pend[k] = 'tout' }
     return renderCRepas();
   }
   if (e.target.closest('#cSave')) return saveCRepas();
@@ -2160,6 +2246,7 @@ document.addEventListener('click', async e => {
   if (e.target.closest('[data-cedit]')) return openCMenuEdit();
   if (e.target.closest('[data-ccopy]')) return copyCWeek();
   const kd = e.target.closest('[data-ckid]'); if (kd) return openCKid(kd.dataset.ckid || null);
+  if (await accClick(e)) return;
   const jk = e.target.closest('[data-jkid]'); if (jk) return openCDay(jk.dataset.jkid);
   if (e.target.closest('[data-jsendall]')) { const b = e.target.closest('[data-jsendall]'); b.disabled = true; return sendT(cKids().filter(k => { const s = kidState(k); return s.nl && s.has && s.st[0] === 'todo' }).map(k => k.id)) }
   if (e.target.closest('[data-ccopycode]')) { const c = (cFam() || {}).code; try { await navigator.clipboard.writeText(c); toast('Code copié') } catch { toast('Code : ' + c) } return }
@@ -2189,8 +2276,8 @@ const TUTO = {
       'Dans l\'onglet <b>Repas</b>, choisissez le repas et le plat, puis touchez ce que chaque enfant a mangé. « Tout le monde : tout mangé » remplit tout d\'un coup : il ne reste qu\'à corriger les exceptions, puis à enregistrer.'],
     ['Les enfants et leurs allergies', `<div class="tuto-ill">${tile('id', 'card')}<span class="tuto-tags"><span class="al">Œuf</span><span class="al">Arachide</span></span></div>`,
       'Dans l\'onglet <b>Enfants</b>, inscrivez chaque enfant avec ses allergies. À l\'écran Repas, un enfant allergique reçoit automatiquement le plat de remplacement prévu, ou un avertissement s\'il n\'y en a pas.'],
-    ['La journée envoyée aux parents', `<div class="tuto-ill">${tile('slp', 'slp')}<span class="tuto-tags"><span class="al" style="background:var(--card);color:var(--ink)">😊 Bonne humeur</span></span></div>`,
-      'Dans l\'onglet <b>Journée</b>, notez pour chaque enfant la sieste, les changes, la température, les médicaments, son humeur et un mot. « Envoyer » transmet la journée aux parents, dans leur app. Ils relient leur enfant avec le <b>code parents</b> de sa fiche (onglet Enfants).'],
+    ['L\'accueil et la journée', `<div class="tuto-ill">${tile('home', 'sage')}${tile('slp', 'slp')}<span class="tuto-tags"><span class="al" style="background:var(--card);color:var(--ink)">😊 Bonne humeur</span></span></div>`,
+      'L\'onglet <b>Accueil</b> montre qui est là et qui dort. « Sélectionner plusieurs enfants » note une arrivée, une sieste ou un change pour tous d\'un coup. Touchez un enfant pour sa journée : sieste, changes, température, médicaments, humeur et un mot. « Fin de journée » l\'envoie aux parents, qui relient leur enfant avec le <b>code parents</b> de sa fiche (onglet Enfants).'],
     ['Le code du personnel', `<div class="tuto-ill"><span class="code" style="font-size:22px">LAPINS</span></div>`,
       'Donnez-le seulement à vos collègues : avec ce code, on voit tous les enfants inscrits. Vous pouvez le changer à tout moment dans l\'onglet <b>Crèche</b>.']]
 };

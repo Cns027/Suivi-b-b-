@@ -33,6 +33,8 @@ if(window.__creche){const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padS
 // Transmissions : __clink='code' (Eli inscrit à la crèche avec un code parents) ou 'lie' (déjà relié à Eli de la famille).
 db.creche_codes=[];db.creche_links=[];db.transmissions=[];
 if(window.__creche&&window.__clink){db.babies.push({id:'c5',family_id:5,name:'Eli',sort:5,created_at:'2026-11-30',profile:{allergens:[],birthDate:'2026-11-29'},settings:{interval:0,reminders:[]}});db.creche_codes.push({creche_baby:'c5',code:'ELI-TEST23'});if(window.__clink==='lie')db.creche_links.push({creche_baby:'c5',baby_id:'b1',linked_at:'2026-12-02T10:00:00Z'})}
+// Accueil : __groups répartit les enfants en groupes ; Julia n'est pas prévue aujourd'hui.
+if(window.__creche&&window.__groups){const G={c0:'Bébés',c1:'Bébés',c4:'Bébés',c2:'Moyens',c3:'Moyens'};db.babies.forEach(b=>{if(G[b.id])b.profile.group=G[b.id]});const j=db.babies.find(b=>b.id==='c4');if(j)j.profile.days=[1,2,3,4,5].filter(d=>d!==new Date().getDay()).slice(0,2)}
 if(window.__newmember)db.members.filter(m=>m.user_id===me).forEach(m=>m.joined_at=new Date().toISOString());
 const FAM=db.family;if(window.__nofam)db.family=[];window.__rpc=[];
 // Administration : __admin=true donne le rôle d'administrateur ; __annonce met une annonce en ligne.

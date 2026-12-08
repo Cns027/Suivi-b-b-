@@ -6,7 +6,7 @@
 cd "$(dirname "$0")/.." || exit 1
 T="$(pwd)/tests"
 curl -s -o /dev/null localhost:8772/ || { nohup setsid python3 -m http.server 8772 >/dev/null 2>&1 & sleep 1; }
-ALL="t11 f1 f2 mb mb2 gr al tl kf eau th sc ge gn rot2 rot3 vi age med kb cs fam res onb bk bulle fams famsa creche creche2 tuto admin admin2 jour jour2 fonts"
+ALL="t11 f1 f2 mb mb2 gr al tl kf eau th sc ge gn rot2 rot3 vi age med kb cs fam res onb bk bulle fams famsa creche creche2 tuto admin admin2 jour jour2 accueil fonts"
 fail=0
 for t in ${@:-$ALL}; do
   out=$(timeout 150 node "$T/$t.js" "$T" 2>&1)

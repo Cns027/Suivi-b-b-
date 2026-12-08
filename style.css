@@ -727,3 +727,21 @@ body:has(#scrAdmin:not([hidden])){overflow:hidden;padding-bottom:0}
 .clink{background:var(--card);border-radius:16px;padding:12px 14px;display:grid;gap:6px}.clink small{opacity:.75}.clink .btn{justify-self:start}
 .who.crc{background:light-dark(#d9e8d0,#2b3a26)}
 .cday .ci span{flex:1;min-width:0}
+/* Crèche : accueil du groupe */
+.cgrp{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.cgrp .chip{min-height:38px;padding:0 14px;font-size:14.5px;border-radius:99px;white-space:nowrap;flex:none}
+.csum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.csum div{background:var(--card);border-radius:14px;padding:8px 10px;display:grid}.csum b{font:700 22px/1.1 "Baloo 2",sans-serif}.csum small{font-size:12.5px;opacity:.75}
+.jkid.off{opacity:.55}
+.jkid.on{outline:2.5px solid var(--deep);outline-offset:-2.5px}
+.jkid .sel{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-weight:900;color:var(--onDeep);box-sizing:border-box}
+.jkid.on .sel{background:var(--deep);border-color:var(--deep)}
+.jkid .av.here{box-shadow:0 0 0 3px #5d9c72}.jkid .av.slp{box-shadow:0 0 0 3px #7b6fc4}.jkid .av.warn{box-shadow:0 0 0 3px #d08a3a}
+.gbar{position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:620px;margin:0 auto;background:var(--hd);color:var(--bg);border-radius:20px;padding:10px 12px;display:grid;gap:8px;box-shadow:0 8px 24px #0004;z-index:6}
+.gbar .gt{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14.5px}.gbar .gt span{flex:1}
+.gbar .gt button{background:none;border:0;color:inherit;font:600 14px Nunito,sans-serif;text-decoration:underline;cursor:pointer;padding:4px 0}
+.gbar .gb{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.gbar .gb button{border:0;border-radius:12px;min-height:54px;font:700 13.5px Nunito,sans-serif;color:var(--ink);display:grid;justify-items:center;align-content:center;gap:2px;cursor:pointer}
+.gbar .gb button[disabled]{opacity:.45}.gbar svg{width:22px;height:22px}
+#cAccueil:has(.gbar){padding-bottom:120px}
+.alchips .kgnew{font:14px Nunito,sans-serif;border:1.5px dashed var(--line);border-radius:99px;padding:0 12px;min-height:36px;background:transparent;color:var(--ink);width:150px}
+.jkid.off.on{opacity:1}
