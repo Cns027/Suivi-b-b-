@@ -97,42 +97,64 @@ async function forgetPush() {
 document.addEventListener('click', async e => { if (e.target.closest('[data-logout]')) { await forgetPush(); await sb.auth.signOut(); location.reload() } });
 
 /* ---------- famille ---------- */
+// Un compte peut faire partie de plusieurs familles. La famille affichée est celle du bébé affiché.
 async function loadFamily() {
-  const { data, error } = await sb.from('family').select('code,settings,profile').maybeSingle();
+  const { data, error } = await sb.from('family').select('id,code,name,settings,profile').order('id');
   if (error) throw error;
-  if (!data) return false;
-  S.code = data.code; S.fam = data.settings || {};
-  await loadBabies(data);
+  if (!data || !data.length) return false;
+  S.fams = data;
+  await loadBabies(data[0]);
   return true;
 }
+S.fams = []; S.fid = null;
+const famOf = b => (b && S.fams.find(f => f.id === b.family_id)) || S.fams[0];
+const famCur = () => S.fams.find(f => f.id === S.fid) || S.fams[0];
+const famName = f => f ? (f.name || 'Famille ' + (S.fams.indexOf(f) + 1)) : '';
+const famShort = f => { const n = famName(f); return n.replace(/^famille\s+(de\s+|d['’]\s*)?/i, '') || n };
+const famBabies = f => S.babies.filter(b => famOf(b) === f);
 /* ---------- plusieurs bébés ---------- */
 S.babies = []; S.bid = localStorage.getItem('bid') || '';
 const babyRow = () => S.babies.find(b => b.id === S.bid);
 async function loadBabies(fam) {
   const { data, error } = await sb.from('babies').select('*').order('sort').order('created_at');
   if (error) throw error;
-  S.babies = data;
+  // Les bébés sont rangés famille par famille.
+  const fo = b => S.fams.indexOf(famOf(b));
+  S.babies = data.slice().sort((a, b) => fo(a) - fo(b));
   if (!S.babies.length && fam) {
     const fs = fam.settings || {};
-    const { data: b, error: e2 } = await sb.from('babies').insert({ name: fs.name || '', profile: fam.profile || {}, settings: { interval: fs.interval ?? 3, reminders: fs.reminders || [] } }).select().single();
+    const { data: b, error: e2 } = await sb.from('babies').insert({ name: fs.name || '', profile: fam.profile || {}, settings: { interval: fs.interval ?? 3, reminders: fs.reminders || [] }, family_id: fam.id }).select().single();
     if (e2) throw e2; S.babies = [b];
   }
-  if (!babyRow()) S.bid = S.babies[0].id;
+  if (!babyRow()) S.bid = (S.babies.find(b => b.id === localStorage.getItem('bid:' + (S.fid || ''))) || S.babies[0]).id;
   applyBaby();
 }
 function applyBaby() {
   const b = babyRow(); if (!b) return;
+  const f = famOf(b);
+  if (f) { S.fid = f.id; S.code = f.code; S.fam = f.settings || {}; localStorage.setItem('bid:' + f.id, S.bid) }
+  setMemberList();
   localStorage.setItem('bid', S.bid);
   S.settings = { tz: 'Europe/Brussels', ...S.fam, interval: 3, reminders: [], ...(b.settings || {}), name: b.name || '' };
   S.profile = b.profile || {};
   renderBabyBar();
 }
+// Barre des bébés. Plusieurs familles : chaque prénom porte le nom de sa famille ;
+// au-delà de 5 enfants, un bouton « Famille ▾ » choisit la famille et seuls ses bébés sont affichés.
 function renderBabyBar() {
-  const bar = $('#babyBar'), multi = S.babies.length > 1;
-  bar.hidden = !multi; document.body.classList.toggle('multi', multi);
-  bar.innerHTML = S.babies.map(b => `<button data-baby="${esc(b.id)}" aria-pressed="${b.id === S.bid}">${esc(b.name || 'Bébé')}</button>`).join('');
-  const bl = $('#babyList');
-  if (bl) bl.innerHTML = S.babies.map(b => `<div class="brow"><b>${esc(b.name || 'Bébé')}</b><span class="note" style="margin:0">${esc(ageText(b.profile || {}))}</span>${b.id === S.bid ? '<span class="tag ok">Affiché</span>' : `<button class="btn ghost sm" data-baby="${esc(b.id)}">Afficher</button>`}${multi ? `<button class="del" data-bdel="${esc(b.id)}" aria-label="Retirer ${esc(b.name || 'ce bébé')}">×</button>` : ''}</div>`).join('');
+  const bar = $('#babyBar'), mf = S.fams.length > 1, pick = mf && S.babies.length > 5, cur = famCur();
+  const show = S.babies.length > 1 || mf;
+  bar.hidden = !show; document.body.classList.toggle('multi', show);
+  bar.classList.toggle('sub', mf && !pick);
+  const chip = b => `<button data-baby="${esc(b.id)}" aria-pressed="${b.id === S.bid}"><span>${esc(b.name || 'Bébé')}</span>${mf && !pick ? `<small>${esc(famShort(famOf(b)))}</small>` : ''}</button>`;
+  bar.innerHTML = pick
+    ? `<button class="fampick" data-fampick aria-haspopup="dialog" aria-label="Changer de famille (${esc(famName(cur))})"><span>${esc(famShort(cur))}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><i class="bsep" aria-hidden="true"></i>` + famBabies(cur).map(chip).join('')
+    : S.babies.map(chip).join('');
+  const sel = bar.querySelector('[aria-pressed=true]'); if (sel && sel.scrollIntoView && bar.scrollWidth > bar.clientWidth) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
+  const bl = $('#babyList'), mine = mf ? famBabies(cur) : S.babies, many = mine.length > 1;
+  const bh = $('#babiesHead'); if (bh) bh.textContent = mf ? 'Bébés · ' + famName(cur) : 'Bébés';
+  if (bl) bl.innerHTML = mine.map(b => `<div class="brow"><b>${esc(b.name || 'Bébé')}</b><span class="note" style="margin:0">${esc(ageText(b.profile || {}))}</span>${b.id === S.bid ? '<span class="tag ok">Affiché</span>' : `<button class="btn ghost sm" data-baby="${esc(b.id)}">Afficher</button>`}${many ? `<button class="del" data-bdel="${esc(b.id)}" aria-label="Retirer ${esc(b.name || 'ce bébé')}">×</button>` : ''}</div>`).join('');
+  renderFams();
 }
 function switchBaby(id) {
   if (id === S.bid || !S.babies.some(b => b.id === id)) return;
@@ -163,19 +185,19 @@ function openDelBaby(id) {
   sheet.onclick = null; sheet.dataset.kind = 'delbaby'; sheet.get = () => ({ id }); showDlg();
 }
 async function delBaby() {
-  const { id } = sheet.get(), b = S.babies.find(x => x.id === id); if (!b || S.babies.length < 2) return;
+  const { id } = sheet.get(), b = S.babies.find(x => x.id === id); if (!b || famBabies(famOf(b)).length < 2) return;
   const { error } = await sb.from('babies').delete().eq('id', id);
   if (error) return toast('Suppression impossible : ' + frErr(error));
   S.babies = S.babies.filter(x => x.id !== id);
   toast((b.name || 'Bébé') + ' a été retiré' + (b.profile && b.profile.sex === 'F' ? 'e' : ''));
-  if (S.bid === id) { S.bid = ''; switchBaby(S.babies[0].id) } else renderBabyBar();
+  if (S.bid === id) { S.bid = ''; switchBaby(famBabies(famOf(b))[0].id) } else renderBabyBar();
 }
 async function saveBaby() {
   const f = new FormData(sheet), name = String(f.get('bname') || '').trim(); if (!name) return;
   const profile = {}; for (const k of ['birthDate', 'sex']) { const v = String(f.get(k) || ''); if (v) profile[k] = v }
-  const { data, error } = await sb.from('babies').insert({ name, profile, settings: { interval: S.settings.interval ?? 3, reminders: [], feeding: String(f.get('feeding') || 'bib') }, sort: S.babies.length }).select().single();
+  const { data, error } = await sb.from('babies').insert({ name, profile, settings: { interval: S.settings.interval ?? 3, reminders: [], feeding: String(f.get('feeding') || 'bib') }, sort: famBabies(famCur()).length, family_id: S.fid }).select().single();
   if (error) return toast('Ajout impossible : ' + frErr(error));
-  S.babies.push(data); toast(name + (profile.sex === 'F' ? ' a été ajoutée' : profile.sex === 'M' ? ' a été ajouté' : ' : ajout fait')); switchBaby(data.id);
+  const at = S.babies.lastIndexOf(famBabies(famCur()).pop()); S.babies.splice(at + 1, 0, data); toast(name + (profile.sex === 'F' ? ' a été ajoutée' : profile.sex === 'M' ? ' a été ajouté' : ' : ajout fait')); switchBaby(data.id);
 }
 $('#joinForm').onsubmit = async e => {
   e.preventDefault();
@@ -221,7 +243,7 @@ function onbStep(i) {
      <div class="chips" role="group" aria-label="Alimentation">${[['bib', 'Biberon'], ['sein', 'Allaitement'], ['mixte', 'Les deux']].map(([v, l]) => `<button type="button" class="chip" data-feed="${v}" aria-pressed="${fd === v}">${l}</button>`).join('')}</div>`,
     `<h2>Invitez l'autre parent</h2><p style="margin:0">Avec ce code, votre partenaire, les grands-parents ou la personne qui garde ${n} voient le même suivi, en temps réel.</p>
      <div class="row" style="margin:0"><span class="code">${esc(S.code || '—')}</span><button type="button" class="btn ghost" data-onbshare>${navigator.share ? 'Partager' : 'Copier'}</button></div>
-     <p class="note" style="margin:0">Vous le retrouverez dans Réglages › Famille.</p>`,
+     <p class="note" style="margin:0">Vous le retrouverez dans Réglages › Vos familles.</p>`,
     `<h2>Les rappels</h2><p style="margin:0">Nubi peut vous prévenir pour le prochain biberon, la vitamine D ou un rendez-vous, même quand l'app est fermée.</p>
      ${isIOS && !standalone() ? '<p class="note" style="margin:0">Sur iPhone, installez d\'abord l\'app : dans Safari, touchez Partager puis « Sur l\'écran d\'accueil ». Vous pourrez ensuite activer les rappels dans Réglages.</p>' : '<button type="button" class="btn ghost" data-onbnotif>Activer les notifications</button><p class="note" style="margin:0">Vous pourrez choisir les rappels dans Réglages.</p>'}`][i];
   sheet.innerHTML = `${dots}${body}<div class="foot">${i < 2 ? '<button class="btn ghost" value="cancel" formnovalidate>Passer</button>' : ''}${next}</div>`;
@@ -255,15 +277,18 @@ async function checkConsent() {
   }, 400);
 }
 async function loadMembers() {
-  const { data } = await sb.from('members').select('user_id, initial, joined_at, last_seen');
+  const { data } = await sb.from('members').select('user_id, family_id, initial, joined_at, last_seen');
   S.members = Object.fromEntries((data || []).map(m => [m.user_id, m.initial]));
-  S.memberList = (data || []).sort((a, b) => String(a.joined_at).localeCompare(String(b.joined_at)));
+  S.allMembers = (data || []).sort((a, b) => String(a.joined_at).localeCompare(String(b.joined_at)));
+  setMemberList(); renderFams();
   if (!S.members[S.user.id]) {
     const ini = (S.user.email || '?')[0].toUpperCase();
     const { error } = await sb.from('members').update({ initial: ini }).eq('user_id', S.user.id);
     if (!error) S.members[S.user.id] = ini;
   }
 }
+// Membres de la famille affichée.
+function setMemberList() { S.memberList = (S.allMembers || []).filter(m => m.family_id == null || m.family_id === S.fid) }
 sb.auth.onAuthStateChange((ev) => {
   if (ev === 'PASSWORD_RECOVERY') { recovering = true; show('scrReset') }
   if (ev === 'SIGNED_IN' && !recovering) setTimeout(route, 0);
@@ -296,7 +321,7 @@ function startApp() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'milestones' }, () => loadMs())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'growth' }, () => loadGrowth())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => loadMembers().then(render))
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'family' }, p => { S.fam = p.new.settings || S.fam; applyBaby(); render() })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'family' }, p => { const f = S.fams.find(x => x.id === p.new.id); if (f) Object.assign(f, p.new); applyBaby(); render() })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'babies' }, () => { if (dlg.open && sheet.dataset.kind === 'fiche') return; const was = S.bid; loadBabies().then(() => { if (S.bid !== was) { const n = S.bid; S.bid = was; switchBaby(n) } render(); if (S.tab === 'fiche') renderFiche(); if (S.tab === 'charts') renderCharts() }).catch(() => { }) })
     .subscribe();
   loadEvents(); loadRdv(); loadVac(); loadGrowth(); loadQ(); loadMs(); updateNotifUI();
@@ -1385,6 +1410,11 @@ dlg.addEventListener('close', () => {
   if (sheet.dataset.kind === 'delbaby') { if (dlg.returnValue === 'ok') delBaby(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'delacct') { if (dlg.returnValue === 'ok') delAccount(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'onb') { dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'fampick') { dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'famname') { if (dlg.returnValue === 'ok') saveFamName(sheet.get()); dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'joinfam') { if (dlg.returnValue === 'ok') joinFam(sheet.get().code); dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'newfam') { if (dlg.returnValue === 'ok') newFam(sheet.get()); dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'leavefam') { if (dlg.returnValue === 'ok') leaveFam(sheet.get().id); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'newcode') { if (dlg.returnValue === 'ok') newCode().then(ok => ok && toast('Nouveau code : ' + S.code)); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'rmmem') { if (dlg.returnValue === 'ok') removeMember(sheet.dataset.uid, sheet.get().code); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'consent') {
@@ -1512,9 +1542,9 @@ function renderMembers() {
   if ($('#memList').innerHTML !== html) $('#memList').innerHTML = html;
 }
 async function newCode() {
-  const { data, error } = await sb.rpc('new_family_code');
+  const { data, error } = await sb.rpc('new_family_code', { p_family: S.fid });
   if (error || !data) { toast('Le code n\'a pas pu être changé'); return false }
-  S.code = data; $('#famCode').textContent = data; return true;
+  S.code = data; const f = famCur(); if (f) f.code = data; $('#famCode').textContent = data; return true;
 }
 $('#newCode').onclick = () => {
   sheet.innerHTML = `<h2>Changer le code famille ?</h2><p style="margin:0">L'ancien code ne permettra plus de rejoindre la famille. Les personnes déjà dans la famille gardent leur accès.</p><div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Changer le code</button></div>`;
@@ -1528,13 +1558,127 @@ $('#memList').onclick = e => {
   sheet.get = () => ({ code: sheet.querySelector('[name=code]').checked }); showDlg();
 };
 async function removeMember(uid, alsoCode) {
-  const { error } = await sb.rpc('remove_member', { p_user: uid });
+  const { error } = await sb.rpc('remove_member', { p_user: uid, p_family: S.fid });
   if (error) { toast(error.message || 'La personne n\'a pas pu être retirée'); return }
   const changed = alsoCode ? await newCode() : false;
   await loadMembers(); renderMembers();
   toast('Personne retirée' + (changed ? ' · nouveau code : ' + S.code : ''));
 }
 $('#copyCode').onclick = async () => { try { await navigator.clipboard.writeText(S.code); toast('Code copié') } catch { toast('Code : ' + S.code) } };
+
+/* ---------- vos familles (un compte peut en suivre plusieurs) ---------- */
+function renderFams() {
+  const el = $('#famList'); if (!el || !S.fams.length) return;
+  const cur = famCur(), mf = S.fams.length > 1, me = S.user && S.user.id;
+  const html = S.fams.map(f => {
+    const on = f === cur, kids = famBabies(f).map(b => b.name || 'Bébé').join(', ');
+    const mem = (S.allMembers || []).filter(m => m.family_id === f.id).map(m => (m.initial || '?') + (m.user_id === me ? ' (vous)' : '')).join(', ');
+    return `<div class="fcard${on && mf ? ' on' : ''}"><div class="fhead"><b>${esc(famName(f))}</b>${on && mf ? '<span class="tag ok">Affichée</span>' : ''}</div><small>${esc(kids || 'Aucun bébé')}${mem ? ' · Membres : ' + esc(mem) : ''}</small><div class="facts">${on ? '' : `<button class="btn ghost sm" data-showfam="${f.id}">Afficher</button>`}<button class="btn ghost sm" data-famname="${f.id}">Renommer</button><button class="btn ghost sm quit" data-leavefam="${f.id}">Quitter</button></div></div>`;
+  }).join('');
+  if (el.innerHTML !== html) el.innerHTML = html;
+  const h = $('#famCodeHead'); if (h) h.textContent = mf ? 'Code et membres · ' + famName(cur) : 'Code et membres';
+}
+// Affiche une famille : le dernier bébé regardé dans cette famille, sinon le premier.
+function showFam(fid) {
+  const f = S.fams.find(x => x.id === fid); if (!f) return;
+  const bs = famBabies(f), b = bs.find(x => x.id === localStorage.getItem('bid:' + fid)) || bs[0];
+  if (b) switchBaby(b.id);
+}
+// Recharge les familles après les avoir rejointes, créées ou quittées. pick() donne la famille à afficher.
+async function reloadFams(pick) {
+  const was = S.bid;
+  let ok; try { ok = await loadFamily() } catch (e) { toast(frErr(e)); return }
+  if (!ok) { location.reload(); return }
+  await loadMembers();
+  const fid = pick && pick(), f = fid != null && S.fams.find(x => x.id === fid);
+  let n = S.bid;
+  if (f) { const bs = famBabies(f); n = (bs.find(x => x.id === localStorage.getItem('bid:' + fid)) || bs[0] || { id: n }).id }
+  S.bid = was;
+  if (n !== was) switchBaby(n); else { applyBaby(); render() }
+}
+function openFamPick() {
+  const cur = famCur();
+  sheet.innerHTML = `<h2>Vos familles</h2><div class="fpick">${S.fams.map(f => {
+    const kids = famBabies(f).map(b => b.name || 'Bébé').join(', '), n = (S.allMembers || []).filter(m => m.family_id === f.id).length;
+    return `<button type="button" class="fopt" data-showfam="${f.id}"${f === cur ? ' aria-current="true"' : ''}><span class="ini">${esc((famShort(f)[0] || '?').toUpperCase())}</span><span class="ft"><b>${esc(famName(f))}</b><small>${esc(kids)}${n ? ' · ' + n + (n > 1 ? ' membres' : ' membre') : ''}</small></span>${f === cur ? '<span class="tag ok">Affichée</span>' : ''}</button>`;
+  }).join('')}</div>
+  <div class="split"><button type="button" class="btn ghost" data-joinfam>Rejoindre avec un code</button><button type="button" class="btn ghost" data-newfam>Créer une famille</button></div>
+  <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Fermer</button></div>`;
+  sheet.onclick = null; sheet.oninput = null; sheet.dataset.kind = 'fampick'; sheet.get = () => ({}); showDlg();
+}
+function openFamName(id) {
+  const f = S.fams.find(x => x.id === id); if (!f) return;
+  sheet.innerHTML = `<h2>Nom de la famille</h2>
+  <label class="f">Nom<input name="fname" maxlength="40" autocomplete="off" value="${esc(f.name || '')}" placeholder="Ex. Famille Martin"></label>
+  <p class="note" style="margin:0">Tous les membres de cette famille voient ce nom. Il aide à s'y retrouver quand on suit plusieurs familles.</p>
+  <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
+  sheet.onclick = null; sheet.oninput = null; sheet.dataset.kind = 'famname';
+  sheet.get = () => ({ id, name: String(new FormData(sheet).get('fname') || '').trim() }); showDlg();
+}
+async function saveFamName({ id, name }) {
+  const { error } = await sb.from('family').update({ name: name || null }).eq('id', id);
+  if (error) return toast('Nom non enregistré : ' + frErr(error));
+  const f = S.fams.find(x => x.id === id); if (f) f.name = name || null;
+  renderBabyBar(); render(); toast('Nom enregistré');
+}
+function openJoinFam() {
+  sheet.innerHTML = `<h2>Rejoindre une famille</h2>
+  <p style="margin:0">Demandez le code famille à un membre de cette famille : il se trouve dans Réglages › Vos familles, sur son téléphone. Vous gardez aussi vos familles actuelles.</p>
+  <label class="f">Code famille<input name="jcode" required maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Ex. 3FA9C21B0D"></label>
+  <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Rejoindre</button></div>`;
+  sheet.onclick = null; sheet.oninput = null; sheet.dataset.kind = 'joinfam';
+  sheet.get = () => ({ code: String(new FormData(sheet).get('jcode') || '').trim() }); showDlg();
+}
+async function joinFam(code) {
+  if (!code) return;
+  const before = S.fams.map(f => f.id);
+  const { error } = await sb.rpc('join_family', { p_code: code });
+  if (error) return toast(/incorrect/i.test(error.message) ? 'Code famille incorrect' : /essais|déjà|20 familles/i.test(error.message) ? error.message : frErr(error));
+  let nf; await reloadFams(() => (nf = S.fams.find(f => !before.includes(f.id))) && nf.id);
+  toast(nf ? 'Vous avez rejoint ' + famName(nf) : 'Famille rejointe');
+}
+function openNewFam() {
+  sheet.innerHTML = `<h2>Créer une famille</h2>
+  <p style="margin:0">Une famille a son propre code et ses propres membres. Vos autres familles ne la voient pas.</p>
+  <label class="f">Nom de la famille<input name="fname" maxlength="40" autocomplete="off" placeholder="Ex. Famille Dupont"></label>
+  <div class="split"><label class="f">Prénom du bébé<input name="bname" maxlength="60" autocomplete="off" placeholder="Facultatif"></label><label class="f">Date de naissance<input type="date" name="birth"></label></div>
+  <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Créer</button></div>`;
+  sheet.onclick = null; sheet.oninput = null; sheet.dataset.kind = 'newfam';
+  sheet.get = () => { const f = new FormData(sheet); return { fname: String(f.get('fname') || '').trim(), bname: String(f.get('bname') || '').trim(), birth: String(f.get('birth') || '') } }; showDlg();
+}
+async function newFam({ fname, bname, birth }) {
+  const { data: code, error } = await sb.rpc('create_family', { p_name: bname, p_birth: birth || null });
+  if (error) return toast('Création impossible : ' + frErr(error));
+  if (fname) { const { data: row } = await sb.from('family').select('id').eq('code', code).maybeSingle(); if (row) await sb.from('family').update({ name: fname }).eq('id', row.id) }
+  await reloadFams(() => (S.fams.find(f => f.code === code) || {}).id);
+  toast('Famille créée · code à partager : ' + code);
+}
+function openLeaveFam(id) {
+  const f = S.fams.find(x => x.id === id); if (!f) return;
+  const last = (S.allMembers || []).filter(m => m.family_id === id).length <= 1, kids = famBabies(f).map(b => b.name || 'Bébé').join(', ') || 'cette famille';
+  sheet.innerHTML = `<h2>Quitter ${esc(famName(f))} ?</h2>
+  <p style="margin:0">${last ? `Vous êtes la dernière personne de cette famille : <b>tout ce qui concerne ${esc(kids)} sera effacé définitivement</b> (journal, courbes, agenda, fiche, vaccins, rappels). Pensez à télécharger vos données avant. Ce n'est pas possible d'annuler.` : `Vous ne verrez plus le suivi de cette famille (${esc(kids)}) et ne recevrez plus ses rappels. Les autres membres gardent tout. Pour revenir, il faudra le code famille.`}</p>
+  ${last ? '<label class="f">Pour confirmer, écrivez QUITTER<input name="confirm" autocomplete="off" autocapitalize="characters"></label>' : ''}
+  <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn danger" value="ok"${last ? ' disabled' : ''}>Quitter la famille</button></div>`;
+  const ok = sheet.querySelector('[value=ok]');
+  sheet.oninput = () => { if (last) ok.disabled = sheet.querySelector('[name=confirm]').value.trim().toUpperCase() !== 'QUITTER' };
+  sheet.onclick = null; sheet.dataset.kind = 'leavefam'; sheet.get = () => ({ id }); showDlg();
+}
+async function leaveFam(id) {
+  const f = S.fams.find(x => x.id === id), name = famName(f);
+  const { error } = await sb.rpc('leave_family', { p_family: id });
+  if (error) return toast(error.message || 'Impossible de quitter la famille');
+  toast('Vous avez quitté ' + name);
+  await reloadFams();
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-fampick]')) return openFamPick();
+  const sf = e.target.closest('[data-showfam]'); if (sf) { if (dlg.open && sheet.dataset.kind === 'fampick') dlg.close(); showFam(+sf.dataset.showfam); return }
+  if (e.target.closest('[data-joinfam], #joinOther')) return openJoinFam();
+  if (e.target.closest('[data-newfam], #createOther')) return openNewFam();
+  const fn = e.target.closest('[data-famname]'); if (fn) return openFamName(+fn.dataset.famname);
+  const lf = e.target.closest('[data-leavefam]'); if (lf) return openLeaveFam(+lf.dataset.leavefam);
+});
 
 /* ---------- notifications push ---------- */
 const standalone = () => window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -1575,8 +1719,8 @@ $('#exportData').onclick = async () => {
   try {
     const out = { exporte_le: new Date().toISOString(), app: 'Nubi' };
     const one = async (t, q) => { const { data, error } = await q; if (error) throw error; out[t] = data };
-    await one('famille', sb.from('family').select('settings,profile,created_at').maybeSingle());
-    await one('membres', sb.from('members').select('initial,joined_at'));
+    await one('familles', sb.from('family').select('id,name,settings,profile,created_at').order('id'));
+    await one('membres', sb.from('members').select('family_id,initial,joined_at'));
     await one('consentements', sb.from('consents').select('policy_version,accepted_at,source'));
     await one('bebes', sb.from('babies').select('*'));
     for (const t of ['events', 'growth', 'vaccines', 'milestones', 'appointments', 'questions']) {
@@ -1593,9 +1737,12 @@ $('#exportData').onclick = async () => {
   btn.disabled = false;
 };
 $('#delAccount').onclick = () => {
-  const alone = Object.keys(S.members || {}).length <= 1;
+  const lone = S.fams.filter(f => (S.allMembers || []).filter(m => m.family_id === f.id).length <= 1);
+  const what = lone.length === S.fams.length && S.fams.length === 1 ? 'Vous êtes la seule personne de cette famille : <b>toutes les données seront effacées définitivement</b> (bébés, journal, courbes, agenda, fiche, vaccins, rappels).'
+    : lone.length ? `Vous êtes la seule personne de ${lone.map(f => '« ' + esc(famName(f)) + ' »').join(', ')} : <b>toutes ses données seront effacées définitivement</b> (bébés, journal, courbes, agenda, fiche, vaccins, rappels).${lone.length < S.fams.length ? ' Vos autres familles gardent leurs données pour leurs autres membres.' : ''}`
+    : 'Votre compte sera supprimé. Les données restent disponibles pour les autres membres de vos familles.';
   sheet.innerHTML = `<h2>Supprimer votre compte ?</h2>
-  <p style="margin:0">${alone ? 'Vous êtes la seule personne de cette famille : <b>toutes les données seront effacées définitivement</b> (bébés, journal, courbes, agenda, fiche, vaccins, rappels).' : 'Votre compte sera supprimé. Les données restent disponibles pour les autres membres de la famille.'} Pensez à télécharger vos données avant si vous voulez les garder. Ce n'est pas possible d'annuler.</p>
+  <p style="margin:0">${what} Pensez à télécharger vos données avant si vous voulez les garder. Ce n'est pas possible d'annuler.</p>
   <label class="f">Pour confirmer, écrivez SUPPRIMER<input name="confirm" autocomplete="off" autocapitalize="characters"></label>
   <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn danger" value="ok" disabled>Supprimer définitivement</button></div>`;
   const ok = sheet.querySelector('[value=ok]');

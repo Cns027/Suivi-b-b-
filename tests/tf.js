@@ -1,5 +1,5 @@
 const {chromium}=require('playwright');const fs=require('fs');const SP=__dirname;
-module.exports=async(fn,opts={})=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,colorScheme:opts.scheme||'light'});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+module.exports=async(fn,opts={})=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,colorScheme:opts.scheme||'light'});const errs=[];p.on('pageerror',e=>errs.push(e.message));if(opts.multi)await p.addInitScript(m=>{window.__multi=m},opts.multi);
 await p.route('**/vendor/supabase.js',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(SP+'/fake-supabase.js','utf8')}));
 await p.route('**/sw.js',r=>r.fulfill({status:404,body:''}));
 await p.goto('http://localhost:8772/');await p.waitForTimeout(800);try{await fn(p)}catch(e){errs.push('TEST '+e.message.split('\n')[0])}console.log('errors',errs);await b.close()};

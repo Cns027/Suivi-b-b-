@@ -15,3 +15,10 @@ Les migrations sont appliquées directement sur le projet Supabase. Les plus ré
 - `famille_gestion` : `new_family_code()` donne un nouveau code à la famille (l'ancien ne permet plus de la
   rejoindre) ; `remove_member(uuid)` retire une personne arrivée après soi et supprime ses abonnements aux
   notifications.
+- `plusieurs_familles_par_compte` : un compte peut faire partie de plusieurs familles (clé de `members` =
+  compte + famille, 20 familles au plus). `my_families()` donne toutes les familles du compte et sert à toutes
+  les règles d'accès ; `my_family()` reste pour l'ancienne version de l'app (première famille rejointe).
+  Colonne `family.name` (« Famille Martin »). `new_family_code(p_family)` et `remove_member(p_user, p_family)`
+  agissent sur une famille précise ; `leave_family(p_family)` quitte une famille et l'efface si plus personne
+  n'en fait partie. La fonction `rappels` efface, à la suppression d'un compte, chaque famille dont il était le
+  dernier membre.

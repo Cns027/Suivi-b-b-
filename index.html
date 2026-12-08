@@ -83,7 +83,7 @@
   </form>
   <form id="joinForm" class="card-form">
    <h2>Rejoindre mon ou ma partenaire</h2>
-   <label class="f">Code famille<input id="code" autocomplete="off" autocapitalize="characters" required placeholder="Dans Réglages › Famille, sur son téléphone"></label>
+   <label class="f">Code famille<input id="code" autocomplete="off" autocapitalize="characters" required placeholder="Dans Réglages › Vos familles, sur son téléphone"></label>
    <button class="btn ghost">Rejoindre</button>
   </form>
   <div class="msg" id="famMsg"></div>
@@ -223,13 +223,16 @@
   <p class="note" style="margin-top:4px">« Enfant de 1 à 3 ans » affiche des boutons adaptés (Repas, Sommeil, Pot, Couche…) et masque le repère d'Appert. En automatique, ce mode s'active à 1 an.</p>
   <div class="big-only"><h3 class="kid-h">Boutons de l'accueil</h3><div class="chips flex" id="kidBtns" role="group" aria-label="Boutons affichés sur l'accueil"></div><p class="note" style="margin-top:6px">Touchez pour afficher ou masquer. Les boutons masqués restent dans « Plus ».</p></div>
   <div class="row"><label class="f" style="flex:0 1 180px">Votre initiale dans le journal<input id="myInit" maxlength="2" autocapitalize="characters" placeholder="Ex. P ou M"></label></div>
-  <h2 style="margin-top:28px">Bébés</h2>
+  <h2 style="margin-top:28px" id="babiesHead">Bébés</h2>
   <div id="babyList"></div>
   <div class="row"><button class="btn ghost" id="addBaby">+ Ajouter un bébé</button></div>
-  <h2 style="margin-top:28px">Famille</h2>
+  <h2 style="margin-top:28px">Vos familles</h2>
+  <div id="famList" class="fams"></div>
+  <div class="split" style="margin-top:10px"><button class="btn ghost" id="joinOther">+ Rejoindre avec un code</button><button class="btn ghost" id="createOther">+ Créer une famille</button></div>
+  <p class="note" style="margin-top:6px">Grands-parents, nounou, famille recomposée : un même compte peut suivre plusieurs familles. Chaque famille a son code et ses membres.</p>
+  <h3 class="h3" id="famCodeHead">Code et membres</h3>
   <p style="margin:0 0 8px">Code à donner à votre partenaire pour qu'il ou elle rejoigne le suivi :</p>
   <div class="row" style="margin-top:0"><span class="code" id="famCode">—</span><button class="btn ghost" id="copyCode">Copier</button><button class="btn ghost" id="newCode">Changer</button></div>
-  <h3 class="h3">Membres de la famille</h3>
   <ul class="mems" id="memList"></ul>
   <p class="note" style="margin-top:6px">Vous pouvez retirer les personnes arrivées dans la famille après vous. Pensez aussi à changer le code pour qu'elles ne puissent pas revenir.</p>
   <p class="note" id="who"></p>

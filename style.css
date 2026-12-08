@@ -565,3 +565,25 @@ html:has(#scrApp:not([hidden])),body:has(#scrApp:not([hidden])){height:100%;over
 
 .alert .abtn{display:flex;gap:6px;flex:none}.alert button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px currentColor}
 .alert.stack{flex-wrap:wrap}.alert.stack>span:first-child{flex:1 1 100%}.alert.stack .abtn{margin-left:auto}
+/* Plusieurs familles : nom de la famille sous le prénom, sélecteur de famille, cartes dans Réglages */
+.babybar{overflow-x:auto;justify-content:safe center;scrollbar-width:none}
+.babybar::-webkit-scrollbar{display:none}
+.babybar button{flex:none}
+.babybar.sub button{display:grid;place-items:center;line-height:1.1;min-height:46px;padding:4px 16px}
+.babybar small{font:600 11.5px Nunito,sans-serif;opacity:.75;max-width:38vw;overflow:hidden;text-overflow:ellipsis}
+.babybar .fampick{display:inline-flex;align-items:center;gap:6px;background:var(--card);padding:0 12px 0 16px}
+.babybar .fampick svg{width:16px;height:16px}
+.babybar .bsep{width:1.5px;background:var(--line);margin:6px 2px;flex:none}
+.fams{display:grid;gap:10px}
+.fcard{background:var(--card);border-radius:16px;padding:12px 14px;display:grid;gap:4px;border:2px solid transparent}
+.fcard.on{border-color:var(--deep)}
+.fcard .fhead{display:flex;align-items:center;gap:8px}.fcard .fhead .tag{margin-left:auto}
+.fcard small{opacity:.8;font-size:14px}
+.fcard .facts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.fcard .facts .btn.sm{margin-left:0}
+.fcard .quit{color:light-dark(#a8432a,#e08a70)}
+.fpick{display:grid;gap:8px;margin:4px 0 12px}
+.fopt{display:flex;align-items:center;gap:12px;text-align:left;background:var(--card);border:2px solid transparent;border-radius:16px;padding:10px 12px;font:inherit;color:inherit;cursor:pointer}
+.fopt[aria-current=true]{border-color:var(--deep)}
+.fopt .ini{width:36px;height:36px;border-radius:50%;background:var(--teal);display:grid;place-items:center;font:700 16px "Baloo 2",sans-serif;flex:none}
+.fopt .ft{flex:1;min-width:0;display:grid}.fopt small{opacity:.75;font-size:13px}
