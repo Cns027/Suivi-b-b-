@@ -49,7 +49,7 @@
 <!-- Connexion -->
 <div class="screen" id="scrAuth" hidden>
  <div class="gate">
-  <img class="logo" src="icons/icon-180.png" alt="">
+  <svg class="nubi m-joie logo-nubi" viewBox="0 0 120 64" aria-hidden="true"><path class="cl" d="M26 56h68a15 15 0 0 0 1.5-29.9A20 20 0 0 0 61 15a23 23 0 0 0-35.5 13.2A14 14 0 0 0 26 56z"/><g class="cf"><path d="M46 42.5q3.5-4.5 7 0M67 42.5q3.5-4.5 7 0"/><path class="cm" d="M55 46.5q5 6.5 10 0z"/><circle cx="44.5" cy="46" r="3.2"/><circle cx="75.5" cy="46" r="3.2"/></g></svg>
   <p class="brand">Nubi</p>
   <h1 id="authTitle">Connexion</h1>
   <form id="authForm">
@@ -76,7 +76,7 @@
 <!-- Famille -->
 <div class="screen" id="scrFamily" hidden>
  <div class="gate">
-  <img class="logo" src="icons/icon-180.png" alt="">
+  <svg class="nubi m-joie logo-nubi" viewBox="0 0 120 64" aria-hidden="true"><path class="cl" d="M26 56h68a15 15 0 0 0 1.5-29.9A20 20 0 0 0 61 15a23 23 0 0 0-35.5 13.2A14 14 0 0 0 26 56z"/><g class="cf"><path d="M46 42.5q3.5-4.5 7 0M67 42.5q3.5-4.5 7 0"/><path class="cm" d="M55 46.5q5 6.5 10 0z"/><circle cx="44.5" cy="46" r="3.2"/><circle cx="75.5" cy="46" r="3.2"/></g></svg>
   <h1>Bienvenue</h1>
   <p style="margin:0">Commencez le suivi de votre bébé, ou rejoignez celui de votre partenaire avec son code famille.</p>
   <form id="createForm" class="card-form">
@@ -104,6 +104,7 @@
 <header>
  <div class="wrap">
   <div class="top"><div><h1 id="title">Bébé</h1><span class="age" id="age"></span></div>
+   <div class="hnubi" id="hNubi"></div>
    <button class="gear" data-tab="set" aria-label="Réglages"><svg><use href="#i-gear"/></svg></button></div>
   <div class="status"><svg class="ring" id="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="rt" cx="60" cy="60" r="52"/><circle class="rp" id="ringP" cx="60" cy="60" r="52"/></svg><span class="big" id="since">—</span><span class="sub" id="sinceTxt">Aucun biberon noté pour l'instant</span></div>
   <div class="temp" id="temp" hidden></div>
@@ -119,11 +120,14 @@
  </div>
 </header>
 <main class="wrap">
+ <div class="nbcard offline" id="offline" role="status" hidden></div>
  <div class="actions big-only" id="kidActs"></div>
  <div class="minis big-only" id="kidMinis"></div>
  <div class="actions baby-only" id="babyActs"></div>
  <div class="minis baby-only" id="babyMinis"></div>
  <div class="moment" id="moment" hidden></div>
+ <div class="nbcard nbnight" id="night" hidden></div>
+ <div class="nbcard nbtip" id="tip" hidden></div>
  <div class="cday" id="crecheDay" hidden></div>
  <div class="alerts" id="alerts" aria-live="polite"></div>
  <section><h2>Journal du jour</h2><ul class="log" id="homeLog"></ul></section>
@@ -351,7 +355,7 @@
  <div class="rbar"><button class="back" id="resClose" aria-label="Fermer">‹</button><div class="chips" id="resDays" role="group" aria-label="Période"><button class="chip" data-days="7">7 jours</button><button class="chip" data-days="14" aria-pressed="true">14 jours</button><button class="chip" data-days="28">4 semaines</button></div><button class="btn" id="resPrint">PDF</button></div>
  <article class="rdoc" id="resDoc"></article>
 </div>
-<div class="toast" id="toast" hidden><span id="toastTxt"></span><button id="undo">Annuler</button></div>
+<div class="toast" id="toast" role="status" hidden><span id="toastNubi"></span><span class="tt"><span id="toastTxt"></span><small id="toastSub" hidden></small></span><button id="undo">Annuler</button></div>
 
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>

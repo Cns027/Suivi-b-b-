@@ -362,14 +362,28 @@ async function addEvent(ev) {
   const row = { ...ev, baby_id: S.bid, t: new Date(ev.t).toISOString(), t_end: ev.t_end ? new Date(ev.t_end).toISOString() : null };
   const { error } = await sb.from('events').insert(row);
   if (error) { toast('Échec de l\'enregistrement : ' + frErr(error)); return }
+  const c = nubiSays(ev); toast(c.t, null, c);
   reload();
+}
+// Ce que Nubi dit après une note : quoi, et le repère de la journée (avant que la liste soit rechargée).
+function nubiSays(ev) {
+  const day = key(dayDate(0)), today = key(new Date(ev.t)) === day, L = today ? evs(day).filter(e => e.type === ev.type) : [];
+  const ord = n => n === 1 ? '1er' : n + 'e', sub = s => today ? s : '';
+  if (ev.type === 'bib') { const ml = L.reduce((s, e) => s + (+e.ml || 0), 0) + (+ev.ml || 0); return { t: 'Biberon de ' + ev.ml + ' ml noté', sub: sub('C\'est le ' + ord(L.length + 1) + ' aujourd\'hui, ' + ml + ' ml en tout.'), mood: 'repu' } }
+  if (ev.type === 'sei') return ev.t_end ? { t: 'Tétée notée', sub: sub('C\'est la ' + (L.length ? L.length + 1 + 'e' : '1re') + ' aujourd\'hui.'), mood: 'repu' } : { t: 'Tétée en cours', sub: 'Nubi compte le temps pour vous.', mood: 'repu' };
+  if (ev.type === 'cou') { const all = [...L, ev], pp = all.filter(e => e.kind !== 'caca').length, cc = all.filter(e => e.kind !== 'pipi').length; return { t: 'Change noté', sub: sub(plural(pp, 'pipi') + ' et ' + plural(cc, 'caca') + ' aujourd\'hui.'), mood: 'joie' } }
+  if (ev.type === 'vit') return { t: (ev.name || 'Vitamine') + ' : c\'est noté', sub: sub('C\'est fait pour aujourd\'hui.'), mood: 'joie' };
+  if (ev.type === 'tmp') return +ev.c >= FEVER ? { t: 'Température de ' + fmtT(ev.c) + ' notée', sub: 'Fièvre : ' + FEVER_MSG, mood: 'inquiet', long: 1 } : { t: 'Température de ' + fmtT(ev.c) + ' notée', mood: 'joie' };
+  if (ev.type === 'slp') return ev.t_end ? { t: 'Sommeil de ' + dur(ev.t_end - ev.t) + ' noté', mood: 'dort' } : { t: 'Sommeil noté', sub: 'Touchez « Réveil » quand bébé se réveille.', mood: 'dort' };
+  if (ev.type === 'med') return { t: (ev.name || 'Médicament') + ' : c\'est noté', mood: 'joie' };
+  return { t: 'C\'est noté', mood: 'joie' };
 }
 async function wake(id) {
   const ev = S.list.find(e => e.id === id); if (!ev) return;
   ev.t_end = Date.now(); render();
   const { error } = await sb.from('events').update({ t_end: new Date(ev.t_end).toISOString() }).eq('id', id);
   if (error) { toast('Échec de l\'enregistrement : ' + frErr(error)); reload(); return }
-  toast(ev.type === 'sei' ? 'Tétée terminée · ' + durM(Math.round((ev.t_end - ev.t) / 60000)) : 'Réveil noté à ' + hm(ev.t_end) + ' · ' + dur(ev.t_end - ev.t) + ' de sommeil');
+  toast(ev.type === 'sei' ? 'Tétée terminée' : 'Réveil noté à ' + hm(ev.t_end), null, { mood: ev.type === 'sei' ? 'repu' : 'joie', sub: ev.type === 'sei' ? durM(Math.round((ev.t_end - ev.t) / 60000)) + ' de tétée.' : dur(ev.t_end - ev.t) + ' de sommeil.' });
 }
 async function delEvent(ev) {
   const { error } = await sb.from('events').delete().eq('id', ev.id);
@@ -392,9 +406,41 @@ const setSync = t => { $('#sync').textContent = t };
 function lastOf(type) { const all = [...evs(key(dayDate(-1))), ...evs(key(dayDate(0)))].filter(e => e.type === type); return all[all.length - 1] }
 // Nubi, le nuage de l'app : il dort dans les écrans vides et se réjouit dans les cartes souvenirs.
 const NUBI_PATH = 'M26 56h68a15 15 0 0 0 1.5-29.9A20 20 0 0 0 61 15a23 23 0 0 0-35.5 13.2A14 14 0 0 0 26 56z';
-function NUBI(mood) {
-  const face = mood === 'joie' ? '<path d="M46 42.5q3.5-4.5 7 0M67 42.5q3.5-4.5 7 0"/><path class="cm" d="M55 46.5q5 6.5 10 0z"/>' : '<path d="M47 40q3.5 3.2 7 0M66 40q3.5 3.2 7 0M57.5 46q2.5 2 5 0"/>';
-  return `<svg class="nubi" viewBox="0 0 120 64" aria-hidden="true"><path class="cl" d="${NUBI_PATH}"/><g class="cf">${face}<circle cx="44.5" cy="46" r="3.2"/><circle cx="75.5" cy="46" r="3.2"/></g></svg>`;
+// Humeurs : dort, joie (content), repu (vient de manger), baille (le repas approche), inquiet (fièvre), pluie (pas de connexion).
+const NUBI_FACE = {
+  dort: '<path d="M47 40q3.5 3.2 7 0M66 40q3.5 3.2 7 0M57.5 46q2.5 2 5 0"/>',
+  joie: '<path d="M46 42.5q3.5-4.5 7 0M67 42.5q3.5-4.5 7 0"/><path class="cm" d="M55 46.5q5 6.5 10 0z"/>',
+  repu: '<path d="M47 40q3.5 3.2 7 0M66 40q3.5 3.2 7 0M56 45.5q4.5 4 9 0"/>',
+  baille: '<path d="M47 39.5q3.5 2.5 7 0M66 39.5q3.5 2.5 7 0"/><ellipse class="cm" cx="60.5" cy="48.5" rx="3.4" ry="4.4"/>',
+  inquiet: '<circle class="cm" cx="50.5" cy="41" r="2.2"/><circle class="cm" cx="69.5" cy="41" r="2.2"/><path d="M46 35.5l7-2M74 35.5l-7-2M56.5 48.5q4-3 8 0"/>',
+  pluie: '<path d="M47 41.5q3.5-2.4 7 0M66 41.5q3.5-2.4 7 0M56.5 48q4-2.6 8 0"/>'
+};
+const NUBI_EXTRA = {
+  dort: '<g class="zz"><text x="96" y="12">z</text><text x="105" y="2" font-size="10">z</text></g>',
+  repu: '<g class="bl"><circle cx="100" cy="14" r="3"/><circle cx="108" cy="6" r="2"/></g>',
+  inquiet: '<path class="dr" d="M88 24q4 6 0 9q-4-3 0-9z"/>',
+  pluie: '<g class="rn"><path d="M38 60l-2 6M58 61l-2 6M80 60l-2 6"/></g>'
+};
+function NUBI(mood = 'dort') {
+  return `<svg class="nubi m-${mood}" viewBox="0 0 120 64" aria-hidden="true"><path class="cl" d="${NUBI_PATH}"/><g class="cf">${NUBI_FACE[mood] || NUBI_FACE.dort}<circle cx="44.5" cy="46" r="3.2"/><circle cx="75.5" cy="46" r="3.2"/></g>${NUBI_EXTRA[mood] || ''}</svg>`;
+}
+// L'humeur de Nubi dans l'en-tête de l'accueil, selon ce qui se passe avec le bébé.
+function nubiMood() {
+  if (!navigator.onLine) return 'pluie';
+  const lt = lastOf('tmp'); if (lt && +lt.c >= FEVER && Date.now() - lt.t < 12 * 36e5) return 'inquiet';
+  if (sleeping()) return 'dort';
+  if (nursing()) return 'repu';
+  const lb = lastFeed(), iv = +S.settings.interval, since = lb ? Date.now() - lb.t : null;
+  if (since != null && since < 30 * 6e4) return 'repu';
+  if (!isBig() && since != null && iv && since > iv * 36e5 - 20 * 6e4) return 'baille';
+  return 'joie';
+}
+const MOOD_TXT = { dort: 'Nubi dort', joie: 'Nubi est content', repu: 'Nubi est repu', baille: 'Nubi bâille : le prochain repas approche', inquiet: 'Nubi est inquiet : fièvre notée', pluie: 'Nubi est sous la pluie : pas de connexion' };
+function renderHeadNubi() {
+  const el = $('#hNubi'); if (!el) return;
+  const m = nubiMood(); if (el.dataset.m === m) return;
+  const first = !el.dataset.m; el.dataset.m = m; el.innerHTML = NUBI(m); el.title = MOOD_TXT[m];
+  if (!first) { el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop') }
 }
 // Anneau autour du compteur : il se remplit jusqu'au prochain repas prévu (v de 0 à 1),
 // tourne doucement pendant une tétée ou un sommeil en cours ('live', 'slp'), et disparaît sinon (null).
@@ -462,6 +508,7 @@ function render() {
   else if (lb) { $('#since').textContent = dur(Date.now() - lb.t); $('#sinceTxt').textContent = 'depuis ' + (lb.type === 'sei' ? 'la dernière ' : 'le dernier ') + feedTxt(lb) + (iv ? ' · ' + (fd === 'sein' ? 'prochaine' : 'prochain') + ' vers ' + hm(lb.t + iv * 3600000) : '') + (fd !== 'bib' && ns ? ' · prochain sein : ' + SIDE[ns].toLowerCase() : '') }
   else { $('#since').textContent = '—'; $('#sinceTxt').textContent = fd === 'sein' ? 'Aucune tétée notée pour l\'instant' : fd === 'mixte' ? 'Aucune tétée ni biberon noté pour l\'instant' : 'Aucun biberon noté pour l\'instant' }
   setRing(nu ? 'live' : lb && iv ? (Date.now() - lb.t) / (iv * 36e5) : null);
+  renderHeadNubi();
   const ts = today.filter(e => e.type === 'sei'), pp = tc.filter(e => e.kind !== 'caca').length, cc = tc.filter(e => e.kind !== 'pipi').length;
   const st0 = fd === 'sein' ? [[ts.length, 'tétée' + (ts.length > 1 ? 's' : '')], [durM(seiMin(today)), 'au sein'], [pp, 'pipis'], [cc, 'cacas']]
     : fd === 'mixte' ? [[ts.length, 'tétée' + (ts.length > 1 ? 's' : '')], [drunk + ' ml', 'en ' + plural(tb.length, 'biberon')], [pp, 'pipis'], [cc, 'cacas']]
@@ -527,8 +574,63 @@ function render() {
   $('#famCode').textContent = S.code || '—';
   renderMembers();
   if (document.activeElement !== $('#myInit')) $('#myInit').value = S.members[S.user && S.user.id] || '';
-  renderSetMenu(); renderMoment();
+  renderSetMenu(); renderMoment(); renderNight(); renderOffline(); renderTip();
 }
+/* ---------- résumé de la nuit (le matin, de 5 h à midi) ---------- */
+function nightNow() {
+  const now = new Date(); if (now.getHours() < 5 || now.getHours() >= 12 || !S.bid) return null;
+  const day = key(now); if (localStorage.getItem('nuit:' + S.bid + ':' + day)) return null;
+  const a = new Date(now); a.setDate(a.getDate() - 1); a.setHours(21, 0, 0, 0);
+  const b = new Date(now); b.setHours(7, 0, 0, 0); const t0 = +a, t1 = Math.min(+b, Date.now());
+  const L = [...evs(key(a)), ...evs(day)].filter(e => e.t < t1 && (e.t >= t0 || (e.type === 'slp' && (e.t_end || Date.now()) > t0)));
+  if (!L.length) return null;
+  const slp = L.filter(e => e.type === 'slp').map(e => [Math.max(e.t, t0), Math.min(e.t_end || Date.now(), t1)]).filter(([x, y]) => y > x);
+  const sleepMin = Math.round(slp.reduce((s, [x, y]) => s + y - x, 0) / 6e4), longest = slp.slice().sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]))[0];
+  const ty = feedTypes(), feeds = L.filter(e => ty.includes(e.type) && e.t >= t0), ml = feeds.filter(e => e.type === 'bib').reduce((s, e) => s + (+e.ml || 0), 0);
+  const cou = L.filter(e => e.type === 'cou' && e.t >= t0).length, fd = feeding();
+  const word = fd === 'sein' ? 'tétée' : fd === 'bib' ? 'biberon' : 'repas';
+  const stats = [...(sleepMin ? [[durM(sleepMin), 'de sommeil']] : []), [String(feeds.length), feeds.length > 1 && word !== 'repas' ? word + 's' : word], ...(ml ? [[ml + ' ml', 'de lait']] : [[String(cou), cou > 1 ? 'changes' : 'change']])].slice(0, 3);
+  const long = longest && longest[1] - longest[0] >= 60 * 6e4 ? 'Plus longue période de sommeil : ' + dur(longest[1] - longest[0]) + ', de ' + hm(longest[0]) + ' à ' + hm(longest[1]) + '.' : '';
+  return { day, stats, long, name: S.settings.name || 'bébé', until: t1 === +b ? '7 h' : hm(t1) };
+}
+function renderNight() {
+  const el = $('#night'); if (!el) return;
+  const n = $('#moment').hidden ? nightNow() : null; el.hidden = !n; if (!n) { el.dataset.k = ''; return }
+  const k = JSON.stringify(n); if (el.dataset.k === k) return; el.dataset.k = k;
+  el.innerHTML = `<button class="mx" type="button" data-nightx aria-label="Fermer le résumé de la nuit">×</button>${NUBI('joie')}
+   <h2>Bonjour ! Voici la nuit ${/^[aeiouyéèêh]/i.test(n.name) ? 'd\'' : 'de '}${esc(n.name)}</h2><small>De 21 h à ${esc(n.until)}</small>
+   <div class="mst">${n.stats.map(([v, l]) => `<div><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join('')}</div>${n.long ? `<p>${esc(n.long)}</p>` : ''}`;
+}
+/* ---------- pas de connexion : Nubi est sous la pluie ---------- */
+function renderOffline() {
+  const el = $('#offline'); if (!el) return; const off = !navigator.onLine; el.hidden = !off; if (!off || el.innerHTML) return;
+  el.innerHTML = `${NUBI('pluie')}<span><b>Pas de connexion</b>Ce qui est déjà noté reste visible. Les nouvelles notes ne pourront être enregistrées qu'au retour du réseau.</span>`;
+}
+addEventListener('offline', () => { if (S.user) render() });
+addEventListener('online', () => { if (S.user) { render(); loadEvents() } });
+/* ---------- une astuce de Nubi par semaine, au plus ---------- */
+const TIPS = [
+  'Pour suivre à deux, donnez le code famille à l\'autre parent : il est dans Réglages, « Famille et partage ».',
+  'Avant un rendez-vous, Fiche puis « Résumé pour le pédiatre » prépare une page à montrer ou à imprimer.',
+  'Notez vos questions pour le pédiatre dans l\'Agenda : elles vous attendront le jour du rendez-vous.',
+  'Un oubli ? Dans le Journal, « + Ajouter » permet de noter quelque chose à une autre heure.',
+  'Dans Courbes, « 7 derniers jours » montre comment évoluent le lait, le sommeil et les changes.',
+  'Premier sourire, premier bain : notez les premières fois dans la Fiche. Nubi les reprend dans la carte de chaque mois.',
+  'Activez les notifications dans Réglages, « Rappels et notifications », pour être prévenu même quand l\'app est fermée.',
+  'Grands-parents ou nounou peuvent suivre aussi : un même compte peut suivre plusieurs familles.'
+];
+function renderTip() {
+  const el = $('#tip'); if (!el || !S.user) return;
+  const k = 'astuce:' + S.user.id, st = JSON.parse(localStorage.getItem(k) || 'null') || { at: Date.now(), i: 0 };
+  if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(st));
+  const show = Date.now() - st.at > 7 * 864e5 && st.i < TIPS.length && $('#moment').hidden && $('#night').hidden;
+  el.hidden = !show; if (!show || el.dataset.i === String(st.i)) return; el.dataset.i = st.i;
+  el.innerHTML = `<button class="mx" type="button" data-tipx aria-label="Fermer l'astuce">×</button>${NUBI('joie')}<span><b>L'astuce de Nubi</b>${esc(TIPS[st.i])}</span>`;
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-nightx]')) { const n = nightNow(); if (n) localStorage.setItem('nuit:' + S.bid + ':' + n.day, '1'); renderNight(); renderTip(); return }
+  if (e.target.closest('[data-tipx]')) { const k = 'astuce:' + S.user.id, st = JSON.parse(localStorage.getItem(k) || '{"i":0}'); localStorage.setItem(k, JSON.stringify({ at: Date.now(), i: (st.i || 0) + 1 })); renderTip() }
+});
 /* ---------- carte souvenir : chaque mois (puis chaque année), Nubi fête l'âge du bébé ---------- */
 function momentNow() {
   const p = S.profile || {}; if (!p.birthDate || !S.bid) return null;
@@ -1541,7 +1643,13 @@ dlg.addEventListener('close', () => {
 });
 
 let undoFn = null, tt;
-function toast(m, undo) { $('#toastTxt').textContent = m; undoFn = undo; $('#undo').hidden = !undo; $('#toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('#toast').hidden = true, 5000) }
+// Avec o = { mood, sub }, c'est Nubi qui parle : bulle claire avec le nuage et une ligne de repère.
+function toast(m, undo, o) {
+  $('#toastTxt').textContent = m; const sb2 = $('#toastSub'); sb2.textContent = (o && o.sub) || ''; sb2.hidden = !(o && o.sub);
+  $('#toastNubi').innerHTML = o ? NUBI(o.mood || 'joie') : ''; $('#toast').classList.toggle('nb', !!o);
+  undoFn = undo; $('#undo').hidden = !undo; $('#toast').hidden = false; clearTimeout(tt);
+  tt = setTimeout(() => $('#toast').hidden = true, o ? (o.long ? 7000 : 3500) : 5000);
+}
 $('#undo').onclick = () => { undoFn && undoFn(); $('#toast').hidden = true };
 
 document.addEventListener('click', e => {
@@ -2360,8 +2468,9 @@ document.addEventListener('click', async e => {
 
 /* ---------- mini tutoriel : à l'arrivée d'un nouveau membre, et à revoir dans les réglages ---------- */
 const tile = (i, bg) => `<span class="ti" style="background:var(--${bg})"><svg><use href="#i-${i}"/></svg></span>`;
+const TUTO_HI = n => [`Bonjour, je suis Nubi`, `<div class="tuto-nubi">${NUBI('joie')}</div>`, `Je vous accompagne dans le suivi${n}. Voici l'essentiel, en quelques étapes.`];
 const TUTO = {
-  fam: [
+  fam: [TUTO_HI(' de bébé, seul ou à plusieurs'),
     ['Noter en un geste', `<div class="tuto-ill">${tile('bib', 'coral')}${tile('cou', 'sage')}${tile('slp', 'slp')}${tile('vit', 'vit')}</div>`,
       'Sur « Aujourd\'hui », touchez un bouton : biberon, couche, sommeil… C\'est noté tout de suite, à l\'heure actuelle. Juste après, vous pouvez annuler ou changer l\'heure.'],
     ['Tout retrouver', `<div class="tuto-ill">${tile('list', 'card')}${tile('chart', 'card')}${tile('rdvt', 'card')}${tile('id', 'card')}</div>`,
@@ -2370,7 +2479,7 @@ const TUTO = {
       'Tout est partagé en direct avec les autres membres de la famille. Votre initiale montre qui a noté quoi dans le journal.', 'ini'],
     ['Les rappels', `<div class="tuto-ill">${tile('vit', 'vit')}${tile('bib', 'coral')}${tile('rdvt', 'tmp')}</div>`,
       'Nubi peut vous prévenir pour la vitamine, le prochain repas ou un rendez-vous, même quand l\'app est fermée.', 'notif']],
-  creche: [
+  creche: [TUTO_HI(' des enfants de la crèche'),
     ['Le menu de la semaine', `<div class="tuto-ill">${tile('list', 'card')}<span class="tuto-tags"><span class="al">Lait</span><span class="al">Poisson</span></span></div>`,
       'Dans l\'onglet <b>Menu</b>, saisissez une fois le menu de la semaine : collation, dîner et goûter. Pour chaque plat, cochez les allergènes et indiquez le plat de remplacement. « Copier la semaine passée » évite de tout retaper.'],
     ['Les repas, enfant par enfant', `<div class="tuto-ill">${tile('rep', 'rep')}<span class="tuto-q"><b class="on">Tout</b><b>Bien</b><b>Un peu</b><b>Rien</b></span></div>`,
@@ -2756,8 +2865,9 @@ applyLook();
   const skyBox = $('#skyOn'), setSky = on => document.documentElement.classList.toggle('nosky', !on);
   setSky(localStorage.getItem('sky') !== 'off'); skyBox.checked = localStorage.getItem('sky') !== 'off';
   skyBox.addEventListener('change', () => { localStorage.setItem('sky', skyBox.checked ? 'on' : 'off'); setSky(skyBox.checked) });
-  const hd = document.querySelector('#vHome header');
-  if (hd) { const h = document.createElement('div'); h.className = 'hsky'; h.setAttribute('aria-hidden', 'true'); h.innerHTML = clouds([[6, 70, 150, .55, false], [48, 92, 200, .12, true], [72, 54, 130, .8, false]]); hd.prepend(h) }
+  // L'en-tête de l'accueil n'a plus de nuages décoratifs : Nubi y vit (voir renderHeadNubi).
+  const hd = null;
+  if (hd) { const h = document.createElement('div'); h.className = 'hsky'; h.setAttribute('aria-hidden', 'true'); h.innerHTML = clouds([[6, 70, 150, .55, false], [48, 92, 200, .12, false], [72, 54, 130, .8, false]]); hd.prepend(h) }
   // Changement d'onglet : la page apparaît en douceur.
   document.addEventListener('click', e => { const t = e.target.closest('.tabbar [data-tab]'); if (!t || calm.matches) return; wake(t.querySelector('svg')); requestAnimationFrame(() => { const v = document.querySelector('#scrApp .view:not([hidden])'); if (!v) return; v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter') }) });
 }
