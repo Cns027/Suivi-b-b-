@@ -390,6 +390,22 @@ const setSync = t => { $('#sync').textContent = t };
 
 /* ---------- affichage ---------- */
 function lastOf(type) { const all = [...evs(key(dayDate(-1))), ...evs(key(dayDate(0)))].filter(e => e.type === type); return all[all.length - 1] }
+// Nubi, le nuage de l'app : il dort dans les écrans vides et se réjouit dans les cartes souvenirs.
+const NUBI_PATH = 'M26 56h68a15 15 0 0 0 1.5-29.9A20 20 0 0 0 61 15a23 23 0 0 0-35.5 13.2A14 14 0 0 0 26 56z';
+function NUBI(mood) {
+  const face = mood === 'joie' ? '<path d="M46 42.5q3.5-4.5 7 0M67 42.5q3.5-4.5 7 0"/><path class="cm" d="M55 46.5q5 6.5 10 0z"/>' : '<path d="M47 40q3.5 3.2 7 0M66 40q3.5 3.2 7 0M57.5 46q2.5 2 5 0"/>';
+  return `<svg class="nubi" viewBox="0 0 120 64" aria-hidden="true"><path class="cl" d="${NUBI_PATH}"/><g class="cf">${face}<circle cx="44.5" cy="46" r="3.2"/><circle cx="75.5" cy="46" r="3.2"/></g></svg>`;
+}
+// Anneau autour du compteur : il se remplit jusqu'au prochain repas prévu (v de 0 à 1),
+// tourne doucement pendant une tétée ou un sommeil en cours ('live', 'slp'), et disparaît sinon (null).
+function setRing(v) {
+  const st = $('#vHome .status'), r = $('#ring'), C = 326.7;
+  st.classList.toggle('rg', v != null); if (v == null) return;
+  const live = typeof v !== 'number', f = live ? .22 : Math.min(1, Math.max(.03, v));
+  r.classList.toggle('live', live); r.classList.toggle('slp', v === 'slp'); r.classList.toggle('late', !live && v >= 1);
+  $('#ringP').style.strokeDasharray = (f * C).toFixed(1) + ' ' + C;
+  $('#since').classList.toggle('long', $('#since').textContent.length > 6);
+}
 function dur(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + pad(m % 60) }
 const dayLabel = o => o === 0 ? 'Aujourd\'hui' : o === -1 ? 'Hier' : dayDate(o).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' });
 const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
@@ -445,6 +461,7 @@ function render() {
   if (nu) { $('#since').textContent = dur(Date.now() - nu.t); $('#sinceTxt').textContent = 'de tétée en cours (' + (SIDE_TXT[nu.kind] || 'sein') + ', depuis ' + hm(nu.t) + ')' }
   else if (lb) { $('#since').textContent = dur(Date.now() - lb.t); $('#sinceTxt').textContent = 'depuis ' + (lb.type === 'sei' ? 'la dernière ' : 'le dernier ') + feedTxt(lb) + (iv ? ' · ' + (fd === 'sein' ? 'prochaine' : 'prochain') + ' vers ' + hm(lb.t + iv * 3600000) : '') + (fd !== 'bib' && ns ? ' · prochain sein : ' + SIDE[ns].toLowerCase() : '') }
   else { $('#since').textContent = '—'; $('#sinceTxt').textContent = fd === 'sein' ? 'Aucune tétée notée pour l\'instant' : fd === 'mixte' ? 'Aucune tétée ni biberon noté pour l\'instant' : 'Aucun biberon noté pour l\'instant' }
+  setRing(nu ? 'live' : lb && iv ? (Date.now() - lb.t) / (iv * 36e5) : null);
   const ts = today.filter(e => e.type === 'sei'), pp = tc.filter(e => e.kind !== 'caca').length, cc = tc.filter(e => e.kind !== 'pipi').length;
   const st0 = fd === 'sein' ? [[ts.length, 'tétée' + (ts.length > 1 ? 's' : '')], [durM(seiMin(today)), 'au sein'], [pp, 'pipis'], [cc, 'cacas']]
     : fd === 'mixte' ? [[ts.length, 'tétée' + (ts.length > 1 ? 's' : '')], [drunk + ' ml', 'en ' + plural(tb.length, 'biberon')], [pp, 'pipis'], [cc, 'cacas']]
@@ -469,6 +486,7 @@ function render() {
     if (zz) { $('#since').textContent = dur(Date.now() - zz.t); $('#sinceTxt').textContent = 'de ' + (SLP[zz.kind] || 'sommeil').toLowerCase() + ' en cours, depuis ' + hm(zz.t) }
     else if (lr) { $('#since').textContent = dur(Date.now() - lr.t); $('#sinceTxt').textContent = 'depuis le dernier repas (' + (MEAL[lr.kind] || 'repas').toLowerCase() + ' à ' + hm(lr.t) + ')' }
     else { $('#since').textContent = '—'; $('#sinceTxt').textContent = 'Aucun repas noté pour l\'instant' }
+    setRing(zz ? 'slp' : null);
     const nCol = today.filter(e => e.type === 'rep' && e.kind === 'collation').length, ml = today.filter(e => e.type === 'eau').reduce((s, e) => s + (+e.ml || 0), 0);
     $('#kidLine').hidden = !(nCol || ml); $('#kidLine').textContent = [ml ? 'Eau : ' + ml + ' ml' : '', nCol ? plural(nCol, 'collation') : ''].filter(Boolean).join(' · ');
     const st = [[today.filter(e => e.type === 'rep' && e.kind !== 'collation').length, 'repas'], [durM(siesteMin(today)), 'de sieste'], [tp.filter(e => e.kind !== 'acc').length, 'au pot'], [tp.filter(e => e.kind === 'acc').length, 'accident' + (tp.filter(e => e.kind === 'acc').length > 1 ? 's' : '')]];
@@ -486,7 +504,7 @@ function render() {
   const lt = lastOf('tmp'), te = $('#temp');
   if (lt) { te.hidden = false; const hot = +lt.c >= FEVER; te.className = 'temp' + (hot ? ' hot' : ''); te.textContent = (hot ? 'Fièvre : ' : 'Dernière température : ') + fmtT(lt.c) + ' à ' + hm(lt.t) + (hot ? ' — ' + FEVER_MSG : '') }
   else te.hidden = true;
-  $('#homeLog').innerHTML = today.length ? today.slice().reverse().map(logItem).join('') : '<li class="empty" style="display:block">Rien de noté aujourd\'hui. Utilisez les boutons ci-dessus.</li>';
+  $('#homeLog').innerHTML = today.length ? today.slice().reverse().map(logItem).join('') : '<li class="empty nb" style="display:flex">' + NUBI() + '<span>Rien de noté aujourd\'hui. Utilisez les boutons ci-dessus.</span></li>';
   // Journal du jour choisi
   const list = evs(key(dayDate(S.offset)));
   $('#day').textContent = dayLabel(S.offset);
@@ -496,7 +514,7 @@ function render() {
   $('#dStats').innerHTML = (!big && feeding() !== 'bib' ? [plural(tsl.length, 'tétée'), durM(seiMin(list)) + ' au sein', ...(feeding() === 'mixte' ? [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml en ' + plural(bibs.length, 'biberon')] : []), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')] : big ? [plural(list.filter(e => e.type === 'rep' && e.kind !== 'collation').length, 'repas').replace('repass', 'repas'), ...(list.some(e => e.kind === 'collation' && e.type === 'rep') ? [plural(list.filter(e => e.type === 'rep' && e.kind === 'collation').length, 'collation')] : []), ...(list.some(e => e.type === 'eau') ? [list.filter(e => e.type === 'eau').reduce((s, e) => s + (+e.ml || 0), 0) + ' ml d\'eau'] : []), durM(siesteMin(list)) + ' de sieste', pots.filter(e => e.kind !== 'acc').length + ' au pot', plural(pots.filter(e => e.kind === 'acc').length, 'accident')] : [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml', plural(bibs.length, 'biberon'), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')]).concat(tirMl ? [tirMl + ' ml tirés'] : []).map(x => `<span>${x}</span>`).join('');
   $('#filters').innerHTML = Object.entries(filters()).filter(([k]) => k === 'all' || k === S.filter || list.some(e => (e.type === 'rep' && e.kind === 'collation' ? 'rep' : e.type) === k)).map(([k, l]) => `<button data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('');
   const shown = S.filter === 'all' ? list : list.filter(e => e.type === S.filter);
-  $('#log').innerHTML = shown.length ? shown.slice().reverse().map(logItem).join('') : `<li class="empty" style="display:block">${S.filter === 'all' ? 'Rien de noté ce jour-là.' : 'Rien dans « ' + filters()[S.filter] + ' » ce jour-là.'} Touchez « + Ajouter » en bas pour noter un oubli.</li>`;
+  $('#log').innerHTML = shown.length ? shown.slice().reverse().map(logItem).join('') : `<li class="empty nb" style="display:flex">${NUBI()}<span>${S.filter === 'all' ? 'Rien de noté ce jour-là.' : 'Rien dans « ' + filters()[S.filter] + ' » ce jour-là.'} Touchez « + Ajouter » en bas pour noter un oubli.</span></li>`;
   renderRems(); checkAlerts();
   if (document.activeElement !== $('#name')) $('#name').value = S.settings.name || '';
   $('#interval').value = String(S.settings.interval);
@@ -509,7 +527,64 @@ function render() {
   $('#famCode').textContent = S.code || '—';
   renderMembers();
   if (document.activeElement !== $('#myInit')) $('#myInit').value = S.members[S.user && S.user.id] || '';
-  renderSetMenu();
+  renderSetMenu(); renderMoment();
+}
+/* ---------- carte souvenir : chaque mois (puis chaque année), Nubi fête l'âge du bébé ---------- */
+function momentNow() {
+  const p = S.profile || {}; if (!p.birthDate || !S.bid) return null;
+  const [by, bm, bd] = p.birthDate.split('-').map(Number), now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const at = k => new Date(by, bm - 1 + k, Math.min(bd, new Date(by, bm + k, 0).getDate()));
+  let m = (t0.getFullYear() - by) * 12 + t0.getMonth() - (bm - 1); if (at(m) > t0) m--;
+  const late = Math.round((t0 - at(m)) / 864e5);
+  if (m < 1 || late > 2 || (m > 12 && m % 12) || m > 36) return null;
+  if (localStorage.getItem('moment:' + S.bid + ':' + m)) return null;
+  const y = m / 12, label = m < 12 ? m + ' mois' : y + (y > 1 ? ' ans' : ' an');
+  const gain = k => { const pts = series(k); return pts.length > 1 ? pts[pts.length - 1].v - pts[0].v : null };
+  const g = gain('weight'), l = gain('length'), days = Math.round((t0 - new Date(by, bm - 1, bd)) / 864e5);
+  const stats = [...(g ? [[(g > 0 ? '+' : '') + num(g, 0) + ' g', 'depuis la naissance']] : []), ...(l ? [[(l > 0 ? '+' : '') + num(l) + ' cm', 'de taille']] : []), [String(days), 'jours ensemble']];
+  const from = key(at(m - (m > 12 ? 12 : 1))), firsts = (S.ms || []).filter(x => x.on_date >= from).slice(-2);
+  return { m, label, date: at(m), name: S.settings.name || 'Bébé', stats, firsts };
+}
+function renderMoment() {
+  const el = $('#moment'); if (!el) return;
+  const mo = momentNow(); el.hidden = !mo; if (!mo) { el.dataset.k = ''; return }
+  const k = S.bid + ':' + mo.m + ':' + mo.stats.map(x => x[0]).join() + ':' + mo.firsts.map(x => x.id).join();
+  if (el.dataset.k === k) return; el.dataset.k = k;
+  el.innerHTML = `<button class="mx" type="button" data-momentx aria-label="Fermer la carte">×</button>${NUBI('joie')}
+   <small>${esc(longD(key(mo.date)))}</small><h2>${esc(mo.name)} a ${esc(mo.label)}</h2>
+   <div class="mst">${mo.stats.map(([v, l]) => `<div><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join('')}</div>
+   ${mo.firsts.map(x => `<div class="mfirst"><b>${esc(x.title)}</b> le ${esc(shortD(x.on_date + 'T12:00'))}</div>`).join('')}
+   <button class="btn" type="button" data-momentshare>Partager la carte</button>`;
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-momentx]')) { const mo = momentNow(); if (mo) localStorage.setItem('moment:' + S.bid + ':' + mo.m, '1'); renderMoment(); return }
+  if (e.target.closest('[data-momentshare]')) shareMoment();
+});
+// Image 1080 × 1350 de la carte, dessinée avec les couleurs et les polices de l'app, partagée ou téléchargée.
+async function shareMoment() {
+  const mo = momentNow(); if (!mo) return;
+  try { await Promise.all(['700 100px "Baloo 2"', '600 40px Nunito', '700 40px Nunito'].map(f => document.fonts.load(f))) } catch {}
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const x = c.getContext('2d');
+  const rr = (X, Y, W, H, R) => { x.beginPath(); x.moveTo(X + R, Y); x.arcTo(X + W, Y, X + W, Y + H, R); x.arcTo(X + W, Y + H, X, Y + H, R); x.arcTo(X, Y + H, X, Y, R); x.arcTo(X, Y, X + W, Y, R); x.closePath() };
+  const bg = x.createLinearGradient(0, 0, 0, 1350); bg.addColorStop(0, '#f3e6c2'); bg.addColorStop(1, '#f6f1e7'); x.fillStyle = bg; x.fillRect(0, 0, 1080, 1350);
+  [[120, 150, '#e7a9b6', .3], [930, 210, '#8aa27a', -.2], [200, 470, '#cbc6e6', .6], [900, 520, '#e3c86e', .9], [520, 110, '#efd3c4', .1]].forEach(([X, Y, col, a]) => { x.save(); x.translate(X, Y); x.rotate(a); x.fillStyle = col; x.fillRect(-14, -14, 28, 28); x.restore() });
+  x.save(); x.translate(540 - 60 * 3.4, 150); x.scale(3.4, 3.4);
+  x.fillStyle = '#fffdf8'; x.strokeStyle = '#e6dcc8'; x.lineWidth = 2; const cl = new Path2D(NUBI_PATH); x.fill(cl); x.stroke(cl);
+  x.strokeStyle = '#b4a993'; x.lineWidth = 2.2; x.lineCap = 'round'; x.stroke(new Path2D('M46 42.5q3.5-4.5 7 0M67 42.5q3.5-4.5 7 0'));
+  x.fillStyle = '#b4a993'; x.fill(new Path2D('M55 46.5q5 6.5 10 0z')); x.fillStyle = '#f2cdc1'; x.beginPath(); x.arc(44.5, 46, 3.2, 0, 7); x.arc(75.5, 46, 3.2, 0, 7); x.fill(); x.restore();
+  x.textAlign = 'center'; x.fillStyle = '#6f6e5c'; x.font = '600 40px Nunito'; x.fillText(longD(key(mo.date)), 540, 450);
+  const title = mo.name + ' a ' + mo.label; let fs = 120; do { x.font = `700 ${fs}px "Baloo 2"`; fs -= 4 } while (x.measureText(title).width > 960 && fs > 50);
+  x.fillStyle = '#3a3b2f'; x.fillText(title, 540, 580);
+  const n = mo.stats.length, w = (960 - (n - 1) * 24) / n;
+  mo.stats.forEach(([v, l], i) => { const X = 60 + i * (w + 24); x.fillStyle = 'rgba(255,255,255,.7)'; rr(X, 650, w, 210, 36); x.fill();
+    x.fillStyle = '#3a3b2f'; x.font = '700 76px "Baloo 2"'; x.fillText(v, X + w / 2, 760); x.fillStyle = '#6f6e5c'; x.font = '600 32px Nunito'; x.fillText(l, X + w / 2, 815) });
+  mo.firsts.forEach((f, i) => { const Y = 900 + i * 130; x.fillStyle = 'rgba(255,255,255,.7)'; rr(60, Y, 960, 104, 32); x.fill();
+    x.textAlign = 'left'; x.fillStyle = '#3a3b2f'; x.font = '700 40px Nunito'; x.fillText(f.title, 104, Y + 66); x.textAlign = 'right'; x.fillStyle = '#6f6e5c'; x.font = '600 34px Nunito'; x.fillText('le ' + shortD(f.on_date + 'T12:00'), 976, Y + 66); x.textAlign = 'center' });
+  x.fillStyle = '#566a4b'; x.font = '700 44px "Baloo 2"'; x.fillText('Nubi', 540, 1290);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png')), file = new File([blob], (mo.name + '-' + mo.label).replace(/\s+/g, '-') + '.png', { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: title }) } catch {} return }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('Carte enregistrée dans vos téléchargements');
 }
 function remState(r) {
   const today = evs(key(dayDate(0))).filter(e => e.type === 'vit' && e.rid === r.id);
@@ -524,7 +599,7 @@ function renderRems() {
   $('#rems').innerHTML = rs.length ? rs.map(r => {
     const st = remState(r);
     return `<div class="rem"><time>${esc(r.time)}</time><b>${esc(r.name)}</b><span class="tag ${st.cls}">${st.txt}</span><button class="del" data-rdel="${esc(r.id)}" aria-label="Supprimer le rappel">×</button></div>`
-  }).join('') : '<div class="empty">Aucun rappel. Touchez « + Ajouter un rappel » pour la vitamine D, K… avec son heure.</div>';
+  }).join('') : '<div class="empty nb">' + NUBI() + '<span>Aucun rappel. Touchez « + Ajouter un rappel » pour la vitamine D, K… avec son heure.</span></div>';
 }
 function checkAlerts() {
   const out = [];
@@ -601,7 +676,7 @@ function renderWeek() {
     ...(feeding() !== 'sein' ? [[Math.round(a.ml) + ' ml', 'bus par jour'], [a.nb.toFixed(1).replace('.', ','), 'biberons par jour']] : []),
     [a.cou.toFixed(1).replace('.', ','), 'couches par jour'],
   ].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('') : '';
-  if (!days.some(d => d.any)) { $('#wkCharts').innerHTML = '<div class="empty" style="margin-top:14px">Pas encore de données sur ces 7 jours.</div>'; return }
+  if (!days.some(d => d.any)) { $('#wkCharts').innerHTML = '<div class="empty nb" style="margin-top:14px">' + NUBI() + '<span>Pas encore de données sur ces 7 jours.</span></div>'; return }
   const temps = days.filter(d => d.tn);
   const tempHtml = `<div class="chart"><h3>Température</h3>${temps.length ? `<ul class="temps">${temps.map(d => `<li><span>${esc(d.lab)}</span><span class="${d.tmax >= FEVER ? 'hot' : ''}">${d.tn > 1 ? fmtT(d.tmin) + ' – ' : ''}${fmtT(d.tmax)}${d.tmax >= FEVER ? ' · fièvre' : ''} <small>(${d.tn} relevé${d.tn > 1 ? 's' : ''})</small></span></li>`).join('')}</ul>` : '<p class="note">Aucune température notée cette semaine.</p>'}</div>`;
   if (big) {
@@ -664,7 +739,7 @@ function rdvItem(r) {
 function renderRdv() {
   const nx = S.rdv.find(r => r.at > Date.now() - 1800e3);
   $('#nextRdv').innerHTML = nx ? `<div class="next"><small>Prochain rendez-vous · ${relDay(nx.at)}</small><b>${esc(rdvName(nx))}</b><span>${esc(longDate(nx.at))} à ${hm(nx.at)}${nx.place ? ' · ' + esc(nx.place) : ''}</span></div>`
-    : '<div class="empty" style="margin-top:14px">Aucun rendez-vous à venir.</div>';
+    : '<div class="empty nb" style="margin-top:14px">' + NUBI() + '<span>Aucun rendez-vous à venir.</span></div>';
   const m = S.cal, y = m.getFullYear(), mo = m.getMonth();
   $('#calMonth').textContent = m.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric' });
   const first = new Date(y, mo, 1, 12), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
@@ -687,7 +762,7 @@ function renderRdv() {
     title = 'En ' + m.toLocaleDateString('fr-BE', { month: 'long' });
   }
   $('#calListTitle').textContent = title;
-  $('#rdvList').innerHTML = list.length ? list.map(rdvItem).join('') : `<li class="empty" style="display:block">${S.calSel ? 'Aucun rendez-vous ce jour-là.' : 'Aucun rendez-vous ce mois-ci.'}</li>`;
+  $('#rdvList').innerHTML = list.length ? list.map(rdvItem).join('') : `<li class="empty nb" style="display:flex">${NUBI()}<span>${S.calSel ? 'Aucun rendez-vous ce jour-là.' : 'Aucun rendez-vous ce mois-ci.'}</span></li>`;
 }
 function openRdv(r, dayK) {
   let kind = r ? r.kind : 'pediatre';
@@ -839,7 +914,7 @@ function renderFiche() {
     return `<li><div class="when"><b>${d.getDate()} ${d.toLocaleDateString('fr-BE', { month: 'short' })}</b><small>${d.getFullYear()}</small></div>
     <div class="what" data-vac="${esc(v.id)}"><b><span class="kind vk">${esc(v.name)}</span>${esc(v.dose || '')}</b><span>${[v.place, v.lot && 'lot ' + v.lot, v.note].filter(Boolean).map(esc).join(' · ')}</span></div>
     <button class="del" data-vdel="${esc(v.id)}" aria-label="Supprimer le vaccin">×</button></li>`
-  }).join('') : '<li class="empty" style="display:block">Aucun vaccin noté. Ajoutez-les depuis le carnet de santé.</li>';
+  }).join('') : '<li class="empty nb" style="display:flex">' + NUBI() + '<span>Aucun vaccin noté. Ajoutez-les depuis le carnet de santé.</span></li>';
   renderVacPlan(); renderMs();
 }
 function openFiche() {
@@ -920,7 +995,7 @@ const MS_PICK = ['Chute du cordon', 'Premier bain', 'Premier sourire', 'Premier 
 async function loadMs() {
   const { data, error } = await sb.from('milestones').select('*').eq('baby_id', S.bid).order('on_date');
   if (error) return;
-  S.ms = data; if (S.tab === 'fiche') renderMs();
+  S.ms = data; if (S.tab === 'fiche') renderMs(); renderMoment();
 }
 function renderMs() {
   $('#msList').innerHTML = S.ms.length ? S.ms.slice().reverse().map(m => {
@@ -929,7 +1004,7 @@ function renderMs() {
     return `<li><div class="when"><b>${d.getDate()} ${d.toLocaleDateString('fr-BE', { month: 'short' })}</b><small>${d.getFullYear()}</small></div>
     <div class="what" data-ms="${esc(m.id)}"><b>${esc(m.title)}</b><span>${[at, m.note].filter(Boolean).map(esc).join(' · ')}</span></div>
     <button class="del" data-msdel="${esc(m.id)}" aria-label="Supprimer">×</button></li>`;
-  }).join('') : '<li class="empty" style="display:block">Notez ici les grands moments : chute du cordon, premier sourire…</li>';
+  }).join('') : '<li class="empty nb" style="display:flex">' + NUBI() + '<span>Notez ici les grands moments : chute du cordon, premier sourire…</span></li>';
 }
 function msAge(day) {
   const b = Date.parse(S.profile.birthDate + 'T12:00'), n = Math.round((Date.parse(day + 'T12:00') - b) / 864e5);
@@ -1141,7 +1216,7 @@ function renderGrowth() {
   const list = [['weight', w], ['length', l], ['head', hd]].filter(([, s]) => s.length);
   const ref = whoOK();
   $('#growthCharts').innerHTML = list.length ? list.map(([m, s]) => `<div class="gchart"><h3>${GM[m].t}</h3>${ref ? `<p class="note" style="margin:0 0 4px">${esc(pctText(m, s[s.length - 1]))}</p>` : ''}${s.length > 1 || ref ? `<div class="gfig" id="gf-${m}"></div>` : `<p class="note" style="margin:0">Une seule mesure (${esc(GM[m].u(s[0].v))} le ${esc(shortD(s[0].t))}) : la courbe apparaîtra dès la deuxième.</p>`}</div>`).join('')
-    : '<div class="empty" style="margin-top:12px">Aucune mesure. Ajoutez le poids et la taille de naissance dans la fiche, puis chaque pesée (ONE, pédiatre).</div>';
+    : '<div class="empty nb" style="margin-top:12px">' + NUBI() + '<span>Aucune mesure. Ajoutez le poids et la taille de naissance dans la fiche, puis chaque pesée (ONE, pédiatre).</span></div>';
   if (list.length && ref) $('#growthCharts').insertAdjacentHTML('beforeend', '<p class="note">Lignes grises : courbes de croissance de l\'OMS pour les ' + (S.profile.sex === 'F' ? 'filles' : 'garçons') + ' (P3, P15, P50, P85, P97). Ce qui compte surtout, c\'est que la courbe d\'Eli suive régulièrement sa ligne ; parlez-en au pédiatre ou à l\'ONE en cas de doute.</p>'.replace('d\'Eli', deName()));
   for (const [m, s] of list) if (s.length > 1 || ref) { const fig = $('#gf-' + m); if (S.animGro) fig.dataset.anim = '1'; drawLine(fig, s, GM[m].u, ref ? m : null) }
   S.animGro = false;

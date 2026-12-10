@@ -105,7 +105,7 @@
  <div class="wrap">
   <div class="top"><div><h1 id="title">Bébé</h1><span class="age" id="age"></span></div>
    <button class="gear" data-tab="set" aria-label="Réglages"><svg><use href="#i-gear"/></svg></button></div>
-  <div class="status"><span class="big" id="since">—</span><span class="sub" id="sinceTxt">Aucun biberon noté pour l'instant</span></div>
+  <div class="status"><svg class="ring" id="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="rt" cx="60" cy="60" r="52"/><circle class="rp" id="ringP" cx="60" cy="60" r="52"/></svg><span class="big" id="since">—</span><span class="sub" id="sinceTxt">Aucun biberon noté pour l'instant</span></div>
   <div class="temp" id="temp" hidden></div>
   <div class="temp" id="kidLine" hidden></div>
   <div class="stats">
@@ -123,6 +123,7 @@
  <div class="minis big-only" id="kidMinis"></div>
  <div class="actions baby-only" id="babyActs"></div>
  <div class="minis baby-only" id="babyMinis"></div>
+ <div class="moment" id="moment" hidden></div>
  <div class="cday" id="crecheDay" hidden></div>
  <div class="alerts" id="alerts" aria-live="polite"></div>
  <section><h2>Journal du jour</h2><ul class="log" id="homeLog"></ul></section>
