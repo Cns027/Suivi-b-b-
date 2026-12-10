@@ -358,11 +358,20 @@ const nextSide = () => { const l = lastOf('sei'); return l && l.kind === 'g' ? '
 const feedTxt = e => e.type === 'sei' ? 'tétée (' + (SIDE_TXT[e.kind] || 'sein') + (e.t_end ? ', ' + durM(Math.round((e.t_end - e.t) / 60000)) : '') + ' à ' + hm(e.t) + ')' : 'biberon (' + e.ml + ' ml à ' + hm(e.t) + ')';
 const siesteMin = l => Math.round(l.filter(e => e.type === 'slp' && e.kind !== 'nuit').reduce((s, e) => s + ((e.t_end || Date.now()) - e.t), 0) / 60000);
 const durM = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + pad(m % 60) : '');
+// Un biberon, une tétée, un repas ou un change noté pendant un sommeil en cours : bébé est réveillé, le sommeil se termine à cette heure-là.
+const WAKES = ['bib', 'sei', 'cou', 'rep'];
+// Bouton Sommeil/Réveil visible sur l'accueil (sinon la bannière garde son propre bouton Réveil).
+const slpBtn = () => [...document.querySelectorAll('#vHome [data-open=slp]')].some(b => !b.closest('[hidden]'));
 async function addEvent(ev) {
   const row = { ...ev, baby_id: S.bid, t: new Date(ev.t).toISOString(), t_end: ev.t_end ? new Date(ev.t_end).toISOString() : null };
   const { error } = await sb.from('events').insert(row);
   if (error) { toast('Échec de l\'enregistrement : ' + frErr(error)); return }
-  const c = nubiSays(ev); toast(c.t, null, c);
+  const c = nubiSays(ev), z = WAKES.includes(ev.type) && sleeping();
+  if (z && ev.t >= z.t && ev.t <= Date.now() + 6e4) {
+    const { error: e2 } = await sb.from('events').update({ t_end: new Date(ev.t).toISOString() }).eq('id', z.id);
+    if (!e2) { z.t_end = ev.t; c.sub = 'Réveil noté à ' + hm(ev.t) + ' après ' + dur(ev.t - z.t) + ' de sommeil.' + (c.sub ? ' ' + c.sub : ''); c.long = true }
+  }
+  toast(c.t, null, c);
   reload();
 }
 // Ce que Nubi dit après une note : quoi, et le repère de la journée (avant que la liste soit rechargée).
@@ -516,9 +525,9 @@ function render() {
   st0.forEach(r => { if (r[1] === 'pipis' || r[1] === 'cacas') r[1] = r[0] > 1 ? r[1] : r[1].slice(0, -1) });
   [['sMl', 'lMl'], ['sBib', 'lBib'], ['sPipi', 'lPipi'], ['sCaca', 'lCaca']].forEach(([v, l], i) => { $('#' + v).textContent = st0[i][0]; $('#' + l).textContent = st0[i][1] });
   const A = ([k, l]) => `<button class="act a-${k}" data-open="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`, M = ([k, l]) => `<button class="mini a-${k}" data-open="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`;
-  const lay = fd === 'sein' ? [[['sei', 'Tétée'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']], [['med', 'Médicament'], ['tir', 'Tire-lait']]]
-    : fd === 'mixte' ? [[['sei', 'Tétée'], ['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine']], [['tmp', 'Température'], ['med', 'Médicament'], ['tir', 'Tire-lait']]]
-    : [[['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']], [['med', 'Médicament'], ...(showTir() ? [['tir', 'Tire-lait']] : [])]];
+  const lay = fd === 'sein' ? [[['sei', 'Tétée'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']], [['slp', 'Sommeil'], ['med', 'Médicament'], ['tir', 'Tire-lait']]]
+    : fd === 'mixte' ? [[['sei', 'Tétée'], ['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine']], [['slp', 'Sommeil'], ['tmp', 'Température'], ['med', 'Médicament'], ['tir', 'Tire-lait']]]
+    : [[['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']], [['slp', 'Sommeil'], ['med', 'Médicament'], ...(showTir() ? [['tir', 'Tire-lait']] : [])]];
   const la = lay[0].map(A).join('') + '|' + lay[1].map(M).join('');
   if ($('#babyActs').dataset.lay !== la) { $('#babyActs').dataset.lay = la; $('#babyActs').innerHTML = lay[0].map(A).join(''); $('#babyMinis').innerHTML = lay[1].map(M).join(''); $('#babyMinis').classList.toggle('one', lay[1].length === 1); $('#babyMinis').classList.toggle('three', lay[1].length === 3) }
   // Les 4 premiers boutons choisis en grand, les suivants en petit, puis « Plus » s'il reste des activités cachées.
@@ -527,6 +536,13 @@ function render() {
     $('#kidMinis').dataset.lay = kla; $('#kidActs').innerHTML = kb.map(A).join(''); $('#kidActs').hidden = !kb.length;
     $('#kidMinis').innerHTML = kl.map(M).join(''); $('#kidMinis').hidden = !kl.length;
     $('#kidMinis').classList.toggle('one', kl.length === 1); $('#kidMinis').classList.toggle('three', kl.length === 3);
+  }
+  // Pendant un sommeil, le bouton Sommeil devient Réveil (un appui termine le sommeil).
+  const zzz = sleeping();
+  for (const b of document.querySelectorAll('#vHome [data-open=slp]')) {
+    const on = !!zzz; if (b.dataset.awake === String(on)) continue; b.dataset.awake = on;
+    b.classList.toggle('a-wake', on); b.innerHTML = `<svg><use href="#i-${on ? 'sun' : 'slp'}"/></svg>${on ? 'Réveil' : 'Sommeil'}`;
+    b.setAttribute('aria-label', on ? 'Réveil : bébé dort depuis ' + hm(zzz.t) : 'Sommeil');
   }
   if (big) {
     const zz = sleeping(), lr = [...evs(key(dayDate(-1))), ...today].filter(e => e.type === 'rep').pop(), tp = today.filter(e => e.type === 'pot');
@@ -720,7 +736,7 @@ function checkAlerts() {
   const pale = S.list.filter(e => e.type === 'cou' && e.color === 'pale' && Date.now() - e.t < 48 * 3600e3).pop();
   if (pale) out.push(`<div class="alert hot"><span>Selles pâles notées ${whenTxt(pale.t)} : à signaler rapidement au médecin ou à l'ONE.</span></div>`);
   const zz = sleeping();
-  if (zz) out.push(`<div class="alert breathe"><span>${esc(SLP[zz.kind] || 'Sommeil')} depuis ${hm(zz.t)} (${dur(Date.now() - zz.t)})</span><button data-wake="${esc(zz.id)}">Réveil</button></div>`);
+  if (zz) out.push(`<div class="alert breathe"><span>${esc(SLP[zz.kind] || 'Sommeil')} depuis ${hm(zz.t)} (${dur(Date.now() - zz.t)})</span>${slpBtn() ? '' : `<button data-wake="${esc(zz.id)}">Réveil</button>`}</div>`);
   const nu = nursing();
   if (nu) out.push(`<div class="alert breathe"><span>Tétée en cours · ${esc(SIDE_TXT[nu.kind] || 'sein')} depuis ${hm(nu.t)} (${dur(Date.now() - nu.t)})</span><button data-wake="${esc(nu.id)}">Fin</button></div>`);
   const big = isBig(), lb0 = big || feeding() === 'sein' ? null : lastOf('bib');
@@ -1459,7 +1475,7 @@ function open(kind) {
   if (kind === 'rdv') return openRdv(null);
   if (kind === 'gro') return openGrowth(null);
   if (kind === 'pick') {
-    sheet.innerHTML = `<h2>Ajouter${S.stampOff ? ' · ' + esc(dayLabel(S.stampOff).toLowerCase()) : ''}</h2><div class="pick">${(isBig() ? [['rep', 'Repas'], ['col', 'Collation'], ['eau', 'Eau'], ['slp', 'Sommeil'], ['pot', 'Pot'], ['cou', 'Couche']] : [...(feeding() !== 'bib' ? [['sei', 'Tétée']] : []), ...(feeding() !== 'sein' ? [['bib', 'Biberon']] : []), ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température'], ['med', 'Médicament'], ['tir', 'Tire-lait']]).map(([k, l]) => `<button type="button" class="act a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`).join('')}</div>${isBig() ? moreHtml(kidList().filter(([k]) => !['eau', 'col'].includes(k))) : ''}<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
+    sheet.innerHTML = `<h2>Ajouter${S.stampOff ? ' · ' + esc(dayLabel(S.stampOff).toLowerCase()) : ''}</h2><div class="pick">${(isBig() ? [['rep', 'Repas'], ['col', 'Collation'], ['eau', 'Eau'], ['slp', 'Sommeil'], ['pot', 'Pot'], ['cou', 'Couche']] : [...(feeding() !== 'bib' ? [['sei', 'Tétée']] : []), ...(feeding() !== 'sein' ? [['bib', 'Biberon']] : []), ['cou', 'Couche'], ['slp', 'Sommeil'], ['vit', 'Vitamine'], ['tmp', 'Température'], ['med', 'Médicament'], ['tir', 'Tire-lait']]).map(([k, l]) => `<button type="button" class="act a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`).join('')}</div>${isBig() ? moreHtml(kidList().filter(([k]) => !['eau', 'col'].includes(k))) : ''}<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
     sheet.onclick = e => { const b = e.target.closest('[data-pick]'); if (b) open(b.dataset.pick) };
     sheet.dataset.kind = 'pick'; showDlg(); return;
   }
@@ -1520,7 +1536,7 @@ function open(kind) {
     const h = new Date().getHours(); let k = h >= 19 || h < 7 ? 'nuit' : 'sieste';
     sheet.innerHTML = `<h2>Sommeil</h2><div class="chips two">${Object.entries(SLP).map(([v, l]) => `<button type="button" class="chip" data-sk="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>
     <div class="split"><label class="f">Début<input type="time" name="t" value="${hm(Date.now())}" required></label><label class="f">Réveil<input type="time" name="tend"></label></div>
-    <p class="note" style="margin:0">Laissez « Réveil » vide pendant le sommeil : un bouton « Réveil » apparaîtra sur l'accueil.</p>
+    <p class="note" style="margin:0">Laissez « Réveil » vide pendant le sommeil : sur l'accueil, le bouton Sommeil devient « Réveil ». Noter un biberon, une tétée, un repas ou un change réveille aussi bébé.</p>
     <label class="f">Note (facultatif)<input name="note" maxlength="500" placeholder="Ex. dans la poussette"></label>${foot}`;
     sheet.onclick = e => { const b = e.target.closest('[data-sk]'); if (!b) return; k = b.dataset.sk; sheet.querySelectorAll('[data-sk]').forEach(x => x.setAttribute('aria-pressed', x === b)) };
     sheet.dataset.kind = 'slp'; sheet.get = () => ({ kind: k });
@@ -1660,7 +1676,9 @@ document.addEventListener('click', e => {
   const bo = e.target.closest('[data-binok]'); if (bo) { localStorage.setItem('binOk', bo.dataset.binok); render(); return }
   if (e.target.closest('[data-backup]')) { $('#exportData').click(); return }
   if (e.target.closest('[data-backlater]')) { localStorage.setItem('backupAt', String(Date.now() - 23 * 864e5)); render(); return }
-  const o = e.target.closest('[data-open]'); if (o) { S.stampOff = o.closest('#vLog,[data-for=log]') ? S.offset : 0; return open(o.dataset.open) }
+  const o = e.target.closest('[data-open]'); if (o) {
+    if (o.dataset.open === 'slp' && o.closest('#vHome')) { const z = sleeping(); if (z) return wake(z.id) }
+    S.stampOff = o.closest('#vLog,[data-for=log]') ? S.offset : 0; return open(o.dataset.open) }
   const gt = e.target.closest('[data-go]'); if (gt) { const [t, f] = gt.dataset.go.split(':'); if (t === 'log') { S.filter = f || 'all'; if (S.offset) { S.offset = 0; loadEvents() } } if (t === 'charts') S.sub = f || 'gro'; return setTab(t) }
   const fl = e.target.closest('[data-filter]'); if (fl) { S.filter = fl.dataset.filter; render(); return }
   const sb2 = e.target.closest('[data-sub]'); if (sb2) { S.sub = sb2.dataset.sub; S.animGro = true; renderCharts(); return }

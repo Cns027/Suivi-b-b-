@@ -318,6 +318,7 @@ body.multi .pageh{padding-top:16px}
 
 /* enfants de 1 à 3 ans */
 .a-rep{background:var(--rep)}.a-slp{background:var(--slp)}.a-pot{background:var(--pot)}
+.a-slp.a-wake{background:var(--sun)}
 body.kid .baby-only,body:not(.kid) .big-only{display:none!important}
 .minis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:-6px 0 10px}
 .minis .mini{margin:0}
