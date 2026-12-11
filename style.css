@@ -855,3 +855,39 @@ body:has(#scrAdmin:not([hidden])){overflow:hidden;padding-bottom:0}
 .gate .logo-nubi{width:132px;height:auto;display:block}
 .tuto-nubi{display:grid;place-items:center;padding:10px 0 4px}.tuto-nubi .nubi{width:150px}
 @media (prefers-reduced-motion:no-preference){.gate .logo-nubi,.tuto-nubi .nubi{animation:nubihop 1s cubic-bezier(.3,1.5,.5,1) .15s both}}
+
+/* Espace crèche sur ordinateur ou tablette à l'horizontale : menu à gauche, enfants en grille de cartes. */
+@media (min-width:1000px){
+ #scrCreche:not([hidden]){padding-bottom:48px}
+ #scrCreche .chead{position:fixed;top:0;bottom:0;left:0;width:248px;z-index:6;padding:28px 0 20px;display:flex;flex-direction:column;gap:22px;overflow-y:auto}
+ #scrCreche .chead .wrap{padding:0 22px;margin:0;width:100%;box-sizing:border-box}
+ #scrCreche .chead .top{flex-direction:column;align-items:flex-start;gap:12px}
+ #scrCreche .chead h1{font-size:32px;line-height:1.05;margin:4px 0 6px}
+ #scrCreche .ctab{position:static;display:flex;flex-direction:column;gap:4px;padding:0 12px;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;transform:none}
+ #scrCreche .ctab button{display:flex;align-items:center;justify-items:start;gap:12px;min-height:48px;padding:0 14px;font-size:16px;color:var(--hd);border-radius:14px}
+ #scrCreche .ctab button svg{width:24px;height:24px}
+ #scrCreche .ctab button:hover{background:color-mix(in srgb,var(--bg) 35%,transparent)}
+ #scrCreche .ctab button[aria-current=page]{background:var(--bg);color:var(--deep)}
+ #scrCreche .ctab button::before,#scrCreche .ctab button::after{display:none}
+ .cwrap{max-width:1280px;margin:0 0 0 248px;padding:30px 40px 0;gap:14px}
+ .cwrap section:not([hidden]){gap:14px}
+ #cAccueil:not([hidden]),#cRepas:not([hidden]){grid-template-columns:repeat(auto-fill,minmax(270px,1fr));align-items:start}
+ #cAccueil>:not(.jkid),#cRepas>:not(.ckid){grid-column:1/-1}
+ #cAccueil>.btn,#cRepas>.btn:not(.csave){justify-self:start;min-width:340px;padding:0 28px}
+ #cAccueil>.cnote{max-width:720px}
+ .csum{grid-template-columns:repeat(3,minmax(0,220px))}
+ .csum div{padding:12px 16px}.csum b{font-size:30px}
+ .jkid{padding:14px;align-content:start;transition:transform .15s,box-shadow .15s}
+ .jkid:hover{transform:translateY(-2px);box-shadow:0 6px 16px light-dark(rgba(90,80,50,.12),rgba(0,0,0,.35))}
+ .jkid .av{width:48px;height:48px;font-size:21px}
+ #cRepas .cseg{max-width:560px}
+ .ckid{padding:12px 14px 14px}
+ .cklist{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+ #cMenu:not([hidden]),#cSet:not([hidden]){max-width:820px}
+ .gbar{left:calc(248px + 40px);right:40px;bottom:24px;max-width:960px;margin:0 auto}
+ .csave{left:248px;right:0;bottom:24px;max-width:420px}
+ #cAccueil:has(.gbar){padding-bottom:150px}
+ /* fiche du jour d'un enfant : panneau à droite, la grille reste visible */
+ #dlg:has(#sheet[data-kind=cday]){margin:0 0 0 auto;height:100vh;max-height:100vh;width:480px;border-radius:24px 0 0 24px}
+ #dlg:has(#sheet[data-kind=cday])::backdrop{background:rgba(40,38,28,.18)}
+}
