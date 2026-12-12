@@ -47,3 +47,7 @@ Les migrations sont appliquées directement sur le projet Supabase. Les plus ré
 - `creche_accueil_presence` : colonnes `transmissions.arrived_at` et `left_at` (arrivée et départ du jour, notées par
   le personnel, envoyées aux parents avec la journée ; `parent_transmission` les renvoie). Le groupe et les jours de
   présence d'un enfant sont dans `babies.profile` (`group`, `days` : 1 = lundi … 5 = vendredi).
+- `courses_repas` : app Courses & repas. `cuisine_items` (un article par nom simplifié et par famille : `home` = à la
+  maison, `list` = sur la liste, `cart` = dans le caddie), `cuisine_meals` (un repas par famille, jour et moment `diner` /
+  `souper`, ingrédients en jsonb, `done` = mangé), `cuisine_recipes` (recettes de la famille), `cuisine_trips` (courses
+  faites : magasin, montant, articles). Règles d'accès de la famille, suppression en cascade avec la famille, temps réel.

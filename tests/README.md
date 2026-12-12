@@ -26,4 +26,5 @@ Il faut Node.js, Playwright et Python 3 (pour le petit serveur web local sur le 
 | onb | Premier lancement guidé |
 | bk | Rappel de sauvegarde |
 | bulle | La bulle du repère d'Appert passe devant les boutons |
+| courses | App Courses & repas (fausse base `fake-cuisine.js`) : ce qui manque pour les repas prévus, proposer des repas, liste par rayon, terminer les courses, à la maison, idées, recette maison, échange de deux repas, écrans connexion / sans famille |
 | fonts | Polices locales, aucune requête vers un autre site |

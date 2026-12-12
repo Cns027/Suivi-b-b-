@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr-BE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Courses & repas</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Courses">
+<meta name="theme-color" content="#c9d4bb">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="style.css">
+<script>try{var d=document.documentElement,p=localStorage.getItem('pal'),m=localStorage.getItem('mode');if(p)d.dataset.pal=p;if(m==='light'||m==='dark')d.dataset.theme=m}catch(e){}</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-repas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.4 10.4h19.2a9.6 7.6 0 0 1-19.2 0z"/><path d="M8 21.2h8M12 18v3.2M14 3c-1 1.5 1 2.5 0 4M10 4c-1 1.5 1 2.5 0 4"/></symbol>
+<symbol id="i-panier" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18l-1.8 9.4a2 2 0 0 1-2 1.6H6.8a2 2 0 0 1-2-1.6z"/><path d="M8 9l3-5M16 9l-3-5M9 13v3M15 13v3"/></symbol>
+<symbol id="i-placard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M4 12h16M12 3v18M9.5 7.5v1.5M14.5 7.5v1.5M9.5 15.5v1.5M14.5 15.5v1.5"/></symbol>
+<symbol id="i-idee" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21.5h4M12 2.5a6.5 6.5 0 0 0-3.8 11.8c.5.4.8 1 .8 1.7v.5h6v-.5c0-.7.3-1.3.8-1.7A6.5 6.5 0 0 0 12 2.5z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></symbol>
+</svg>
+
+<!-- Connexion : même compte que l'app Nubi -->
+<section id="auth" class="screen center" hidden>
+  <img src="icons/icon-192.png" alt="" class="logo" width="88" height="88">
+  <h1>Courses & repas</h1>
+  <p class="note">Connectez-vous avec le même compte que l'app Nubi : la liste et les repas sont partagés avec votre famille.</p>
+  <form id="authForm" class="card form">
+    <label>E-mail <input id="email" type="email" autocomplete="email" required></label>
+    <label>Mot de passe <input id="pw" type="password" autocomplete="current-password" required></label>
+    <button class="btn" id="authBtn">Se connecter</button>
+    <p id="authMsg" class="msg" role="status"></p>
+  </form>
+  <p class="note">Pas encore de compte, ou mot de passe oublié ? <a href="../">Ouvrir Nubi</a></p>
+</section>
+
+<section id="nofam" class="screen center" hidden>
+  <img src="icons/icon-192.png" alt="" class="logo" width="88" height="88">
+  <h1>Pas encore de famille</h1>
+  <p class="note">La liste de courses est partagée avec votre famille. Créez votre famille ou rejoignez-la avec son code dans l'app Nubi, puis revenez ici.</p>
+  <a class="btn linkbtn" href="../">Ouvrir Nubi</a>
+  <button class="btn ghost" data-logout>Se déconnecter</button>
+</section>
+
+<section id="app" class="screen" hidden>
+  <header class="top">
+    <div><h1 id="title">Repas</h1><p id="famLabel" class="sub"></p></div>
+    <button class="icon gear" id="gear" aria-label="Réglages"><svg><use href="#i-gear"/></svg></button>
+  </header>
+  <p id="offline" class="banner" hidden>Hors connexion : les changements ne sont pas enregistrés.</p>
+
+  <main>
+    <div id="vRepas" class="view"></div>
+    <div id="vCourses" class="view" hidden></div>
+    <div id="vPlacard" class="view" hidden></div>
+    <div id="vIdees" class="view" hidden></div>
+  </main>
+
+  <nav class="tabbar" aria-label="Sections">
+    <button data-tab="repas" aria-current="page"><svg><use href="#i-repas"/></svg><span>Repas</span></button>
+    <button data-tab="courses"><svg><use href="#i-panier"/></svg><span>Courses</span><b id="badge" class="badge" hidden></b></button>
+    <button data-tab="placard"><svg><use href="#i-placard"/></svg><span>À la maison</span></button>
+    <button data-tab="idees"><svg><use href="#i-idee"/></svg><span>Idées</span></button>
+  </nav>
+</section>
+
+<dialog id="dlg"><form method="dialog" class="sheet" id="sheet"></form></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="../config.js"></script>
+<script src="../vendor/supabase.js"></script>
+<script src="idees.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

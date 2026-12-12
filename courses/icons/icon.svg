@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#c9d4bb"/>
+  <!-- poireau / légumes qui dépassent -->
+  <path d="M206 210 C196 150 168 112 140 92" stroke="#566a4b" stroke-width="26" stroke-linecap="round" fill="none"/>
+  <path d="M232 206 C236 146 256 106 282 84" stroke="#7d8f5a" stroke-width="26" stroke-linecap="round" fill="none"/>
+  <!-- carotte -->
+  <path d="M300 214 L352 104 L380 118 Z" fill="#e7925a" stroke="#3a3b2f" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M366 110 L392 74 M368 112 L408 98" stroke="#566a4b" stroke-width="14" stroke-linecap="round"/>
+  <!-- pain -->
+  <rect x="318" y="150" width="58" height="90" rx="26" transform="rotate(18 347 195)" fill="#e9c98a" stroke="#3a3b2f" stroke-width="14"/>
+  <!-- panier -->
+  <path d="M96 228 H416 L384 392 A34 34 0 0 1 351 420 H161 A34 34 0 0 1 128 392 Z" fill="#f6f1e7" stroke="#3a3b2f" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M84 228 H428" stroke="#3a3b2f" stroke-width="18" stroke-linecap="round"/>
+  <!-- visage content -->
+  <path d="M196 300 q18 16 36 0 M280 300 q18 16 36 0" stroke="#3a3b2f" stroke-width="12" stroke-linecap="round" fill="none"/>
+  <path d="M236 340 q20 16 40 0" stroke="#3a3b2f" stroke-width="12" stroke-linecap="round" fill="none"/>
+  <circle cx="186" cy="334" r="14" fill="#e79a97"/><circle cx="326" cy="334" r="14" fill="#e79a97"/>
+</svg>
