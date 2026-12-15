@@ -12,6 +12,7 @@ for(let o=-6;o<=0;o++){const b=day(o);
 }
 db.appointments.push({id:'a1',at:iso(day(1)+10.5*H),kind:'pediatre',title:'Dr Dupont',place:'Cabinet, Uccle'},{id:'a2',at:iso(day(6)+14*H),kind:'osteo',title:null,place:null},{id:'a3',at:iso(day(6)+16*H),kind:'one',title:'Pesée',place:'Consultation ONE'},{id:'a4',at:iso(day(-5)+9*H),kind:'vaccin',title:'8 semaines'});
 db.events.push({id:id(),type:'slp',t:iso(now-0.8*H),t_end:null,created_by:her});
+db.events.push({id:id(),type:'bai',t:iso(day(-3)+19.5*H),note:'avec shampoing',created_by:me});
 db.babies=[{id:'b1',family_id:1,name:'Eli',sort:0,created_at:'2026-11-29',profile:db.family[0].profile,settings:{interval:3,reminders:db.family[0].settings.reminders}}];
 for(const t of ['events','appointments','questions','milestones','growth','vaccines'])db[t].forEach(r=>r.baby_id='b1');
 db.consents=window.__noconsent?[]:[{user_id:me,policy_version:'2026-12-06',accepted_at:'2026-12-06T10:00:00Z',source:'inscription'}];window.__db=db;
@@ -50,7 +51,7 @@ const adminRpc=(n,a)=>{if(!window.__admin)return{data:null,error:{message:"Rése
  if(n==='admin_delete_account'){const e=a.p_email.trim().toLowerCase();if(e==='papa@example.com')return{data:null,error:{message:"C'est votre propre compte : utilisez Réglages › Compte et données"}};if(e!=='parent@exemple.be')return{data:{trouve:false}};if(!a.p_dry)log('suppression_rgpd',{familles:1});return{data:{trouve:true,familles:1,supprime:!a.p_dry}}}
  return{data:null,error:{message:'inconnu'}}};
 function q(table){let rows=db[table].slice(),op='select',payload=null,single=false;const f=[];
- const api={select(){return api},gte(c,v){f.push(r=>r[c]>=v);return api},lt(c,v){f.push(r=>r[c]<v);return api},eq(c,v){f.push(r=>r[c]==v);return api},lte(c,v){f.push(r=>r[c]<=v);return api},in(c,v){f.push(r=>v.includes(r[c]));return api},order(){return api},range(a,b){f.push(()=>true);api._r=[a,b];return api},
+ const api={select(){return api},gte(c,v){f.push(r=>r[c]>=v);return api},lt(c,v){f.push(r=>r[c]<v);return api},eq(c,v){f.push(r=>r[c]==v);return api},lte(c,v){f.push(r=>r[c]<=v);return api},in(c,v){f.push(r=>v.includes(r[c]));return api},order(){return api},limit(){return api},range(a,b){f.push(()=>true);api._r=[a,b];return api},
  maybeSingle(){single=true;return api},single(){single=true;return api},insert(p){op='insert';payload=p;return api},update(p){op='update';payload=p;return api},delete(){op='delete';return api},upsert(p,o){op=o&&o.onConflict?'upsert':'insert';payload=p;api._oc=o&&o.onConflict;return api},
  then(res,rej){let data=null,error=null;const m=r=>f.every(fn=>fn(r));
   const mine=fid=>fid==null||db.members.some(x=>x.user_id===me&&x.family_id===fid);

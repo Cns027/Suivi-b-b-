@@ -5,7 +5,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const pad = n => String(n).padStart(2, '0');
 const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) };
-const COL = { bib: 'var(--coral)', cou: 'var(--sage)', vit: 'var(--vit)', tmp: 'var(--tmp)', med: 'var(--med)', rep: 'var(--rep)', slp: 'var(--slp)', pot: 'var(--pot)', sei: 'var(--sei)', tir: 'var(--tir)', eau: 'var(--eau)', col: 'var(--rep)' };
+const COL = { bib: 'var(--coral)', cou: 'var(--sage)', vit: 'var(--vit)', tmp: 'var(--tmp)', med: 'var(--med)', rep: 'var(--rep)', slp: 'var(--slp)', pot: 'var(--pot)', sei: 'var(--sei)', tir: 'var(--tir)', bai: 'var(--bai)', eau: 'var(--eau)', col: 'var(--rep)' };
 const SIDE = { g: 'Gauche', d: 'Droit', gd: 'Les deux' };
 const SIDE_TXT = { g: 'sein gauche', d: 'sein droit', gd: 'les deux seins' };
 const MEAL = { pdj: 'Petit-déjeuner', diner: 'Dîner', gouter: 'Goûter', souper: 'Souper', collation: 'Collation' };
@@ -311,9 +311,15 @@ async function loadEvents() {
   const from = startOf(Math.min(S.offset, 0) - 1), to = startOf(1);
   const { data, error } = await sb.from('events').select('*').eq('baby_id', S.bid).gte('t', from.toISOString()).lt('t', to.toISOString()).order('t');
   if (error) { setSync('Erreur de chargement : ' + frErr(error)); return }
-  S.list = data.map(rowToEv); setSync('Synchronisé ✓'); render();
+  S.list = data.map(rowToEv); setSync('Synchronisé ✓'); render(); loadLastBath();
   if (S.tab === 'charts' && S.sub === 'week') loadWeek();
 }
+// Date du dernier bain (le journal ne charge que les derniers jours).
+async function loadLastBath() {
+  const { data } = await sb.from('events').select('t').eq('baby_id', S.bid).eq('type', 'bai').order('t', { ascending: false }).limit(1);
+  S.lastBai = data && data.length ? Math.max(...data.map(r => Date.parse(r.t))) : null;
+}
+const lastBath = () => Math.max(S.lastBai || 0, ...S.list.filter(e => e.type === 'bai').map(e => e.t)) || null;
 async function loadWeek() {
   const { data, error } = await sb.from('events').select('*').eq('baby_id', S.bid).gte('t', startOf(-7).toISOString()).lt('t', startOf(1).toISOString()).order('t');
   if (error) { $('#wkCharts').textContent = 'Chargement impossible : ' + frErr(error); return }
@@ -358,8 +364,8 @@ const nextSide = () => { const l = lastOf('sei'); return l && l.kind === 'g' ? '
 const feedTxt = e => e.type === 'sei' ? 'tétée (' + (SIDE_TXT[e.kind] || 'sein') + (e.t_end ? ', ' + durM(Math.round((e.t_end - e.t) / 60000)) : '') + ' à ' + hm(e.t) + ')' : 'biberon (' + e.ml + ' ml à ' + hm(e.t) + ')';
 const siesteMin = l => Math.round(l.filter(e => e.type === 'slp' && e.kind !== 'nuit').reduce((s, e) => s + ((e.t_end || Date.now()) - e.t), 0) / 60000);
 const durM = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + pad(m % 60) : '');
-// Un biberon, une tétée, un repas ou un change noté pendant un sommeil en cours : bébé est réveillé, le sommeil se termine à cette heure-là.
-const WAKES = ['bib', 'sei', 'cou', 'rep'];
+// Un biberon, une tétée, un repas, un change ou un bain noté pendant un sommeil en cours : bébé est réveillé, le sommeil se termine à cette heure-là.
+const WAKES = ['bib', 'sei', 'cou', 'rep', 'bai'];
 // Bouton Sommeil/Réveil visible sur l'accueil (sinon la bannière garde son propre bouton Réveil).
 const slpBtn = () => [...document.querySelectorAll('#vHome [data-open=slp]')].some(b => !b.closest('[hidden]'));
 async function addEvent(ev) {
@@ -385,6 +391,7 @@ function nubiSays(ev) {
   if (ev.type === 'tmp') return +ev.c >= FEVER ? { t: 'Température de ' + fmtT(ev.c) + ' notée', sub: 'Fièvre : ' + FEVER_MSG, mood: 'inquiet', long: 1 } : { t: 'Température de ' + fmtT(ev.c) + ' notée', mood: 'joie' };
   if (ev.type === 'slp') return ev.t_end ? { t: 'Sommeil de ' + dur(ev.t_end - ev.t) + ' noté', mood: 'dort' } : { t: 'Sommeil noté', sub: 'Touchez « Réveil » quand bébé se réveille.', mood: 'dort' };
   if (ev.type === 'med') return { t: (ev.name || 'Médicament') + ' : c\'est noté', mood: 'joie' };
+  if (ev.type === 'bai') { const pb = lastBath(); return { t: 'Bain noté', sub: pb && pb < ev.t ? 'Le précédent : ' + sinceDays(pb) + '.' : 'Tout propre !', mood: 'joie' } }
   return { t: 'C\'est noté', mood: 'joie' };
 }
 async function wake(id) {
@@ -464,8 +471,8 @@ function setRing(v) {
 function dur(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + pad(m % 60) }
 const dayLabel = o => o === 0 ? 'Aujourd\'hui' : o === -1 ? 'Hier' : dayDate(o).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' });
 const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
-const FILTERS_BEBE = { all: 'Tout', sei: 'Tétées', bib: 'Biberons', cou: 'Couches', vit: 'Vitamines', tmp: 'Température', med: 'Médicaments' };
-const FILTERS_GRAND = { all: 'Tout', rep: 'Repas', eau: 'Eau', slp: 'Sommeil', pot: 'Pot', cou: 'Couches', bib: 'Lait', tmp: 'Température', med: 'Médicaments', vit: 'Vitamines' };
+const FILTERS_BEBE = { all: 'Tout', sei: 'Tétées', bib: 'Biberons', cou: 'Couches', vit: 'Vitamines', tmp: 'Température', med: 'Médicaments', bai: 'Bains' };
+const FILTERS_GRAND = { all: 'Tout', rep: 'Repas', eau: 'Eau', slp: 'Sommeil', pot: 'Pot', cou: 'Couches', bib: 'Lait', tmp: 'Température', med: 'Médicaments', vit: 'Vitamines', bai: 'Bains' };
 const showTir = () => (isBig() ? kidSein() : feeding() !== 'bib') || S.list.some(e => e.type === 'tir');
 const filters = () => {
   const f = { ...(isBig() ? FILTERS_GRAND : FILTERS_BEBE) }, has = t => S.list.some(e => e.type === t);
@@ -475,14 +482,16 @@ const filters = () => {
   return f;
 };
 // Mode enfant : on choisit dans Réglages les boutons affichés sur l'accueil ; les autres sont derrière « Plus ».
-const kidAll = () => [['rep', 'Repas'], ['slp', 'Sommeil'], ['pot', 'Pot'], ['cou', 'Couche'], ['eau', 'Eau'], ['col', 'Collation'], ...(kidMilk() ? [['bib', 'Lait']] : []), ...(kidSein() ? [['sei', 'Tétée'], ['tir', 'Tire-lait']] : []), ['tmp', 'Température'], ['med', 'Médicament'], ['vit', 'Vitamine']];
+const kidAll = () => [['rep', 'Repas'], ['slp', 'Sommeil'], ['pot', 'Pot'], ['cou', 'Couche'], ['eau', 'Eau'], ['col', 'Collation'], ...(kidMilk() ? [['bib', 'Lait']] : []), ...(kidSein() ? [['sei', 'Tétée'], ['tir', 'Tire-lait']] : []), ['tmp', 'Température'], ['med', 'Médicament'], ['vit', 'Vitamine'], ['bai', 'Bain']];
 const KID_DEFAULT = ['rep', 'slp', 'pot', 'cou', 'eau', 'col', 'bib', 'sei'];
 const kidShown = () => { const s = S.settings.kidShow || KID_DEFAULT; return kidAll().filter(([k]) => s.includes(k)) };
 const kidMore = () => kidAll().filter(([k]) => !kidShown().some(([q]) => q === k));
-const kidList = () => [['eau', 'Eau'], ['col', 'Collation'], ...(kidSein() ? [['sei', 'Tétée'], ['tir', 'Tire-lait']] : []), ...(kidMilk() ? [['bib', 'Lait']] : []), ['tmp', 'Température'], ['med', 'Médicament'], ['vit', 'Vitamine']];
+const kidList = () => [['eau', 'Eau'], ['col', 'Collation'], ...(kidSein() ? [['sei', 'Tétée'], ['tir', 'Tire-lait']] : []), ...(kidMilk() ? [['bib', 'Lait']] : []), ['tmp', 'Température'], ['med', 'Médicament'], ['vit', 'Vitamine'], ['bai', 'Bain']];
+// « aujourd'hui », « hier », « il y a 3 jours » : pour le dernier bain.
+const sinceDays = t => { const n = Math.floor((dayDate(0) - new Date(new Date(t).toDateString())) / 864e5); return n <= 0 ? 'aujourd\'hui' : n === 1 ? 'hier' : 'il y a ' + n + ' jours' };
 const whenTxt = t => (key(new Date(t)) === key(dayDate(0)) ? '' : key(new Date(t)) === key(dayDate(-1)) ? 'hier ' : shortD(t) + ' ') + 'à ' + hm(t);
 function logItem(e) {
-    if (e.type === 'rep' || e.type === 'slp' || e.type === 'pot' || e.type === 'sei' || e.type === 'tir' || e.type === 'eau') return logItem2(e);
+    if (e.type === 'rep' || e.type === 'slp' || e.type === 'pot' || e.type === 'sei' || e.type === 'tir' || e.type === 'eau' || e.type === 'bai') return logItem2(e);
     const d = e.type === 'bib' ? esc(e.ml) + ' ml' + (e.spit === 'reg' ? ' · a régurgité' : e.spit === 'vom' ? ' · a vomi' : '') : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') + (e.color && STOOL[e.color] ? ' · selles ' + (e.color === 'pale' ? 'pâles' : e.color + 's') : '') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : e.type === 'med' ? esc(e.name || '') + (e.dose ? ' · ' + esc(e.dose) : '') : esc(e.name || 'Vitamine');
     const lbl = e.type === 'bib' ? (isBig() ? 'Lait' : 'Biberon') : e.type === 'cou' ? 'Change' : e.type === 'tmp' ? 'Température' : e.type === 'med' ? 'Médicament' : 'Vitamine';
     const ini = S.members[e.created_by];
@@ -495,9 +504,10 @@ function logItem2(e) {
     : e.type === 'slp' ? (SLP[e.kind] ? esc(SLP[e.kind]) + ' · ' : '') + (e.t_end ? 'jusqu\'à ' + hm(e.t_end) + ' (' + dur(e.t_end - e.t) + ')' : 'en cours')
     : e.type === 'sei' ? esc(SIDE_TXT[e.kind] || 'sein') + ' · ' + (e.t_end ? durM(Math.round((e.t_end - e.t) / 60000)) : 'en cours')
     : e.type === 'eau' ? esc(e.ml) + ' ml'
+    : e.type === 'bai' ? 'donné'
     : e.type === 'tir' ? esc(e.ml) + ' ml' + (e.kind ? ' · ' + esc(SIDE_TXT[e.kind]) : '')
     : esc(POT[e.kind] || 'Pot');
-  const lbl = e.type === 'col' ? 'Collation' : e.type === 'rep' ? 'Repas' : e.type === 'slp' ? 'Sommeil' : e.type === 'sei' ? 'Tétée' : e.type === 'tir' ? 'Tire-lait' : e.type === 'eau' ? 'Eau' : 'Pot', ini = S.members[e.created_by];
+  const lbl = e.type === 'col' ? 'Collation' : e.type === 'rep' ? 'Repas' : e.type === 'slp' ? 'Sommeil' : e.type === 'sei' ? 'Tétée' : e.type === 'tir' ? 'Tire-lait' : e.type === 'eau' ? 'Eau' : e.type === 'bai' ? 'Bain' : 'Pot', ini = S.members[e.created_by];
   return `<li data-id="${esc(e.id)}"><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${String(e.rid || '').startsWith('creche:') ? '<span class="who crc" title="Noté par la crèche">crèche</span>' : ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
 }
 function render() {
@@ -525,11 +535,11 @@ function render() {
   st0.forEach(r => { if (r[1] === 'pipis' || r[1] === 'cacas') r[1] = r[0] > 1 ? r[1] : r[1].slice(0, -1) });
   [['sMl', 'lMl'], ['sBib', 'lBib'], ['sPipi', 'lPipi'], ['sCaca', 'lCaca']].forEach(([v, l], i) => { $('#' + v).textContent = st0[i][0]; $('#' + l).textContent = st0[i][1] });
   const A = ([k, l]) => `<button class="act a-${k}" data-open="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`, M = ([k, l]) => `<button class="mini a-${k}" data-open="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`;
-  const lay = fd === 'sein' ? [[['sei', 'Tétée'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']], [['slp', 'Sommeil'], ['med', 'Médicament'], ['tir', 'Tire-lait']]]
-    : fd === 'mixte' ? [[['sei', 'Tétée'], ['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine']], [['slp', 'Sommeil'], ['tmp', 'Température'], ['med', 'Médicament'], ['tir', 'Tire-lait']]]
-    : [[['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']], [['slp', 'Sommeil'], ['med', 'Médicament'], ...(showTir() ? [['tir', 'Tire-lait']] : [])]];
+  const lay = fd === 'sein' ? [[['sei', 'Tétée'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']], [['slp', 'Sommeil'], ['bai', 'Bain'], ['med', 'Médicament'], ['tir', 'Tire-lait']]]
+    : fd === 'mixte' ? [[['sei', 'Tétée'], ['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine']], [['slp', 'Sommeil'], ['bai', 'Bain'], ['tmp', 'Température'], ['med', 'Médicament'], ['tir', 'Tire-lait']]]
+    : [[['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']], [['slp', 'Sommeil'], ['bai', 'Bain'], ['med', 'Médicament'], ...(showTir() ? [['tir', 'Tire-lait']] : [])]];
   const la = lay[0].map(A).join('') + '|' + lay[1].map(M).join('');
-  if ($('#babyActs').dataset.lay !== la) { $('#babyActs').dataset.lay = la; $('#babyActs').innerHTML = lay[0].map(A).join(''); $('#babyMinis').innerHTML = lay[1].map(M).join(''); $('#babyMinis').classList.toggle('one', lay[1].length === 1); $('#babyMinis').classList.toggle('three', lay[1].length === 3) }
+  if ($('#babyActs').dataset.lay !== la) { $('#babyActs').dataset.lay = la; $('#babyActs').innerHTML = lay[0].map(A).join(''); $('#babyMinis').innerHTML = lay[1].map(M).join(''); $('#babyMinis').classList.toggle('one', lay[1].length === 1); $('#babyMinis').classList.toggle('three', lay[1].length === 3 || lay[1].length > 4) }
   // Les 4 premiers boutons choisis en grand, les suivants en petit, puis « Plus » s'il reste des activités cachées.
   const ks = kidShown(), kb = ks.slice(0, 4), kl = [...ks.slice(4), ...(kidMore().length ? [['more', 'Plus']] : [])], kla = kb.map(([k]) => k).join() + '|' + kl.map(([k]) => k).join();
   if ($('#kidMinis').dataset.lay !== kla) {
@@ -1475,7 +1485,7 @@ function open(kind) {
   if (kind === 'rdv') return openRdv(null);
   if (kind === 'gro') return openGrowth(null);
   if (kind === 'pick') {
-    sheet.innerHTML = `<h2>Ajouter${S.stampOff ? ' · ' + esc(dayLabel(S.stampOff).toLowerCase()) : ''}</h2><div class="pick">${(isBig() ? [['rep', 'Repas'], ['col', 'Collation'], ['eau', 'Eau'], ['slp', 'Sommeil'], ['pot', 'Pot'], ['cou', 'Couche']] : [...(feeding() !== 'bib' ? [['sei', 'Tétée']] : []), ...(feeding() !== 'sein' ? [['bib', 'Biberon']] : []), ['cou', 'Couche'], ['slp', 'Sommeil'], ['vit', 'Vitamine'], ['tmp', 'Température'], ['med', 'Médicament'], ['tir', 'Tire-lait']]).map(([k, l]) => `<button type="button" class="act a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`).join('')}</div>${isBig() ? moreHtml(kidList().filter(([k]) => !['eau', 'col'].includes(k))) : ''}<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
+    sheet.innerHTML = `<h2>Ajouter${S.stampOff ? ' · ' + esc(dayLabel(S.stampOff).toLowerCase()) : ''}</h2><div class="pick">${(isBig() ? [['rep', 'Repas'], ['col', 'Collation'], ['eau', 'Eau'], ['slp', 'Sommeil'], ['pot', 'Pot'], ['cou', 'Couche']] : [...(feeding() !== 'bib' ? [['sei', 'Tétée']] : []), ...(feeding() !== 'sein' ? [['bib', 'Biberon']] : []), ['cou', 'Couche'], ['slp', 'Sommeil'], ['vit', 'Vitamine'], ['tmp', 'Température'], ['med', 'Médicament'], ['tir', 'Tire-lait'], ['bai', 'Bain']]).map(([k, l]) => `<button type="button" class="act a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`).join('')}</div>${isBig() ? moreHtml(kidList().filter(([k]) => !['eau', 'col'].includes(k))) : ''}<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
     sheet.onclick = e => { const b = e.target.closest('[data-pick]'); if (b) open(b.dataset.pick) };
     sheet.dataset.kind = 'pick'; showDlg(); return;
   }
@@ -1498,6 +1508,11 @@ function open(kind) {
     const set = v => { ml = Math.max(0, Math.min(1000, v)); $('#eml').textContent = ml + ' ml'; sheet.querySelectorAll('[data-ml]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.ml === ml)) };
     sheet.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.d) set(ml + +b.dataset.d); if (b.dataset.ml) set(+b.dataset.ml) };
     sheet.dataset.kind = 'eau'; sheet.get = () => ({ ml });
+  } else if (kind === 'bai') {
+    const lb = lastBath();
+    sheet.innerHTML = `<h2>Bain</h2><p class="note" style="margin:0">${lb ? 'Dernier bain : ' + esc(sinceDays(lb)) + ' (' + esc(whenTxt(lb)) + ').' : 'Premier bain noté dans Nubi.'}</p>
+    ${timeField()}<label class="f">Note (facultatif)<input name="note" maxlength="500" placeholder="Ex. avec shampoing, eau à 37 °C"></label>${foot}`;
+    sheet.onclick = null; sheet.dataset.kind = 'bai'; sheet.get = () => ({});
   } else if (kind === 'tir') {
     const lt = lastOf('tir'); let ml = lt ? +lt.ml : 90, side = lt && lt.kind ? lt.kind : 'gd';
     sheet.innerHTML = `<h2>Tire-lait</h2><div class="chips">${Object.entries(SIDE).map(([v, l]) => `<button type="button" class="chip" data-side="${v}" aria-pressed="${v === side}">${l}</button>`).join('')}</div>
@@ -1536,7 +1551,7 @@ function open(kind) {
     const h = new Date().getHours(); let k = h >= 19 || h < 7 ? 'nuit' : 'sieste';
     sheet.innerHTML = `<h2>Sommeil</h2><div class="chips two">${Object.entries(SLP).map(([v, l]) => `<button type="button" class="chip" data-sk="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>
     <div class="split"><label class="f">Début<input type="time" name="t" value="${hm(Date.now())}" required></label><label class="f">Réveil<input type="time" name="tend"></label></div>
-    <p class="note" style="margin:0">Laissez « Réveil » vide pendant le sommeil : sur l'accueil, le bouton Sommeil devient « Réveil ». Noter un biberon, une tétée, un repas ou un change réveille aussi bébé.</p>
+    <p class="note" style="margin:0">Laissez « Réveil » vide pendant le sommeil : sur l'accueil, le bouton Sommeil devient « Réveil ». Noter un biberon, une tétée, un repas, un change ou un bain réveille aussi bébé.</p>
     <label class="f">Note (facultatif)<input name="note" maxlength="500" placeholder="Ex. dans la poussette"></label>${foot}`;
     sheet.onclick = e => { const b = e.target.closest('[data-sk]'); if (!b) return; k = b.dataset.sk; sheet.querySelectorAll('[data-sk]').forEach(x => x.setAttribute('aria-pressed', x === b)) };
     sheet.dataset.kind = 'slp'; sheet.get = () => ({ kind: k });
