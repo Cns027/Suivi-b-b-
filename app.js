@@ -367,7 +367,7 @@ const durM = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' 
 // Un biberon, une tétée, un repas, un change ou un bain noté pendant un sommeil en cours : bébé est réveillé, le sommeil se termine à cette heure-là.
 const WAKES = ['bib', 'sei', 'cou', 'rep', 'bai'];
 // Bouton Sommeil/Réveil visible sur l'accueil (sinon la bannière garde son propre bouton Réveil).
-const slpBtn = () => [...document.querySelectorAll('#vHome [data-open=slp]')].some(b => !b.closest('[hidden]'));
+const slpBtn = () => !!document.querySelector(isBig() ? '#kidActs [data-open=slp],#kidMinis [data-open=slp]' : '#babyActs [data-open=slp],#babyMinis [data-open=slp]');
 async function addEvent(ev) {
   const row = { ...ev, baby_id: S.bid, t: new Date(ev.t).toISOString(), t_end: ev.t_end ? new Date(ev.t_end).toISOString() : null };
   const { error } = await sb.from('events').insert(row);
@@ -535,9 +535,9 @@ function render() {
   st0.forEach(r => { if (r[1] === 'pipis' || r[1] === 'cacas') r[1] = r[0] > 1 ? r[1] : r[1].slice(0, -1) });
   [['sMl', 'lMl'], ['sBib', 'lBib'], ['sPipi', 'lPipi'], ['sCaca', 'lCaca']].forEach(([v, l], i) => { $('#' + v).textContent = st0[i][0]; $('#' + l).textContent = st0[i][1] });
   const A = ([k, l]) => `<button class="act a-${k}" data-open="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`, M = ([k, l]) => `<button class="mini a-${k}" data-open="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`;
-  const lay = fd === 'sein' ? [[['sei', 'Tétée'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']], [['slp', 'Sommeil'], ['bai', 'Bain'], ['med', 'Médicament'], ['tir', 'Tire-lait']]]
-    : fd === 'mixte' ? [[['sei', 'Tétée'], ['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine']], [['slp', 'Sommeil'], ['bai', 'Bain'], ['tmp', 'Température'], ['med', 'Médicament'], ['tir', 'Tire-lait']]]
-    : [[['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']], [['slp', 'Sommeil'], ['bai', 'Bain'], ['med', 'Médicament'], ...(showTir() ? [['tir', 'Tire-lait']] : [])]];
+  const lay = fd === 'sein' ? [[['sei', 'Tétée'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']], [['bai', 'Bain'], ['med', 'Médicament'], ['tir', 'Tire-lait']]]
+    : fd === 'mixte' ? [[['sei', 'Tétée'], ['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine']], [['bai', 'Bain'], ['tmp', 'Température'], ['med', 'Médicament'], ['tir', 'Tire-lait']]]
+    : [[['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']], [['bai', 'Bain'], ['med', 'Médicament'], ...(showTir() ? [['tir', 'Tire-lait']] : [])]];
   const la = lay[0].map(A).join('') + '|' + lay[1].map(M).join('');
   if ($('#babyActs').dataset.lay !== la) { $('#babyActs').dataset.lay = la; $('#babyActs').innerHTML = lay[0].map(A).join(''); $('#babyMinis').innerHTML = lay[1].map(M).join(''); $('#babyMinis').classList.toggle('one', lay[1].length === 1); $('#babyMinis').classList.toggle('three', lay[1].length === 3 || lay[1].length > 4) }
   // Les 4 premiers boutons choisis en grand, les suivants en petit, puis « Plus » s'il reste des activités cachées.
@@ -613,11 +613,16 @@ function nightNow() {
   const slp = L.filter(e => e.type === 'slp').map(e => [Math.max(e.t, t0), Math.min(e.t_end || Date.now(), t1)]).filter(([x, y]) => y > x);
   const sleepMin = Math.round(slp.reduce((s, [x, y]) => s + y - x, 0) / 6e4), longest = slp.slice().sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]))[0];
   const ty = feedTypes(), feeds = L.filter(e => ty.includes(e.type) && e.t >= t0), ml = feeds.filter(e => e.type === 'bib').reduce((s, e) => s + (+e.ml || 0), 0);
-  const cou = L.filter(e => e.type === 'cou' && e.t >= t0).length, fd = feeding();
-  const word = fd === 'sein' ? 'tétée' : fd === 'bib' ? 'biberon' : 'repas';
-  const stats = [...(sleepMin ? [[durM(sleepMin), 'de sommeil']] : []), [String(feeds.length), feeds.length > 1 && word !== 'repas' ? word + 's' : word], ...(ml ? [[ml + ' ml', 'de lait']] : [[String(cou), cou > 1 ? 'changes' : 'change']])].slice(0, 3);
-  const long = longest && longest[1] - longest[0] >= 60 * 6e4 ? 'Plus longue période de sommeil : ' + dur(longest[1] - longest[0]) + ', de ' + hm(longest[0]) + ' à ' + hm(longest[1]) + '.' : '';
-  return { day, stats, long, name: S.settings.name || 'bébé', until: t1 === +b ? '7 h' : hm(t1) };
+  const cou = L.filter(e => e.type === 'cou' && e.t >= t0).length, fd = isBig() ? 'repas' : feeding();
+  const word = fd === 'sein' ? 'tétée' : fd === 'bib' ? 'biberon' : 'repas', words = word === 'repas' ? word : word + 's';
+  const stats = [...(sleepMin ? [[durM(sleepMin), 'de sommeil']] : []), [String(feeds.length), feeds.length > 1 ? words : word], ...(ml ? [[ml + ' ml', 'de lait']] : []), [String(cou), cou > 1 ? 'changes' : 'change']].slice(0, 3);
+  // Sans sommeil noté : la plus longue pause entre deux repas de la nuit (le dernier de la soirée compte comme départ).
+  const all = [...evs(key(a)), ...evs(day)].filter(e => ty.includes(e.type) && e.t < t1).sort((p, q) => p.t - q.t);
+  let gap = null; for (let i = 1; i < all.length; i++) { const x = all[i - 1].t, y = all[i].t; if (y > t0 && x >= t0 - 3 * 36e5 && (!gap || y - x > gap[1] - gap[0])) gap = [x, y] }
+  const long = longest && longest[1] - longest[0] >= 60 * 6e4 ? 'Plus longue période de sommeil : ' + dur(longest[1] - longest[0]) + ', de ' + hm(longest[0]) + ' à ' + hm(longest[1]) + '.'
+    : gap && gap[1] - gap[0] >= 90 * 6e4 ? 'Plus longue pause entre deux ' + words + ' : ' + dur(gap[1] - gap[0]) + ', de ' + hm(gap[0]) + ' à ' + hm(gap[1]) + '.' : '';
+  const times = feeds.length && feeds.length <= 6 ? (word[0].toUpperCase() + words.slice(1)) + ' à ' + feeds.map(e => hm(e.t) + (e.type === 'bib' && e.ml ? ' (' + e.ml + ' ml)' : '')).join(', ') + '.' : '';
+  return { day, stats, long, times, name: S.settings.name || 'bébé', until: t1 === +b ? '7 h' : hm(t1) };
 }
 function renderNight() {
   const el = $('#night'); if (!el) return;
@@ -625,7 +630,7 @@ function renderNight() {
   const k = JSON.stringify(n); if (el.dataset.k === k) return; el.dataset.k = k;
   el.innerHTML = `<button class="mx" type="button" data-nightx aria-label="Fermer le résumé de la nuit">×</button>${NUBI('joie')}
    <h2>Bonjour ! Voici la nuit ${/^[aeiouyéèêh]/i.test(n.name) ? 'd\'' : 'de '}${esc(n.name)}</h2><small>De 21 h à ${esc(n.until)}</small>
-   <div class="mst">${n.stats.map(([v, l]) => `<div><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join('')}</div>${n.long ? `<p>${esc(n.long)}</p>` : ''}`;
+   <div class="mst">${n.stats.map(([v, l]) => `<div><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join('')}</div>${n.times ? `<p>${esc(n.times)}</p>` : ''}${n.long ? `<p>${esc(n.long)}</p>` : ''}`;
 }
 /* ---------- pas de connexion : Nubi est sous la pluie ---------- */
 function renderOffline() {

@@ -38,6 +38,7 @@ if(window.__creche&&window.__clink){db.babies.push({id:'c5',family_id:5,name:'El
 if(window.__creche&&window.__groups){const G={c0:'Bébés',c1:'Bébés',c4:'Bébés',c2:'Moyens',c3:'Moyens'};db.babies.forEach(b=>{if(G[b.id])b.profile.group=G[b.id]});const j=db.babies.find(b=>b.id==='c4');if(j)j.profile.days=[1,2,3,4,5].filter(d=>d!==new Date().getDay()).slice(0,2)}
 if(window.__newmember)db.members.filter(m=>m.user_id===me).forEach(m=>m.joined_at=new Date().toISOString());
 const FAM=db.family;if(window.__nofam)db.family=[];window.__rpc=[];
+if(window.__noslp)db.events=db.events.filter(e=>e.type!=='slp');
 // Administration : __admin=true donne le rôle d'administrateur ; __annonce met une annonce en ligne.
 db.annonce=[{id:1,text:window.__annonce||'',updated_at:'2026-12-08T09:00:00Z'}];
 const AD={creches:[{id:5,name:'Les Lapins',created_at:'2026-12-01T10:00:00Z',enfants:12,personnel:4,activite:new Date().toISOString(),status:'pilote',dpa:true},{id:6,name:"Les P'tits Loups",created_at:'2026-11-24T10:00:00Z',enfants:5,personnel:1,activite:new Date(Date.now()-3*864e5).toISOString(),status:'essai',dpa:false}],journal:[{at:'2026-12-08T08:12:00Z',action:'creche',detail:{family:5,status:'pilote'}}]};window.__ad=AD;
