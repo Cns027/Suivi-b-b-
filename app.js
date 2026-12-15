@@ -1473,7 +1473,9 @@ document.addEventListener('click', e => {
 
 /* ---------- saisie ---------- */
 const dlg = $('#dlg'), sheet = $('#sheet');
-const showDlg = () => { if (!dlg.open) dlg.showModal() };
+// À l'ouverture, le navigateur place le focus sur le premier champ : si c'est une heure ou une date,
+// le sélecteur s'ouvrirait tout seul sur téléphone. On met alors le focus sur la fiche elle-même.
+const showDlg = () => { if (dlg.open) return; dlg.showModal(); if (document.activeElement && document.activeElement.matches('input[type=time],input[type=date],input[type=datetime-local]')) { sheet.tabIndex = -1; sheet.focus({ preventScroll: true }) } };
 const timeField = () => `<label class="f">Heure<input type="time" name="t" value="${hm(Date.now())}" required></label>`;
 function stampFrom(v) { const d = dayDate(S.stampOff); const [h, m] = v.split(':').map(Number); d.setHours(h, m, 0, 0); return d.getTime() }
 const foot = `<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;

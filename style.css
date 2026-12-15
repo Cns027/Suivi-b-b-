@@ -893,3 +893,4 @@ body:has(#scrAdmin:not([hidden])){overflow:hidden;padding-bottom:0}
 }
 
 .a-bai{background:var(--bai)}
+#sheet:focus{outline:none}

@@ -5,6 +5,7 @@ require(SP+'/tf.js')(async p=>{
   if(!await p.locator('#babyMinis [data-open=bai]').count())throw new Error('bouton Bain absent');
   await hide(p); await p.screenshot({path:SP+'/bain-accueil.png'});
   await p.click('#babyMinis [data-open=bai]'); await p.waitForTimeout(250);
+  const fo=await p.evaluate(()=>document.activeElement&&document.activeElement.type); console.log('focus', fo); if(fo==='time')throw new Error('le champ Heure s\'ouvre tout seul');
   const n=await p.textContent('#sheet .note'); console.log('fiche', n); if(!/il y a 3 jours/.test(n))throw new Error('dernier bain absent de la fiche');
   await p.fill('#sheet [name=note]','eau à 37 °C'); await p.screenshot({path:SP+'/bain-fiche.png'});
   await p.click('#sheet [value=ok]'); await p.waitForTimeout(500);
