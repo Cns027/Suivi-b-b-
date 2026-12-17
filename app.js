@@ -1079,6 +1079,7 @@ function saveFiche() {
     const v = String(f.get(k) || '').trim(); if (v) p[k] = v;
   }
   if (p.length) p.length = p.length.replace(',', '.'); if (p.head) p.head = p.head.replace(',', '.');
+  if ((S.profile.pickup || []).length) p.pickup = S.profile.pickup;
   S.profile = p; S.settings.name = String(f.get('first') || '').trim();
   const bid = S.bid, b = babyRow(), name = S.settings.name;
   if (b) { b.name = name; b.profile = p } renderBabyBar();
@@ -1641,6 +1642,8 @@ dlg.addEventListener('close', () => {
   if (sheet.dataset.kind === 'onb') { dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'fampick') { dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'tuto') { saveTutoIni(); localStorage.setItem(tutoKey(sheet.dataset.tutoKind), String(Date.now())); dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'pickup') { if (dlg.returnValue === 'ok') { const v = sheet.get(); if (v.name) savePickups([...pickups(), v].slice(0, 8)) } dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'pmenu') { dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'cmenu') { if (dlg.returnValue === 'ok') { const v = sheet.get(); saveCMenu(v.day, v.items) } dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'ckid') { if (dlg.returnValue === 'ok' || dlg.returnValue === 'del') saveCKid(sheet.get(), dlg.returnValue === 'del'); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'adel') { const v = dlg.returnValue, em = sheet.get().email; dlg.returnValue = ''; aDelStep(v, em); return }
@@ -2068,6 +2071,7 @@ function renderCMenu() {
   const items = C.menus[C.day] || {}, dd = new Date(C.day + 'T12:00');
   let h = `<div class="cnav"><button class="arr" data-cweek="-7" aria-label="Semaine précédente">‹</button><div><div class="ch2">Menu de la semaine</div><small>du ${days[0].getDate()}${days[0].getMonth() !== last.getMonth() ? ' ' + fDay(days[0], { month: 'long' }) : ''} au ${fDay(last, { day: 'numeric', month: 'long' })}</small></div><button class="arr" data-cweek="7" aria-label="Semaine suivante">›</button></div>
   <div class="cdays" role="group" aria-label="Jour">${days.map(d => `<button type="button" data-cday="${ymd(d)}" aria-pressed="${ymd(d) === C.day}"${Object.values(C.menus[ymd(d)] || {}).some(x => x && x.n) ? ' class="has"' : ''}>${esc(fDay(d, { weekday: 'short' }).replace('.', ''))}<small>${d.getDate()}</small></button>`).join('')}</div>`;
+  if (wideC()) { $('#cMenu').innerHTML = h.replace(/<div class="cdays"[\s\S]*$/, '') + cWeekTable(days); return }
   h += CMEALS.map(([mk, ml, tm, courses]) => `<div class="cmeal"><h3>${ml} <span>${tm.replace(':', ' h ').replace(/^0/, '')}</span></h3>${courses.map(([ck, cl]) => {
     const x = items[mk + '.' + ck] || {};
     return `<div class="cdish"><b>${courses.length > 1 ? cl : ''}</b><span${x.n ? '' : ' class="none"'}>${x.n ? esc(x.n) + alTags(x.a) : '—'}</span>${x.n && (x.a || []).length ? `<span class="alt">${x.alt ? 'Si allergie : ' + esc(x.alt) : 'Pas de remplacement prévu'}</span>` : ''}</div>`;
@@ -2075,6 +2079,22 @@ function renderCMenu() {
   h += `<div class="split"><button class="btn ghost" data-ccopy>Copier la semaine passée</button><button class="btn" data-cedit>Modifier le ${esc(fDay(dd, { weekday: 'long' }))}</button></div>
   <p class="cnote">Un seul menu pour toute la crèche. Pour chaque plat, cochez les allergènes et indiquez le plat de remplacement : les enfants allergiques le reçoivent automatiquement à l'écran « Repas ».</p>`;
   $('#cMenu').innerHTML = h;
+}
+// Sur ordinateur : toute la semaine en tableau, un jour par colonne ; un clic sur un jour ou un plat ouvre la modification de ce jour.
+const wideC = () => matchMedia('(min-width:1000px)').matches;
+matchMedia('(min-width:1000px)').addEventListener('change', () => { if (C.tab === 'menu' && !$('#cMenu').hidden) renderCMenu() });
+function cWeekTable(days) {
+  const today = ymd(new Date());
+  let h = `<div class="cweek" role="table" aria-label="Menu de la semaine"><div class="cwh" role="row"><span role="columnheader"></span>${days.map(d => `<button type="button" role="columnheader" data-cwedit="${ymd(d)}" class="${ymd(d) === today ? 'today' : ''}" aria-label="Modifier le ${esc(fDay(d, { weekday: 'long', day: 'numeric' }))}"><b>${esc(fDay(d, { weekday: 'long' }))}</b><small>${d.getDate()} · modifier</small></button>`).join('')}</div>`;
+  for (const [mk, ml, tm, courses] of CMEALS) {
+    h += `<div class="cwm" role="row"><b role="rowheader">${ml}</b><span>${tm.replace(':', ' h ').replace(/^0/, '')}</span></div>`;
+    for (const [ck, cl] of courses) h += `<div class="cwr" role="row"><span class="cwl" role="rowheader">${courses.length > 1 ? cl : ''}</span>${days.map(d => {
+      const x = (C.menus[ymd(d)] || {})[mk + '.' + ck] || {};
+      return `<button type="button" role="cell" data-cwedit="${ymd(d)}" class="${ymd(d) === today ? 'today' : ''}${x.n ? '' : ' none'}">${x.n ? `<span class="cwn">${esc(x.n)}</span>${(x.a || []).length ? `<span class="cwt">${alTags(x.a)}</span>` : ''}${(x.a || []).length ? `<small>${x.alt ? 'Si allergie : ' + esc(x.alt) : 'Pas de remplacement'}</small>` : ''}` : '—'}</button>`;
+    }).join('')}</div>`;
+  }
+  return h + `</div><div class="row" style="margin:0"><button class="btn ghost" data-ccopy>Copier la semaine passée</button></div>
+  <p class="cnote">Cliquez sur un jour ou sur un plat pour modifier ce jour. Pour chaque plat, cochez les allergènes et indiquez le plat de remplacement : les enfants allergiques le reçoivent automatiquement à l'écran « Repas », et les parents reliés le voient dans leur app.</p>`;
 }
 function openCMenuEdit() {
   const items = C.menus[C.day] || {}, dd = new Date(C.day + 'T12:00');
@@ -2287,6 +2307,7 @@ function openCDay(id) {
   const tr = s.tr, pres = (f, lbl, inp, btn) => tr[f] ? `<span class="jit">${lbl} ${hm(tr[f])}<button type="button" data-jpres="${f}" aria-label="Effacer">×</button></span>` : `<span class="jtimes"><input type="time" name="${inp}" value="${nowHM()}" aria-label="${lbl}"><button type="button" class="btn ghost" data-${btn}>${lbl}</button></span>`;
   sheet.innerHTML = `<h2>${esc(k.name || 'Enfant')} · aujourd'hui</h2>
   <div class="jblk"><b>Présence</b><div class="jadd">${pres('arrived_at', 'Arrivée', 'pa', 'jarr')}${pres('left_at', 'Départ', 'pd', 'jdep')}</div></div>
+  <div class="jblk"><b>Peuvent venir chercher</b><div id="cdPick">${cPickHtml(id, s.nl)}</div></div>
   <div class="jblk"><b>Repas <small>(écran « Repas »)</small></b>${s.meals.length ? s.meals.map(e => `<div class="jrow"><span>${esc(mealTxt(e))}</span><small>${esc(QTYW[e.qty] || '')}</small></div>`).join('') : '<p class="note" style="margin:0">Pas encore notés.</p>'}</div>
   <div class="jblk"><b>Sieste</b><div class="jits">${slp.map(e => item(e, e.t_end ? hm(e.t) + ' → ' + hm(e.t_end) : 'depuis ' + hm(e.t))).join('')}</div>
    <div class="jadd">${cur ? `<button type="button" class="btn" data-jwake="${esc(cur.id)}">Réveil maintenant</button>` : `<button type="button" class="btn ghost" data-jslp>S'endort maintenant</button>`}
@@ -2306,6 +2327,17 @@ function openCDay(id) {
   sheet.oninput = e => { if (e.target.name === 'jnote') CD.note = e.target.value };
   sheet.onclick = cdayClick;
   showDlg();
+}
+// Liste des personnes autorisées, notée par les parents reliés (chargée à l'ouverture de la fiche du jour).
+C.pick = {};
+function cPickHtml(id, linked) {
+  if (!linked) return '<p class="note" style="margin:0">Parents pas encore reliés : leur liste apparaîtra ici.</p>';
+  if (C.pick[id] === undefined) { C.pick[id] = null; sb.rpc('creche_pickups', { p_baby: id }).then(({ data, error }) => { C.pick[id] = error ? false : (data || []).flatMap(x => x.pickup || []); const el = $('#cdPick'); if (el && CD.id === id && dlg.open) el.innerHTML = cPickHtml(id, true) }, () => { C.pick[id] = false }) }
+  const L = C.pick[id];
+  if (L === null) return '<p class="note" style="margin:0">Chargement…</p>';
+  if (L === false) return '<p class="note" style="margin:0">Liste indisponible pour le moment.</p>';
+  if (!L.length) return '<p class="note" style="margin:0">Les parents n\'ont encore indiqué personne (Fiche de l\'enfant dans leur app).</p>';
+  return L.map(x => `<div class="jrow"><span><b>${esc(x.name)}</b>${x.rel ? ' · ' + esc(x.rel) : ''}</span>${x.phone ? `<a href="${esc(telHref(x.phone))}">${esc(x.phone)}</a>` : ''}</div>`).join('');
 }
 async function cdayAct(p, ok) {
   const r = await p; if (r.error) { toast('Non enregistré : ' + frErr(r.error)); return }
@@ -2405,7 +2437,37 @@ function renderCLink() {
     ? L.map(l => `<div class="clink"><span>${n} est relié·e à <b>${esc(l.creche || 'la crèche')}</b>${l.enfant && l.enfant !== S.settings.name ? ' (inscrit·e : ' + esc(l.enfant) + ')' : ''}. Vous recevez la journée à la crèche : repas, sieste, changes, température, médicaments et le mot de l'équipe.</span>
        <small>La crèche ne voit rien de votre suivi à la maison.</small><button class="btn ghost" data-cunlink="${esc(l.creche_baby)}">Ne plus recevoir</button></div>`).join('')
     : `<p class="note" style="margin:0 0 8px">Si ${n} va dans une crèche qui utilise Nubi, demandez-lui le code parents : vous recevrez chaque jour sa journée (repas, sieste, changes…).</p><div class="row" style="margin:0"><button class="btn ghost" data-clinkopen>Relier à une crèche</button></div>`);
+  box.insertAdjacentHTML('beforeend', `<div id="pickups">${pickupHtml()}</div>`);
 }
+// Personnes autorisées à venir chercher l'enfant (fiche de l'enfant) : la crèche reliée les voit au moment du départ.
+const pickups = () => (S.profile && S.profile.pickup) || [];
+function pickupHtml() {
+  const n = esc(S.settings.name || 'votre enfant'), L = pickups();
+  return `<h3 class="pkh">Personnes autorisées à venir chercher ${n}</h3>
+  ${L.length ? `<ul class="pklist">${L.map((x, i) => `<li><div><b>${esc(x.name)}</b><small>${[x.rel, x.phone].filter(Boolean).map(esc).join(' · ')}</small></div>${x.phone ? `<a class="btn ghost sm" href="${esc(telHref(x.phone))}">Appeler</a>` : ''}<button type="button" class="del" data-pkdel="${i}" aria-label="Retirer ${esc(x.name)}">×</button></li>`).join('')}</ul>` : `<p class="note" style="margin:0 0 6px">Personne n'est encore indiqué. Ajoutez les proches qui peuvent venir chercher ${n} (grands-parents, baby-sitter…).</p>`}
+  <div class="row" style="margin:0"><button class="btn ghost" data-pkadd${L.length >= 8 ? ' disabled' : ''}>+ Ajouter une personne</button></div>
+  <p class="note" style="margin:4px 0 0">${myCLinks().length ? 'La crèche reliée voit cette liste sur la fiche du jour ' + (/^[aeiouyéèêh]/i.test(S.settings.name || 'v') ? 'd\'' : 'de ') + n + '.' : 'Si vous reliez ' + n + ' à une crèche (code parents ci-dessus), elle verra cette liste.'}</p>`;
+}
+function openPickup() {
+  sheet.innerHTML = `<h2>Personne autorisée</h2>
+  <label class="f">Nom et prénom<input name="pkn" required maxlength="60" autocomplete="off" placeholder="Ex. Marie Dupont"></label>
+  <label class="f">Lien avec l'enfant<input name="pkr" maxlength="40" autocomplete="off" placeholder="Ex. grand-mère, baby-sitter"></label>
+  <label class="f">Téléphone<input name="pkp" type="tel" maxlength="30" autocomplete="off" placeholder="Ex. 0470 12 34 56"></label>
+  <p class="note" style="margin:0">La crèche pourra lui demander une pièce d'identité.</p>${foot}`;
+  sheet.onclick = null; sheet.oninput = null; sheet.dataset.kind = 'pickup';
+  sheet.get = () => { const f = new FormData(sheet), g = k => String(f.get(k) || '').trim(); return { name: g('pkn'), rel: g('pkr'), phone: g('pkp') } };
+  showDlg();
+}
+async function savePickups(list) {
+  const p = { ...S.profile }; if (list.length) p.pickup = list; else delete p.pickup;
+  S.profile = p; const b = babyRow(); if (b) b.profile = p; renderFiche();
+  const { error } = await sb.from('babies').update({ profile: p }).eq('id', S.bid);
+  toast(error ? 'Non enregistré : ' + frErr(error) : 'Liste enregistrée');
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-pkadd]')) return openPickup();
+  const d = e.target.closest('[data-pkdel]'); if (d) savePickups(pickups().filter((_, i) => i !== +d.dataset.pkdel));
+});
 function openCLink() {
   sheet.innerHTML = `<h2>Relier à une crèche</h2>
   <p style="margin:0">Saisissez le code parents donné par la crèche pour ${esc(S.settings.name || 'votre enfant')}.</p>
@@ -2438,7 +2500,6 @@ function renderCDayCard() {
   const ck = S.bid + '|' + day + '|' + today.length, tr = S.ctrans[ck];
   if (tr === undefined && myCLinks().length) { S.ctrans[ck] = null; sb.rpc('parent_transmission', { p_baby: S.bid, p_day: ymd(new Date()) }).then(({ data }) => { S.ctrans[ck] = data || []; renderCDayCard() }); }
   const t = (tr || [])[0];
-  if (!today.length && !t) { box.hidden = true; return }
   const row = (a, b) => `<div class="ci"><span>${a}</span><small>${b || ''}</small></div>`;
   const COU = { pipi: 'pipi', caca: 'selles', both: 'pipi + selles' };
   const lines = today.map(e => e.type === 'rep' ? row(hm(e.t) + ' · ' + esc(mealTxt(e)), esc(QTYW[e.qty] || ''))
@@ -2447,12 +2508,45 @@ function renderCDayCard() {
     : e.type === 'tmp' ? row(hm(e.t) + ' · Température', fmtT(e.c))
     : e.type === 'med' ? row(hm(e.t) + ' · ' + esc(e.name || 'Médicament'), esc(e.dose || ''))
     : row(hm(e.t) + ' · ' + esc(e.type), ''));
+  const pm = parentMenu(), menu = pm && pm.today ? menuLines(pm.today, pm.allergens) : '';
+  if (!today.length && !t && !menu) { box.hidden = true; return }
   const name = (t && t.creche) || (myCLinks()[0] || {}).creche || 'Crèche';
   const pres = t && (t.arrived_at || t.left_at) ? row('Présence', [t.arrived_at ? 'arrivée ' + hm(t.arrived_at) : '', t.left_at ? 'départ ' + hm(t.left_at) : ''].filter(Boolean).join(' · ')) : '';
   box.innerHTML = `<h3>À la crèche aujourd'hui <small>${esc(name)}${t && t.sent_at ? ' · ' + hm(t.sent_at) : ''}</small></h3>${pres}${lines.join('')}
-   ${t && t.mood ? row('Humeur', moodTxt(t.mood)) : ''}${t && t.note ? `<div class="cmot">« ${esc(t.note)} »</div>` : ''}`;
+   ${t && t.mood ? row('Humeur', moodTxt(t.mood)) : ''}${t && t.note ? `<div class="cmot">« ${esc(t.note)} »</div>` : ''}
+   ${menu ? `<div class="cmenu"><b>Au menu aujourd'hui</b>${menu}<button type="button" class="btn ghost sm" data-pmweek>Menu de la semaine</button></div>` : ''}`;
   box.hidden = false;
 }
+
+// Menu de la crèche vu par les parents reliés : chargé une fois par jour, plat de remplacement si l'enfant est allergique.
+S.pmenu = {};
+function parentMenu() {
+  if (!myCLinks().length) return null;
+  const k = S.bid + '|' + ymd(new Date()); if (S.pmenu[k] === undefined) {
+    S.pmenu[k] = null; const mon = addD(new Date(), -((new Date().getDay() + 6) % 7));
+    sb.rpc('parent_menus', { p_baby: S.bid, p_from: ymd(mon), p_to: ymd(addD(mon, 11)) }).then(({ data, error }) => { S.pmenu[k] = error ? false : (data || [])[0] || false; renderCDayCard() }, () => { S.pmenu[k] = false });
+  }
+  const c = S.pmenu[k]; if (!c) return null;
+  const by = d => (c.menus.find(m => m.day === d) || {}).items || null;
+  return { creche: c.creche, allergens: c.allergens || [], by, today: by(ymd(new Date())) };
+}
+function menuLines(items, allergens) {
+  const kid = { profile: { allergens } };
+  return CMEALS.map(([mk, ml, , courses]) => {
+    const l = courses.map(([ck]) => items[mk + '.' + ck]).filter(x => x && x.n).map(x => { const sv = served(kid, x); return sv.bad.length ? (sv.name ? esc(sv.name) + ' <em>(adapté)</em>' : '<em>à voir avec la crèche (allergie)</em>') : esc(x.n) });
+    return l.length ? `<div class="ci"><span>${ml}</span><small>${l.join(', ')}</small></div>` : '';
+  }).join('');
+}
+function openPMenuWeek() {
+  const pm = parentMenu(); if (!pm) return;
+  const now = new Date(), wk = now.getDay() === 0 || now.getDay() === 6 ? 7 : 0, mon = addD(now, wk - ((now.getDay() + 6) % 7));
+  const days = [0, 1, 2, 3, 4].map(i => addD(mon, i));
+  sheet.innerHTML = `<h2>Menu de la crèche</h2><p class="note" style="margin:0">${esc(pm.creche || 'Crèche')} · semaine du ${esc(fDay(mon, { day: 'numeric', month: 'long' }))}${pm.allergens.length ? ' · adapté aux allergies notées par la crèche : ' + esc(pm.allergens.map(a => (ALN[a] || a).toLowerCase()).join(', ')) : ''}</p>
+  ${days.map(d => { const it = pm.by(ymd(d)); return `<div class="pmday${ymd(d) === ymd(now) ? ' today' : ''}"><h3>${esc(fDay(d, { weekday: 'long', day: 'numeric' }))}</h3>${it ? menuLines(it, pm.allergens) || '<p class="note">Pas de menu noté.</p>' : '<p class="note">Pas encore de menu.</p>'}</div>` }).join('')}
+  <div class="foot"><button class="btn" value="cancel">Fermer</button></div>`;
+  sheet.onclick = null; sheet.oninput = null; sheet.dataset.kind = 'pmenu'; showDlg();
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-pmweek]')) openPMenuWeek() });
 
 function openNewCreche() {
   sheet.innerHTML = `<h2>Créer un espace crèche</h2>
@@ -2491,6 +2585,7 @@ document.addEventListener('click', async e => {
   }
   if (e.target.closest('#cSave')) return saveCRepas();
   const wk = e.target.closest('[data-cweek]'); if (wk) { C.week = addD(C.week, +wk.dataset.cweek); C.day = ymd(C.week); await loadCMenus(); return renderCMenu() }
+  const we = e.target.closest('[data-cwedit]'); if (we) { C.day = we.dataset.cwedit; return openCMenuEdit() }
   const dy = e.target.closest('[data-cday]'); if (dy) { C.day = dy.dataset.cday; return renderCMenu() }
   if (e.target.closest('[data-cedit]')) return openCMenuEdit();
   if (e.target.closest('[data-ccopy]')) return copyCWeek();
