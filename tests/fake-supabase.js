@@ -14,6 +14,7 @@ db.appointments.push({id:'a1',at:iso(day(1)+10.5*H),kind:'pediatre',title:'Dr Du
 db.events.push({id:id(),type:'slp',t:iso(now-0.8*H),t_end:null,created_by:her});
 db.events.push({id:id(),type:'bai',t:iso(day(-3)+19.5*H),note:'avec shampoing',created_by:me});
 db.babies=[{id:'b1',family_id:1,name:'Eli',sort:0,created_at:'2026-11-29',profile:db.family[0].profile,settings:{interval:3,reminders:db.family[0].settings.reminders}}];
+if(window.__ms)db.milestones.push({id:'m2',on_date:'2026-12-08',title:'Chute du cordon',note:null},{id:'m3',on_date:'2026-12-14',title:'Premier sourire',note:'En regardant papa, après le biberon du matin.'},{id:'m4',on_date:'2026-12-18',title:'Première balade au parc',note:'Emmitouflé dans la poussette, il a dormi tout le long.'});
 for(const t of ['events','appointments','questions','milestones','growth','vaccines'])db[t].forEach(r=>r.baby_id='b1');
 db.consents=window.__noconsent?[]:[{user_id:me,policy_version:'2026-12-06',accepted_at:'2026-12-06T10:00:00Z',source:'inscription'}];window.__db=db;
 // Plusieurs familles : __multi='B' (une 2e famille avec Léo) ou 'A' (une 2e famille avec 5 enfants).

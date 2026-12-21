@@ -203,8 +203,8 @@
   <p class="note" style="margin:0 0 6px">Calendrier de base de la Fédération Wallonie-Bruxelles (en vigueur depuis le 1er novembre 2026). Touchez un vaccin pour le noter comme reçu. Le pédiatre ou l'ONE peut l'adapter.</p>
   <ul class="rdvs vplan" id="vacPlan"></ul>
   <p class="note">Sont aussi proposés en dehors de ce calendrier : la protection contre le VRS (bronchiolite) en saison, et le méningocoque B. Parlez-en au pédiatre.</p>
-  <div class="wkhead" style="padding-top:26px"><h2 style="margin:0">Premières fois</h2><button class="btn ghost" id="addMs">+ Ajouter</button></div>
-  <ul class="rdvs" id="msList"></ul>
+  <h2 style="margin:26px 0 8px">Premières fois</h2>
+  <button class="msteaser" id="msTeaser" data-tab="ms"></button>
   <h2 style="margin-top:28px">Numéros utiles en Belgique</h2>
   <ul class="sos">
    <li><a href="tel:112"><b>112</b><span>Urgences (ambulance, pompiers)</span></a></li>
@@ -216,6 +216,18 @@
 </div>
 
 <!-- Réglages : un menu, puis une page par sujet -->
+<div class="view" id="vMs" hidden>
+ <div class="pageh wrap start"><button class="back" id="msBack" aria-label="Retour à la fiche">‹</button><h1>Premières fois</h1></div>
+ <main class="wrap">
+  <div class="mshero" id="msHero"></div>
+  <h2 style="margin:22px 0 4px">Les grandes étapes</h2>
+  <p class="note" style="margin:0 0 10px">Touchez une étape pour la noter. Chaque bébé va à son rythme.</p>
+  <div class="msgrid" id="msGrid"></div>
+  <h2 style="margin:28px 0 6px">Le fil des souvenirs</h2>
+  <div class="msfil" id="msFil"></div>
+ </main>
+ <button class="fab" id="addMs"><b>+</b>Première fois</button>
+</div>
 <div class="view" id="vSet" hidden>
  <div class="pageh wrap start"><button class="back" id="setBack" aria-label="Retour">‹</button><h1 id="setTitle">Réglages</h1></div>
  <main class="wrap">

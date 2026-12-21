@@ -23,4 +23,4 @@ require(SP+'/tf.js')(async p=>{
   if(!off||!/m-pluie/.test(hm))throw new Error('Nubi sous la pluie absent');
   await hide(p); await p.screenshot({path:SP+'/nubi2-pluie.png'});
   await p.context().setOffline(false); await p.waitForTimeout(400); if(await p.locator('#offline').isVisible())throw new Error('carte hors ligne restée');
-},{clock:'2026-12-20T08:30:00',init:()=>{if(!localStorage.getItem('astuce:u1'))localStorage.setItem('astuce:u1',JSON.stringify({at:Date.now()-8*864e5,i:0}))}});
+},{clock:'2026-12-20T08:30:00',init:()=>{if(!localStorage.getItem('astuce:u1'))localStorage.setItem('astuce:u1',JSON.stringify({at:Date.parse('2026-12-12T08:30:00'),i:0}))}});

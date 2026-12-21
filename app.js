@@ -1125,20 +1125,65 @@ async function delVac(id) {
 }
 /* ---------- premières fois ---------- */
 S.ms = [];
-const MS_PICK = ['Chute du cordon', 'Premier bain', 'Premier sourire', 'Premier rire', 'Tient sa tête', 'Se retourne', 'Première dent', 'Tient assis', 'Premiers pas'];
+// Les grandes étapes (pastilles). Aucun âge « attendu » : chaque bébé va à son rythme.
+const MS_STEPS = [['cordon', 'Chute du cordon'], ['bain', 'Premier bain'], ['sourire', 'Premier sourire'], ['tete', 'Tient sa tête'], ['rire', 'Premier rire'], ['retourne', 'Se retourne'],
+  ['puree', 'Première purée'], ['dent', 'Première dent'], ['assis', 'Tient assis'], ['rampe', 'Rampe'], ['mot', 'Premier mot'], ['pas', 'Premiers pas']];
+const MS_PICK = MS_STEPS.map(x => x[1]);
+const MS_IC = {
+  cordon: '<path d="M12 3.5l2.4 5 5.4.7-4 3.8 1 5.4L12 15.8l-4.8 2.6 1-5.4-4-3.8 5.4-.7z"/>',
+  bain: '<path d="M3 12h18v2.5a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z"/><path d="M6 12V5.5a2 2 0 0 1 3.6-1.2"/><circle cx="13" cy="7.5" r="1.6"/><circle cx="17" cy="5" r="1.1"/>',
+  sourire: '<circle cx="12" cy="12" r="8.5"/><path d="M8.3 13.6q3.7 3.6 7.4 0"/><path d="M9 9.6h.01M15 9.6h.01" stroke-width="2.6"/>',
+  tete: '<circle cx="12" cy="13" r="7"/><path d="M12 6c0-2 2-3 3-2"/><path d="M9.5 13.5h.01M14.5 13.5h.01" stroke-width="2.4"/>',
+  rire: '<circle cx="12" cy="12" r="8.5"/><path d="M8 12.6h8q-.6 4.4-4 4.4t-4-4.4z" fill="currentColor"/><path d="M8.6 9.4q1-1.2 2 0M13.4 9.4q1-1.2 2 0"/>',
+  retourne: '<path d="M5 9a7.5 7.5 0 0 1 13-2.5L20 9"/><path d="M20 4v5h-5"/><path d="M19 15a7.5 7.5 0 0 1-13 2.5L4 15"/><path d="M4 20v-5h5"/>',
+  puree: '<path d="M3.5 11h17a8.5 8.5 0 0 1-17 0z"/><path d="M14 11l5-7"/>',
+  dent: '<path d="M7.3 4.6c1.8-.9 3 .1 4.7.1s2.9-1 4.7-.1c2 1 2 4.6 1.1 7.6l-1.2 6.4c-.2 1.2-1.9 1.2-2.1 0l-.8-3.5c-.3-1.2-1.6-1.2-1.9 0l-.8 3.5c-.2 1.2-1.9 1.2-2.1 0L7 12.2c-.9-3-.9-6.6.3-7.6z"/>',
+  assis: '<circle cx="12" cy="5.5" r="2.6"/><path d="M12 8.5v6.5h5l1 4.5M12 11l-4 2"/>',
+  rampe: '<circle cx="5.5" cy="9" r="2.4"/><path d="M8.5 11h7a3.5 3.5 0 0 1 3.5 3.5V15"/><path d="M9.5 11.5 8 17.5M15.5 11.5l-1 6M19 15l1.5 2.5"/>',
+  mot: '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5z"/><path d="M8.5 10h.01M12 10h.01M15.5 10h.01" stroke-width="2.4"/>',
+  pas: '<ellipse cx="8.5" cy="13.5" rx="2.6" ry="4.2" transform="rotate(-12 8.5 13.5)"/><ellipse cx="15.5" cy="9.5" rx="2.6" ry="4.2" transform="rotate(12 15.5 9.5)"/><path d="M6.6 6.8h.01M8.8 6.2h.01M13.8 2.9h.01M16 3.3h.01" stroke-width="2.4"/>',
+  autre: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>'
+};
+const msNorm = t => String(t || '').trim().toLowerCase();
+const msKey = t => (MS_STEPS.find(x => msNorm(x[1]) === msNorm(t)) || ['autre'])[0];
+const msIco = k => `<span class="msico ms-${k}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${MS_IC[k] || MS_IC.autre}</svg></span>`;
 async function loadMs() {
   const { data, error } = await sb.from('milestones').select('*').eq('baby_id', S.bid).order('on_date');
   if (error) return;
-  S.ms = data; if (S.tab === 'fiche') renderMs(); renderMoment();
+  S.ms = data; if (S.tab === 'fiche' || S.tab === 'ms') renderMs(); renderMoment();
 }
+const msDate = day => new Date(day + 'T12:00').toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' });
 function renderMs() {
-  $('#msList').innerHTML = S.ms.length ? S.ms.slice().reverse().map(m => {
-    const d = new Date(m.on_date + 'T12:00');
+  const ms = S.ms || [], done = MS_STEPS.filter(([, t]) => ms.some(m => msNorm(m.title) === msNorm(t))).length;
+  // Fiche : une carte qui ouvre la page
+  const last = ms.slice(-4).reverse();
+  $('#msTeaser').innerHTML = ms.length
+    ? `<span class="msmini">${last.map(m => msIco(msKey(m.title))).join('')}</span><span class="mstt"><b>${plural(ms.length, 'souvenir')}</b><small>Dernier : ${esc(ms[ms.length - 1].title)}${S.profile.birthDate && msAge(ms[ms.length - 1].on_date) ? ', ' + esc(msAge(ms[ms.length - 1].on_date)) : ''}</small></span><span class="msgo" aria-hidden="true">›</span>`
+    : `<span class="msmini">${msIco('sourire')}</span><span class="mstt"><b>Les premières fois ${deName()}</b><small>Premier sourire, premiers pas… gardez-en la trace.</small></span><span class="msgo" aria-hidden="true">›</span>`;
+  if (S.tab !== 'ms') return;
+  $('#msHero').innerHTML = `${NUBI('joie')}<h2>Les premières fois ${deName()}</h2><p>${ms.length ? plural(ms.length, 'souvenir') + ' · ' + done + ' étape' + (done > 1 ? 's' : '') + ' sur ' + MS_STEPS.length : 'Votre premier souvenir vous attend'}</p>`;
+  $('#msGrid').innerHTML = MS_STEPS.map(([k, t]) => {
+    const m = ms.find(x => msNorm(x.title) === msNorm(t)), at = m && S.profile.birthDate ? msAge(m.on_date) : '';
+    return `<button class="msst${m ? '' : ' off'}" ${m ? `data-ms="${esc(m.id)}"` : `data-msnew="${esc(t)}"`}>${msIco(k)}<b>${esc(t)}</b><small>${m ? esc(at || msDate(m.on_date)) : 'à venir'}</small></button>`;
+  }).join('');
+  if (!ms.length) { $('#msFil').innerHTML = '<p class="empty nb" style="display:flex">' + NUBI() + '<span>Touchez une étape ci-dessus ou « Première fois » pour noter un premier souvenir, même tout petit.</span></p>'; return }
+  let html = '', grp = '';
+  for (const m of ms.slice().reverse()) {
+    const g = msGroup(m.on_date);
+    if (g !== grp) { html += `<h3 class="msm">${esc(g)}</h3>`; grp = g }
     const at = S.profile.birthDate ? msAge(m.on_date) : '';
-    return `<li><div class="when"><b>${d.getDate()} ${d.toLocaleDateString('fr-BE', { month: 'short' })}</b><small>${d.getFullYear()}</small></div>
-    <div class="what" data-ms="${esc(m.id)}"><b>${esc(m.title)}</b><span>${[at, m.note].filter(Boolean).map(esc).join(' · ')}</span></div>
-    <button class="del" data-msdel="${esc(m.id)}" aria-label="Supprimer">×</button></li>`;
-  }).join('') : '<li class="empty nb" style="display:flex">' + NUBI() + '<span>Notez ici les grands moments : chute du cordon, premier sourire…</span></li>';
+    html += `<div class="msit">${msIco(msKey(m.title))}<button class="mscard" data-ms="${esc(m.id)}"><b>${esc(m.title)}</b><small>${at ? `<span class="msage">${esc(at)}</span>` : ''}${esc(msDate(m.on_date))}</small>${m.note ? `<span class="msq">${esc(m.note)}</span>` : ''}</button></div>`;
+  }
+  $('#msFil').innerHTML = html;
+}
+// Regroupement de la frise : par mois d'âge (ou par mois du calendrier sans date de naissance).
+function msGroup(day) {
+  const b = S.profile.birthDate && Date.parse(S.profile.birthDate + 'T12:00'), n = b ? Math.round((Date.parse(day + 'T12:00') - b) / 864e5) : -1;
+  if (n < 0) { const s = new Date(day + 'T12:00').toLocaleDateString('fr-BE', { month: 'long', year: 'numeric' }); return s[0].toUpperCase() + s.slice(1) }
+  const mo = Math.floor(n / 30.44);
+  if (mo < 12) return mo === 0 ? '1er mois' : (mo + 1) + 'e mois';
+  if (mo < 24) return 'Sa 2e année';
+  return 'Ses ' + Math.floor(mo / 12) + ' ans';
 }
 function msAge(day) {
   const b = Date.parse(S.profile.birthDate + 'T12:00'), n = Math.round((Date.parse(day + 'T12:00') - b) / 864e5);
@@ -1148,14 +1193,15 @@ function msAge(day) {
   return 'à ' + Math.floor(n / 30.44) + ' mois';
 }
 function openMs(m) {
-  sheet.innerHTML = `<h2>${m ? 'Modifier' : 'Première fois'}</h2>
-  <div class="chips flex">${MS_PICK.map(n => `<button type="button" class="chip" data-mp="${esc(n)}" aria-pressed="${!!(m && m.title === n)}">${esc(n)}</button>`).join('')}</div>
+  const id = m && m.id;
+  sheet.innerHTML = `<h2>${id ? 'Modifier' : 'Première fois'}</h2>
+  <div class="chips flex">${MS_PICK.map(n => `<button type="button" class="chip" data-mp="${esc(n)}" aria-pressed="${!!(m && msNorm(m.title) === msNorm(n))}">${esc(n)}</button>`).join('')}</div>
   <label class="f">Quoi<input name="title" required maxlength="100" value="${esc(m ? m.title : '')}" placeholder="Choisissez ci-dessus ou écrivez"></label>
-  <label class="f">Date<input type="date" name="on_date" required value="${m ? m.on_date : key(new Date())}"></label>
+  <label class="f">Date<input type="date" name="on_date" required value="${m && m.on_date ? m.on_date : key(new Date())}"></label>
   <label class="f">Souvenir (facultatif)<textarea name="note" maxlength="500" placeholder="Ex. en regardant papa, après le biberon">${esc(m ? m.note || '' : '')}</textarea></label>
-  <div class="foot">${m ? '<button class="btn ghost" value="del" formnovalidate style="margin-right:auto">Supprimer</button>' : ''}<button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
+  <div class="foot">${id ? '<button class="btn ghost" value="del" formnovalidate style="margin-right:auto">Supprimer</button>' : ''}<button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
   sheet.onclick = e => { const b = e.target.closest('[data-mp]'); if (!b) return; sheet.querySelector('[name=title]').value = b.dataset.mp; sheet.querySelectorAll('[data-mp]').forEach(x => x.setAttribute('aria-pressed', x === b)) };
-  sheet.oninput = null; sheet.dataset.kind = 'ms'; sheet.get = () => ({ id: m && m.id }); showDlg();
+  sheet.oninput = null; sheet.dataset.kind = 'ms'; sheet.get = () => ({ id }); showDlg();
 }
 async function saveMs(rv) {
   const { id } = sheet.get();
@@ -1171,14 +1217,15 @@ async function delMs(id) {
   const m = S.ms.find(x => x.id === id); if (!m) return;
   const { error } = await sb.from('milestones').delete().eq('id', id);
   if (error) return toast('Suppression impossible');
-  S.ms = S.ms.filter(x => x.id !== id); renderMs();
+  S.ms = S.ms.filter(x => x.id !== id); renderMs(); renderMoment();
   const { created_at, ...back } = m;
   toast('Supprimé', async () => { await sb.from('milestones').insert(back); loadMs() });
 }
 $('#addMs').onclick = () => openMs(null);
+$('#msBack').onclick = () => setTab('fiche');
 document.addEventListener('click', e => {
   const w = e.target.closest('[data-ms]'); if (w) { openMs(S.ms.find(x => x.id === w.dataset.ms)); return }
-  const d = e.target.closest('[data-msdel]'); if (d) delMs(d.dataset.msdel);
+  const n = e.target.closest('[data-msnew]'); if (n) openMs({ title: n.dataset.msnew });
 });
 
 /* ---------- calendrier vaccinal FW-B (depuis le 1er novembre 2026) ---------- */
@@ -1716,13 +1763,14 @@ let it; $('#myInit').oninput = () => { clearTimeout(it); it = setTimeout(async (
   const { error } = await sb.from('members').update({ initial: v }).eq('user_id', S.user.id);
   if (error) toast('Initiale non enregistrée'); else { S.members[S.user.id] = v; render() } }, 700) };
 document.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab) });
-const VIEWS = { home: '#vHome', log: '#vLog', charts: '#vCharts', rdv: '#vRdv', fiche: '#vFiche', set: '#vSet' };
+const VIEWS = { home: '#vHome', log: '#vLog', charts: '#vCharts', rdv: '#vRdv', fiche: '#vFiche', ms: '#vMs', set: '#vSet' };
 function setTab(t) {
   S.tab = t;
-  for (const b of document.querySelectorAll('.tabbar [data-tab]')) { if (b.dataset.tab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current') }
+  for (const b of document.querySelectorAll('.tabbar [data-tab]')) { if (b.dataset.tab === (t === 'ms' ? 'fiche' : t)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current') }
   for (const [k, sel] of Object.entries(VIEWS)) $(sel).hidden = k !== t;
   if (t === 'set') setPage('');
   if (t === 'fiche') renderFiche();
+  if (t === 'ms') renderMs();
   if (t === 'rdv') renderRdv();
   if (t === 'charts') { S.animGro = true; renderCharts() }
   for (const f of document.querySelectorAll('#chrome [data-for]')) f.hidden = f.dataset.for !== t;
