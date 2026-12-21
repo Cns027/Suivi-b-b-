@@ -1158,7 +1158,7 @@ function renderMs() {
   // Fiche : une carte qui ouvre la page
   const last = ms.slice(-4).reverse();
   $('#msTeaser').innerHTML = ms.length
-    ? `<span class="msmini">${last.map(m => msIco(msKey(m.title))).join('')}</span><span class="mstt"><b>${plural(ms.length, 'souvenir')}</b><small>Dernier : ${esc(ms[ms.length - 1].title)}${S.profile.birthDate && msAge(ms[ms.length - 1].on_date) ? ', ' + esc(msAge(ms[ms.length - 1].on_date)) : ''}</small></span><span class="msgo" aria-hidden="true">›</span>`
+    ? `<span class="msmini">${last.map(m => msIco(msKey(m.title))).join('')}</span><span class="mstt"><b>Premières fois</b><small>${plural(ms.length, 'souvenir')} · dernier : ${esc(ms[ms.length - 1].title)}</small></span><span class="msgo" aria-hidden="true">›</span>`
     : `<span class="msmini">${msIco('sourire')}</span><span class="mstt"><b>Les premières fois ${deName()}</b><small>Premier sourire, premiers pas… gardez-en la trace.</small></span><span class="msgo" aria-hidden="true">›</span>`;
   if (S.tab !== 'ms') return;
   $('#msHero').innerHTML = `${NUBI('joie')}<h2>Les premières fois ${deName()}</h2><p>${ms.length ? plural(ms.length, 'souvenir') + ' · ' + done + ' étape' + (done > 1 ? 's' : '') + ' sur ' + MS_STEPS.length : 'Votre premier souvenir vous attend'}</p>`;

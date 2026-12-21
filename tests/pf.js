@@ -5,8 +5,8 @@ const dark=process.argv[3]==='dark';
 require(SP+'/tf.js')(async p=>{
   await p.click('.tabbar [data-tab=fiche]'); await p.waitForTimeout(300);
   const tz=await p.textContent('#msTeaser'); console.log('carte', tz.replace(/\s+/g,' '));
-  if(!/4 souvenirs/.test(tz)||!/Première balade au parc/.test(tz))throw new Error('carte de la Fiche');
-  await hide(p); await p.locator('#msTeaser').scrollIntoViewIfNeeded(); await p.screenshot({path:SP+'/pf-fiche'+(dark?'-sombre':'')+'.png'});
+  if(!/Premières fois/.test(tz)||!/4 souvenirs/.test(tz)||!/Première balade au parc/.test(tz))throw new Error('carte de la Fiche');
+  await hide(p); await p.screenshot({path:SP+'/pf-fiche'+(dark?'-sombre':'')+'.png'});
   await p.click('#msTeaser'); await p.waitForTimeout(300);
   if(await p.locator('#vMs').isHidden())throw new Error('page non ouverte');
   if(await p.getAttribute('.tabbar [data-tab=fiche]','aria-current')!=='page')throw new Error('onglet Fiche pas actif');
