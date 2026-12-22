@@ -390,14 +390,14 @@ async function addEvent(ev) {
 function nubiSays(ev) {
   const day = key(dayDate(0)), today = key(new Date(ev.t)) === day, L = today ? evs(day).filter(e => e.type === ev.type) : [];
   const ord = n => n === 1 ? '1er' : n + 'e', sub = s => today ? s : '';
-  if (ev.type === 'bib') { const ml = L.reduce((s, e) => s + (+e.ml || 0), 0) + (+ev.ml || 0); return { t: 'Biberon de ' + ev.ml + ' ml noté', sub: sub('C\'est le ' + ord(L.length + 1) + ' aujourd\'hui, ' + ml + ' ml en tout.'), mood: 'repu' } }
-  if (ev.type === 'sei') return ev.t_end ? { t: 'Tétée notée', sub: sub('C\'est la ' + (L.length ? L.length + 1 + 'e' : '1re') + ' aujourd\'hui.'), mood: 'repu' } : { t: 'Tétée en cours', sub: 'Nubi compte le temps pour vous.', mood: 'repu' };
+  if (ev.type === 'bib') { const ml = L.reduce((s, e) => s + (+e.ml || 0), 0) + (+ev.ml || 0); return { t: 'Biberon de ' + ev.ml + ' ml noté', sub: sub('C\'est le ' + ord(L.length + 1) + ' aujourd\'hui, ' + ml + ' ml en tout.'), mood: 'boit' } }
+  if (ev.type === 'sei') return ev.t_end ? { t: 'Tétée notée', sub: sub('C\'est la ' + (L.length ? L.length + 1 + 'e' : '1re') + ' aujourd\'hui.'), mood: 'repu' } : { t: 'Tétée en cours', sub: 'Nubi compte le temps pour vous.', mood: 'boit' };
   if (ev.type === 'cou') { const all = [...L, ev], pp = all.filter(e => e.kind !== 'caca').length, cc = all.filter(e => e.kind !== 'pipi').length; return { t: 'Change noté', sub: sub(plural(pp, 'pipi') + ' et ' + plural(cc, 'caca') + ' aujourd\'hui.'), mood: 'joie' } }
-  if (ev.type === 'vit') return { t: (ev.name || 'Vitamine') + ' : c\'est noté', sub: sub('C\'est fait pour aujourd\'hui.'), mood: 'joie' };
-  if (ev.type === 'tmp') return +ev.c >= FEVER ? { t: 'Température de ' + fmtT(ev.c) + ' notée', sub: 'Fièvre : ' + FEVER_MSG, mood: 'inquiet', long: 1 } : { t: 'Température de ' + fmtT(ev.c) + ' notée', mood: 'joie' };
+  if (ev.type === 'vit') return { t: (ev.name || 'Vitamine') + ' : c\'est noté', sub: sub('C\'est fait pour aujourd\'hui.'), mood: 'vitamine' };
+  if (ev.type === 'tmp') return +ev.c >= FEVER ? { t: 'Température de ' + fmtT(ev.c) + ' notée', sub: 'Fièvre : ' + FEVER_MSG, mood: 'fievre', long: 1 } : { t: 'Température de ' + fmtT(ev.c) + ' notée', mood: 'joie' };
   if (ev.type === 'slp') return ev.t_end ? { t: 'Sommeil de ' + dur(ev.t_end - ev.t) + ' noté', mood: 'dort' } : { t: 'Sommeil noté', sub: 'Touchez « Réveil » quand bébé se réveille.', mood: 'dort' };
   if (ev.type === 'med') return { t: (ev.name || 'Médicament') + ' : c\'est noté', mood: 'joie' };
-  if (ev.type === 'bai') { const pb = lastBath(); return { t: 'Bain noté', sub: pb && pb < ev.t ? 'Le précédent : ' + sinceDays(pb) + '.' : 'Tout propre !', mood: 'joie' } }
+  if (ev.type === 'bai') { const pb = lastBath(); return { t: 'Bain noté', sub: pb && pb < ev.t ? 'Le précédent : ' + sinceDays(pb) + '.' : 'Tout propre !', mood: 'bain' } }
   return { t: 'C\'est noté', mood: 'joie' };
 }
 async function wake(id) {
@@ -405,7 +405,7 @@ async function wake(id) {
   ev.t_end = Date.now(); render();
   const { error } = await sb.from('events').update({ t_end: new Date(ev.t_end).toISOString() }).eq('id', id);
   if (error) { toast('Échec de l\'enregistrement : ' + frErr(error)); reload(); return }
-  toast(ev.type === 'sei' ? 'Tétée terminée' : 'Réveil noté à ' + hm(ev.t_end), null, { mood: ev.type === 'sei' ? 'repu' : 'joie', sub: ev.type === 'sei' ? durM(Math.round((ev.t_end - ev.t) / 60000)) + ' de tétée.' : dur(ev.t_end - ev.t) + ' de sommeil.' });
+  toast(ev.type === 'sei' ? 'Tétée terminée' : 'Réveil noté à ' + hm(ev.t_end), null, { mood: ev.type === 'sei' ? 'repu' : 'reveil', sub: ev.type === 'sei' ? durM(Math.round((ev.t_end - ev.t) / 60000)) + ' de tétée.' : dur(ev.t_end - ev.t) + ' de sommeil.' });
 }
 // Modifier ou supprimer une entrée du journal.
 const EV_NAME = { bib: 'Biberon', cou: 'Change', tmp: 'Température', med: 'Médicament', vit: 'Vitamine', rep: 'Repas', slp: 'Sommeil', sei: 'Tétée', tir: 'Tire-lait', eau: 'Eau', bai: 'Bain', pot: 'Pot' };
@@ -483,42 +483,82 @@ const setSync = t => { $('#sync').textContent = t; $('#sync').hidden = t.startsW
 function lastOf(type) { const all = [...evs(key(dayDate(-1))), ...evs(key(dayDate(0)))].filter(e => e.type === type); return all[all.length - 1] }
 // Nubi, le nuage de l'app : il dort dans les écrans vides et se réjouit dans les cartes souvenirs.
 const NUBI_PATH = 'M26 56h68a15 15 0 0 0 1.5-29.9A20 20 0 0 0 61 15a23 23 0 0 0-35.5 13.2A14 14 0 0 0 26 56z';
-// Humeurs : dort, joie (content), repu (vient de manger), baille (le repas approche), inquiet (fièvre), pluie (pas de connexion).
-const NUBI_FACE = {
-  dort: '<path d="M47 40q3.5 3.2 7 0M66 40q3.5 3.2 7 0M57.5 46q2.5 2 5 0"/>',
-  joie: '<path d="M46 42.5q3.5-4.5 7 0M67 42.5q3.5-4.5 7 0"/><path class="cm" d="M55 46.5q5 6.5 10 0z"/>',
-  repu: '<path d="M47 40q3.5 3.2 7 0M66 40q3.5 3.2 7 0M56 45.5q4.5 4 9 0"/>',
-  baille: '<path d="M47 39.5q3.5 2.5 7 0M66 39.5q3.5 2.5 7 0"/><ellipse class="cm" cx="60.5" cy="48.5" rx="3.4" ry="4.4"/>',
-  inquiet: '<circle class="cm" cx="50.5" cy="41" r="2.2"/><circle class="cm" cx="69.5" cy="41" r="2.2"/><path d="M46 35.5l7-2M74 35.5l-7-2M56.5 48.5q4-3 8 0"/>',
-  pluie: '<path d="M47 41.5q3.5-2.4 7 0M66 41.5q3.5-2.4 7 0M56.5 48q4-2.6 8 0"/>'
+/* Les états de Nubi : v = visage, h = mains, t = sur la tête, a = devant, d = derrière. Les mouvements sont dans style.css (« Nubi animé »). */
+const nLi=(d,c='')=>`<path class="li ${c}" d="${d}"/>`;
+const N_OUV='<g class="cli"><g class="reg"><circle class="cm" cx="50.5" cy="41" r="2.9"/><circle class="cm" cx="69.5" cy="41" r="2.9"/><circle class="gl" cx="51.5" cy="40" r="1"/><circle class="gl" cx="70.5" cy="40" r="1"/></g></g>';
+const N_HEU=nLi('M46 42.5q3.5-4.5 7 0M67 42.5q3.5-4.5 7 0'),N_FER=nLi('M47 40q3.5 3.2 7 0M66 40q3.5 3.2 7 0'),N_PLI=nLi('M47.5 38l5 3-5 3M72.5 38l-5 3 5 3');
+const N_JOUE='<circle class="ck" cx="44.5" cy="46" r="3.2"/><circle class="ck" cx="75.5" cy="46" r="3.2"/>';
+const N_RIRE='<path class="cm" d="M54.5 46.5q5.5 7.5 11 0z"/>',N_SOUR=nLi('M56 46q4.5 3.8 9 0'),N_PETIT=nLi('M57.5 46.5q2.5 2 5 0'),N_TRIS=nLi('M56.5 48.5q4-3 8 0');
+const N_HL='<ellipse class="hd hl" cx="27" cy="49" rx="6" ry="5"/>',N_HR='<ellipse class="hd hr" cx="93" cy="49" rx="6" ry="5"/>';
+// petits objets, dessinés autour de 0,0
+const N_BIB=()=>`<path class="ob" fill="#f0c9bb" d="M-2.6-11q2.6-6 5.2 0z"/><rect class="ob" fill="#eebfae" x="-4.5" y="-11.5" width="9" height="3.5" rx="1.5"/><clipPath id="nb@"><rect x="-5.5" y="-8" width="11" height="18" rx="3.5"/></clipPath><rect fill="#fff" x="-5.5" y="-8" width="11" height="18" rx="3.5"/><g clip-path="url(#nb@)"><rect class="lait" fill="#fbe6cf" x="-6" y="-5" width="12" height="16"/><circle class="bb" cx="-1" cy="8" r="1" fill="#fff"/><circle class="bb" cx="2" cy="9" r="1.2" fill="#fff"/></g><rect class="ob" fill="none" x="-5.5" y="-8" width="11" height="18" rx="3.5"/>`;
+const N_COU='<path class="ob" fill="#cfdcc1" d="M-10.5-6h21q.5 5-2.5 9-4 5-8 5t-8-5q-3-4-2.5-9z"/><path class="ob" fill="none" d="M-10.5-1.5q5 0 5.5 5M10.5-1.5q-5 0-5.5 5M-3-3.5h6"/>';
+const N_GOU='<path class="ob" fill="#f1d98a" d="M0-8q6 7 6 11a6 6 0 0 1-12 0q0-4 6-11z"/>';
+const N_PENSE=(o,x=0)=>`<g class="pens"><circle class="pb" cx="25" cy="13" r="2"/><circle class="pb" cx="18.5" cy="7" r="3"/><circle class="pb" cx="3" cy="-9" r="16"/><g transform="translate(3 ${-9+x}) scale(.95)">${o}</g></g>`;
+const nCoeur=(x,y,s)=>`<path class="co" fill="#e79a97" d="M${x} ${y}c-${s} -${s*1.1} -${s*2} ${s*.4} 0 ${s*1.7}c${s*2} -${s*1.3} ${s} -${s*2.8} 0 -${s*1.7}z"/>`;
+const nEtin=(x,y)=>`<path class="et" opacity="0" fill="#efcf78" d="M${x} ${y-6}l1.7 4.3 4.3 1.7-4.3 1.7-1.7 4.3-1.7-4.3-4.3-1.7 4.3-1.7z"/>`;
+// Chaque état : v = visage (dans le corps), h = mains, a = objets devant, d = objets derrière
+const NUBI_ETATS={
+ joie:{v:`<g class="e1">${N_OUV}</g><g class="e2" opacity="0">${N_HEU}</g>${N_RIRE}`},
+ dort:{v:N_FER+N_PETIT+'<circle class="bul" cx="67" cy="46" r="4.5" fill="#dfeaf0" stroke="#b7cbd6" opacity=".9"/>',t:'<g class="pom"><path d="M27 20Q34-11 66-9 55-3 60 13 43 6 27 20z" fill="#cdc6ea" stroke="#a69dcf" stroke-width="1.6" stroke-linejoin="round"/><circle cx="67" cy="-9" r="4.6" fill="#fffdf8" stroke="#ddd1ba" stroke-width="1.5"/></g><path d="M26 21Q43 6 61 14" fill="none" stroke="#fffdf8" stroke-width="6.5" stroke-linecap="round"/>',a:'<g><text class="z" x="92" y="14">z</text><text class="z" x="101" y="5" font-size="10">z</text><text class="z" x="96" y="10" opacity="0">z</text></g>'},
+ fatigue:{v:`<g class="yeux">${N_OUV}</g><ellipse class="cm bai" cx="60" cy="48.5" rx="4" ry="4.6"/>`,h:N_HR},
+ reveil:{v:N_OUV+N_RIRE,h:N_HL+N_HR,d:'<g class="ray" stroke="#efcf78" stroke-width="3" stroke-linecap="round"><path d="M60-2v-9M34 3l-5-8M86 7l6-7M14 21l-8-4M108 20l8-4"/></g>'},
+ faim:{v:N_OUV+N_SOUR+'<ellipse class="tg lg" cx="60" cy="49.6" rx="2.6" ry="2.2"/>',h:N_HR,a:N_PENSE(N_BIB(),1)},
+ grandefaim:{v:N_PLI+'<g class="bo"><ellipse class="cm" cx="60" cy="48.5" rx="5" ry="4.8"/><ellipse class="tg" cx="60" cy="51" rx="3" ry="1.8"/></g>',h:N_HL+N_HR,a:N_PENSE(N_BIB(),1)},
+ boit:{v:N_FER,h:'',a:`<g transform="translate(79.5 57) rotate(-64) scale(1.32)">${N_BIB()}</g><ellipse class="hd" cx="78" cy="66" rx="6" ry="4.8"/><ellipse class="hd" cx="88" cy="48.5" rx="6" ry="4.8"/>`},
+ repu:{v:N_HEU+N_SOUR,h:N_HR,a:'<circle class="rot" opacity="0" cx="60" cy="46" r="5" fill="#fffdf8" fill-opacity=".85" stroke="#cbbf9f" stroke-width="1.4"/>'},
+ couche:{v:N_PLI+nLi('M54 48q2-2.5 4 0t4 0 4 0'),a:N_PENSE(N_COU)+'<g class="li" style="stroke:#b3b878">'+['M88 14q-3-4 0-7t0-7','M100 18q-3-4 0-7t0-7'].map(d=>`<path class="od" d="${d}"/>`).join('')+'</g>'},
+ fievre:{v:'<g class="cli"><circle class="cm" cx="50.5" cy="41.5" r="2.4"/><circle class="cm" cx="69.5" cy="41.5" r="2.4"/></g>'+nLi('M46 35.5l7-2M74 35.5l-7-2')+nLi('M56 48.5q2-2 4 0'),t:'<path d="M38 11q17-15 35 1l3 9q-20-13-40-1z" fill="#cfe3ec" stroke="#9cbccf" stroke-width="1.6" stroke-linejoin="round"/><path d="M45 13q12-7 22 0" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',a:'<g transform="translate(62 48.5) rotate(24)"><rect class="ob" fill="#fff" x="0" y="-2.4" width="25" height="4.8" rx="2.4"/><rect class="merc" fill="#e2806f" x="3" y="-1" width="17" height="2" rx="1"/><circle fill="#e2806f" cx="24" cy="0" r="3.6"/></g>'+'<g>'+['M88 22q4 6 0 9q-4-3 0-9z','M32 24q4 6 0 9q-4-3 0-9z'].map(d=>`<path class="go" d="${d}" fill="#bcd6e6" stroke="#9cbccf"/>`).join('')+'</g>'},
+ bain:{v:N_HEU+N_RIRE,t:'<g fill="#fff" stroke="#d5e3e8" stroke-width="1.5"><circle cx="46" cy="6" r="7"/><circle cx="58" cy="2" r="8"/><circle cx="69" cy="8" r="6.5"/></g>',a:'<path d="M20 65l-3 5M100 65l3 5" stroke="#8fa9b3" stroke-width="4" stroke-linecap="round"/><clipPath id="nw@"><path d="M11 47h98v12H11z"/></clipPath><g clip-path="url(#nw@)"><path class="vag" d="M8 52q5-4 10 0t10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0v12H8z" fill="#c5e2ea"/></g><g class="can"><path d="M84 47q-2 6 5 6h7q6-1 5-7-4 3-7 0 3-7-3-8-6 0-5 6l-4 1z" fill="#f5dc87" stroke="#d9b65c" stroke-width="1.4" stroke-linejoin="round"/><path d="M85 42l-5 1.5 5 2z" fill="#e99a52"/><circle cx="89.5" cy="42" r="1.1" fill="#6b6250"/></g><path d="M8 55h104l-6 9a6 6 0 0 1-5 3H19a6 6 0 0 1-5-3z" fill="#fffdf8" stroke="#a9c3cc" stroke-width="2" stroke-linejoin="round"/><path d="M6 55h108" stroke="#a9c3cc" stroke-width="4" stroke-linecap="round"/><g>'+[[22,30,4],[100,22,5],[34,8,3],[86,6,4]].map(([x,y,r])=>`<circle class="bs" cx="${x}" cy="${y}" r="${r}" fill="#eef7fa" fill-opacity=".8" stroke="#b9d5de" stroke-width="1.3" style="transform-origin:${x}px ${y}px"/>`).join('')+'</g>'},
+ vitamine:{v:`<g class="ouv">${N_OUV}<ellipse class="cm" cx="60" cy="48.5" rx="4.6" ry="4.4"/></g><g class="miam" opacity="0">${N_HEU}${N_SOUR}</g>`,a:`<g class="gt"><g transform="translate(60 4) scale(.8)">${N_GOU}</g></g>`+nEtin(92,8)+nEtin(26,8)},
+ pluie:{v:nLi('M47 41.5q3.5-2.4 7 0M66 41.5q3.5-2.4 7 0')+N_TRIS,d:'<g>'+[24,36,48,60,72,84,96].map((x,i)=>`<path class="pl" d="M${x} ${60+(i%3)*2}l-2 6" stroke="#8fb2c8" stroke-width="2.6" stroke-linecap="round" fill="none"/>`).join('')+'</g>'},
+ rire:{v:N_PLI+N_RIRE,h:N_HL+N_HR,a:'<g>'+nCoeur(98,8,5)+nCoeur(20,12,4)+nCoeur(80,0,4)+'</g>'},
+ fete:{v:N_HEU+N_RIRE,h:N_HL+N_HR,t:'<path d="M50 9L61-19 72 11q-11-5-22-2z" fill="#f3c6b8" stroke="#dda08f" stroke-width="1.6" stroke-linejoin="round"/><path d="M54-1l13 5M57-9l8 3" stroke="#fffdf8" stroke-width="2.6"/><circle cx="61" cy="-20" r="3.6" fill="#f1d98a"/>',a:'<g>'+[[8,'#f1d98a'],[24,'#c9d4bb'],[38,'#e79a97'],[84,'#cdc6ea'],[98,'#f1d98a'],[112,'#a9d0dc'],[74,'#e79a97']].map(([x,c],i)=>`<rect class="cf2" x="${x}" y="-16" width="4.5" height="6" rx="1" fill="${c}" style="transform-origin:${x+2}px -13px;animation-delay:${(i*.37)%2.2}s"/>`).join('')+'</g>'}
 };
-const NUBI_EXTRA = {
-  dort: '<g class="zz"><text x="96" y="12">z</text><text x="105" y="2" font-size="10">z</text></g>',
-  repu: '<g class="bl"><circle cx="100" cy="14" r="3"/><circle cx="108" cy="6" r="2"/></g>',
-  inquiet: '<path class="dr" d="M88 24q4 6 0 9q-4-3 0-9z"/>',
-  pluie: '<g class="rn"><path d="M38 60l-2 6M58 61l-2 6M80 60l-2 6"/></g>'
-};
-function NUBI(mood = 'dort') {
-  return `<svg class="nubi m-${mood}" viewBox="0 0 120 64" aria-hidden="true"><path class="cl" d="${NUBI_PATH}"/><g class="cf">${NUBI_FACE[mood] || NUBI_FACE.dort}<circle cx="44.5" cy="46" r="3.2"/><circle cx="75.5" cy="46" r="3.2"/></g>${NUBI_EXTRA[mood] || ''}</svg>`;
+let nubiN = 0;
+// vif : grand mouvement (accueil, bulles, cartes) ; sinon il respire et cligne seulement des yeux.
+function NUBI(etat = 'dort', vif) {
+  if (!NUBI_ETATS[etat]) etat = 'joie';
+  const e = NUBI_ETATS[etat], n = ++nubiN;
+  return `<svg class="nubi m-${etat}${vif ? ' vif' : ''}" viewBox="0 0 120 64" aria-hidden="true">${e.d || ''}<g class="bod"><path class="cl" d="${NUBI_PATH}"/>${N_JOUE}${e.v}${e.t || ''}${e.h || ''}</g>${e.a || ''}</svg>`.replace(/(id="n[bw]|url\(#n[bw])@/g, '$1' + n);
 }
-// L'humeur de Nubi dans l'en-tête de l'accueil, selon ce qui se passe avec le bébé.
-function nubiMood() {
-  if (!navigator.onLine) return 'pluie';
-  const lt = lastOf('tmp'); if (lt && +lt.c >= FEVER && Date.now() - lt.t < 12 * 36e5) return 'inquiet';
-  if (sleeping()) return 'dort';
-  if (nursing()) return 'repu';
-  const lb = lastFeed(), iv = +S.settings.interval, since = lb ? Date.now() - lb.t : null;
-  if (since != null && since < 30 * 6e4) return 'repu';
-  if (!isBig() && since != null && iv && since > iv * 36e5 - 20 * 6e4) return 'baille';
-  return 'joie';
+// Combien de temps un enfant de cet âge reste en général éveillé (fourchette haute, en heures) : simple repère.
+const eveilMax = () => { const b = birthT(), m = b ? (Date.now() - b) / 864e5 / 30.44 : 99; return m < 1 ? 1.25 : m < 3 ? 2 : m < 5 ? 2.5 : m < 8 ? 4 : m < 12 ? 4.5 : m < 18 ? 5.5 : 6 };
+const H = 36e5;
+// Ce que Nubi fait dans l'en-tête de l'accueil, selon les besoins du bébé (le premier qui correspond) et pourquoi.
+function nubiNeed() {
+  const now = Date.now(), t = hm;
+  if (!navigator.onLine) return ['pluie', 'Il pleut : pas de connexion', 'Les nouvelles notes attendront le retour du réseau.'];
+  const lt = lastOf('tmp'); if (lt && +lt.c >= FEVER && now - lt.t < 12 * H) return ['fievre', 'Je ne me sens pas bien…', fmtT(lt.c) + ' notés à ' + t(lt.t) + '. Fièvre : ' + FEVER_MSG];
+  const z = sleeping(); if (z) return ['dort', 'Chut… zzz', 'Bébé dort depuis ' + t(z.t) + '.'];
+  const n = nursing(); if (n) return ['boit', 'Glou, glou, glou…', 'Tétée en cours depuis ' + t(n.t) + '.'];
+  const ls = S.list.filter(e => e.type === 'slp' && e.t_end && e.t_end <= now).sort((a, b) => a.t_end - b.t_end).pop(), up = ls ? now - ls.t_end : null;
+  if (S.list.some(e => e.type === 'bai' && now - e.t < 10 * 6e4 && e.t <= now)) return ['bain', 'Splash !', 'Tout propre après le bain.'];
+  if (up != null && up < 10 * 6e4) return ['reveil', 'Bonjour !', 'Bébé s\'est réveillé à ' + t(ls.t_end) + '.'];
+  const lb = isBig() ? [lastFeed(), lastOf('rep')].filter(Boolean).sort((a, b) => a.t - b.t).pop() : lastFeed(), iv = +S.settings.interval, since = lb ? now - lb.t : null, next = lb && iv ? lb.t + iv * H : null;
+  if (!isBig() && next && now >= next && now - next < 4 * H) return ['grandefaim', 'J\'ai faim, j\'ai faim !', 'Le repas était prévu vers ' + t(next) + '.'];
+  const lc = lastOf('cou'), sc = lc ? now - lc.t : null;
+  if (!isBig() && sc != null && sc >= 4 * H && sc < 12 * H) return ['couche', 'Ma couche, s\'il vous plaît…', 'Le dernier change noté date de ' + t(lc.t) + '.'];
+  if (!isBig() && next && now > next - 20 * 6e4 && now < next) return ['faim', 'J\'ai un petit creux…', 'Prochain repas vers ' + t(next) + '.'];
+  const r = (S.settings.reminders || []).find(x => remState(x).due); if (r) return ['vitamine', 'Une goutte, et hop !', r.name + ' : prévue à ' + r.time + '.'];
+  if (since != null && since < 30 * 6e4) return ['repu', 'Oups, un petit rot !', 'Dernier repas à ' + t(lb.t) + '.'];
+  if (up != null && up > eveilMax() * H && up < (eveilMax() + 4) * H) return ['fatigue', 'Mes yeux se ferment…', 'Bébé est réveillé depuis ' + durM(Math.round(up / 6e4)) + ' : peut-être l\'heure d\'une sieste.'];
+  if (momentNow()) return ['fete', 'Hourra !', 'Un mois de plus, ça se fête.'];
+  return ['joie', 'Hi hi, ça chatouille !', ''];
 }
-const MOOD_TXT = { dort: 'Nubi dort', joie: 'Nubi est content', repu: 'Nubi est repu', baille: 'Nubi bâille : le prochain repas approche', inquiet: 'Nubi est inquiet : fièvre notée', pluie: 'Nubi est sous la pluie : pas de connexion' };
 function renderHeadNubi() {
-  const el = $('#hNubi'); if (!el) return;
-  const m = nubiMood(); if (el.dataset.m === m) return;
-  const first = !el.dataset.m; el.dataset.m = m; el.innerHTML = NUBI(m); el.title = MOOD_TXT[m];
+  const el = $('#hNubi'); if (!el || el.dataset.rit) return;
+  const [m, dit] = nubiNeed(); el.setAttribute('aria-label', 'Nubi : ' + (m === 'joie' ? 'tout va bien' : dit)); if (el.dataset.m === m) return;
+  const first = !el.dataset.m; el.dataset.m = m; el.innerHTML = NUBI(m, 1);
   if (!first) { el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop') }
 }
+// Toucher Nubi : il rit, puis dit ce qui lui arrive.
+$('#hNubi').onclick = () => {
+  const el = $('#hNubi'); if (el.dataset.rit) return; const [m, dit, sub] = nubiNeed();
+  el.dataset.rit = '1'; el.dataset.m = 'rire'; el.classList.remove('hop'); el.innerHTML = NUBI('rire', 1);
+  toast(dit, null, { mood: m, sub, long: sub.length > 60 });
+  setTimeout(() => { delete el.dataset.rit; renderHeadNubi() }, 2400);
+};
 // Anneau autour du compteur : il se remplit jusqu'au prochain repas prévu (v de 0 à 1),
 // tourne doucement pendant une tétée ou un sommeil en cours ('live', 'slp'), et disparaît sinon (null).
 function setRing(v) {
@@ -715,14 +755,14 @@ function renderNight() {
   const el = $('#night'); if (!el) return;
   const n = $('#moment').hidden ? nightNow() : null; el.hidden = !n; if (!n) { el.dataset.k = ''; return }
   const k = JSON.stringify(n); if (el.dataset.k === k) return; el.dataset.k = k;
-  el.innerHTML = `<button class="mx" type="button" data-nightx aria-label="Fermer le résumé de la nuit">×</button>${NUBI('joie')}
+  el.innerHTML = `<button class="mx" type="button" data-nightx aria-label="Fermer le résumé de la nuit">×</button>${NUBI('reveil', 1)}
    <h2>Bonjour ! Voici la nuit ${/^[aeiouyéèêh]/i.test(n.name) ? 'd\'' : 'de '}${esc(n.name)}</h2><small>De 21 h à ${esc(n.until)}</small>
    <div class="mst">${n.stats.map(([v, l]) => `<div><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join('')}</div>${n.times ? `<p>${esc(n.times)}</p>` : ''}${n.long ? `<p>${esc(n.long)}</p>` : ''}`;
 }
 /* ---------- pas de connexion : Nubi est sous la pluie ---------- */
 function renderOffline() {
   const el = $('#offline'); if (!el) return; const off = !navigator.onLine; el.hidden = !off; if (!off || el.innerHTML) return;
-  el.innerHTML = `${NUBI('pluie')}<span><b>Pas de connexion</b>Ce qui est déjà noté reste visible. Les nouvelles notes ne pourront être enregistrées qu'au retour du réseau.</span>`;
+  el.innerHTML = `${NUBI('pluie', 1)}<span><b>Pas de connexion</b>Ce qui est déjà noté reste visible. Les nouvelles notes ne pourront être enregistrées qu'au retour du réseau.</span>`;
 }
 addEventListener('offline', () => { if (S.user) render() });
 addEventListener('online', () => { if (S.user) { render(); loadEvents() } });
@@ -770,7 +810,7 @@ function renderMoment() {
   const mo = momentNow(); el.hidden = !mo; if (!mo) { el.dataset.k = ''; return }
   const k = S.bid + ':' + mo.m + ':' + mo.stats.map(x => x[0]).join() + ':' + mo.firsts.map(x => x.id).join();
   if (el.dataset.k === k) return; el.dataset.k = k;
-  el.innerHTML = `<button class="mx" type="button" data-momentx aria-label="Fermer la carte">×</button>${NUBI('joie')}
+  el.innerHTML = `<button class="mx" type="button" data-momentx aria-label="Fermer la carte">×</button>${NUBI('fete', 1)}
    <small>${esc(longD(key(mo.date)))}</small><h2>${esc(mo.name)} a ${esc(mo.label)}</h2>
    <div class="mst">${mo.stats.map(([v, l]) => `<div><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join('')}</div>
    ${mo.firsts.map(x => `<div class="mfirst"><b>${esc(x.title)}</b> le ${esc(shortD(x.on_date + 'T12:00'))}</div>`).join('')}
@@ -1299,7 +1339,7 @@ function renderMs() {
   // Fiche : une entrée qui ouvre la page
   $('#msTeaser small').textContent = ms.length ? plural(ms.length, 'souvenir') + ' · ' + ms[ms.length - 1].title : 'Premier sourire, premiers pas…';
   if (S.tab !== 'ms') return;
-  $('#msHero').innerHTML = `${NUBI('joie')}<h2>Les premières fois ${deName()}</h2><p>${ms.length ? plural(ms.length, 'souvenir') + ' · ' + done + ' étape' + (done > 1 ? 's' : '') + ' sur ' + MS_STEPS.length : 'Votre premier souvenir vous attend'}</p>`;
+  $('#msHero').innerHTML = `${NUBI('joie', 1)}<h2>Les premières fois ${deName()}</h2><p>${ms.length ? plural(ms.length, 'souvenir') + ' · ' + done + ' étape' + (done > 1 ? 's' : '') + ' sur ' + MS_STEPS.length : 'Votre premier souvenir vous attend'}</p>`;
   $('#msGrid').innerHTML = MS_STEPS.map(([k, t]) => {
     const m = ms.find(x => msNorm(x.title) === msNorm(t)), at = m && S.profile.birthDate ? msAge(m.on_date) : '';
     return `<button class="msst${m ? '' : ' off'}" ${m ? `data-ms="${esc(m.id)}"` : `data-msnew="${esc(t)}"`}>${msIco(k)}<b>${esc(t)}</b><small>${m ? esc(at || msDate(m.on_date)) : 'à venir'}</small></button>`;
@@ -1349,7 +1389,7 @@ async function saveMs(rv) {
   if (!row.title) return;
   const { error } = id ? await sb.from('milestones').update(row).eq('id', id) : await sb.from('milestones').insert({ ...row, baby_id: S.bid });
   if (error) return toast('Échec de l\'enregistrement : ' + frErr(error));
-  toast(id ? 'Modifié' : 'Ajouté aux premières fois'); loadMs();
+  toast(id ? 'Modifié' : 'Ajouté aux premières fois', null, id ? undefined : { mood: 'fete', sub: row.title }); loadMs();
 }
 async function delMs(id) {
   const m = S.ms.find(x => x.id === id); if (!m) return;
@@ -1863,7 +1903,7 @@ let undoFn = null, tt;
 // Avec o = { mood, sub }, c'est Nubi qui parle : bulle claire avec le nuage et une ligne de repère.
 function toast(m, undo, o) {
   $('#toastTxt').textContent = m; const sb2 = $('#toastSub'); sb2.textContent = (o && o.sub) || ''; sb2.hidden = !(o && o.sub);
-  $('#toastNubi').innerHTML = o ? NUBI(o.mood || 'joie') : ''; $('#toast').classList.toggle('nb', !!o);
+  $('#toastNubi').innerHTML = o ? NUBI(o.mood || 'joie', 1) : ''; $('#toast').classList.toggle('nb', !!o);
   undoFn = undo; $('#undo').hidden = !undo; $('#toast').hidden = false; clearTimeout(tt);
   tt = setTimeout(() => $('#toast').hidden = true, o ? (o.long ? 7000 : 3500) : 5000);
 }
@@ -2783,7 +2823,7 @@ document.addEventListener('click', async e => {
 
 /* ---------- mini tutoriel : à l'arrivée d'un nouveau membre, et à revoir dans les réglages ---------- */
 const tile = (i, bg) => `<span class="ti" style="background:var(--${bg})"><svg><use href="#i-${i}"/></svg></span>`;
-const TUTO_HI = n => [`Bonjour, je suis Nubi`, `<div class="tuto-nubi">${NUBI('joie')}</div>`, `Je vous accompagne dans le suivi${n}. Voici l'essentiel, en quelques étapes.`];
+const TUTO_HI = n => [`Bonjour, je suis Nubi`, `<div class="tuto-nubi">${NUBI('joie', 1)}</div>`, `Je vous accompagne dans le suivi${n}. Voici l'essentiel, en quelques étapes.`];
 const TUTO = {
   fam: [TUTO_HI(' de bébé, seul ou à plusieurs'),
     ['Noter en un geste', `<div class="tuto-ill">${tile('bib', 'coral')}${tile('cou', 'sage')}${tile('slp', 'slp')}${tile('vit', 'vit')}</div>`,
