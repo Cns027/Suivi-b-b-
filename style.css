@@ -952,7 +952,7 @@ body:has(#scrAdmin:not([hidden])){overflow:hidden;padding-bottom:0}
 /* Accueil, l'essentiel d'abord : prochain repas en grand, deux gros boutons, le reste en ronds, « À faire » groupé */
 #vHome .age{font-size:15px;text-wrap:balance}
 #vHome .hnubi{width:104px;align-self:center;margin:6px 6px 0 auto}
-@media(max-width:359px){#vHome .hnubi{width:84px}.hnubi .pens{translate:32px -3px;scale:.72}}
+@media(max-width:359px){#vHome .hnubi{width:84px}.hnubi .penp{transform:translate(27px,-2px) scale(.72)}}
 .ring.late{background:none}
 #sync[hidden]{display:none}
 .nxt{display:block;font:700 40px/1.05 "Baloo 2",sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);margin:2px 0}
