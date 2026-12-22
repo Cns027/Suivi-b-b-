@@ -17,6 +17,14 @@ const run=([etat,evs,o={}],i)=>tf(async p=>{
  if(!(await p.$eval('#toastNubi .nubi',e=>e.getAttribute('class'))).includes('m-'+etat))bad('bulle '+etat);if(/undefined|NaN|Invalid/.test(t))bad('texte '+t);
  if(SHOT)await p.screenshot({path:`${SHOT}/t-${i}-${etat}.png`});
  await p.waitForTimeout(2600);if(!(await p.$eval('#hNubi .nubi',e=>e.getAttribute('class'))).includes('m-'+etat))bad('ne revient pas à '+etat);
+ if(etat==='vitamine'){ // un oubli de vitamine ne tourne pas en boucle
+  const vu=()=>p.$eval('#hNubi .nubi',e=>e.getAttribute('class'));
+  await p.clock.fastForward(9000);await p.waitForTimeout(400);if(!/m-joie/.test(await vu()))bad('la vitamine doit s\'arrêter : '+await vu());
+  if(!/Vitamine D/.test(await p.textContent('#vHome .alerts')))bad('le rappel doit rester dans À faire');
+  await p.click('#hNubi');if(!/Vitamine D/.test(await p.textContent('#toastSub')))bad('touché, Nubi rappelle la vitamine');await p.waitForTimeout(2700);if(!/m-joie/.test(await vu()))bad('après le toucher '+await vu());
+  await p.click('.tabbar [data-tab=log]');await p.click('.tabbar [data-tab=home]');await p.waitForTimeout(200);if(!/m-joie/.test(await vu()))bad('pas de reprise en changeant d\'onglet');
+  await p.clock.fastForward(61*6e4);await p.waitForTimeout(500);if(!/m-vitamine/.test(await vu()))bad('rappel une heure après : '+await vu());
+ }
  if(i===0){ // les gestes quand on note
   const vu=async(q,l)=>{const c=await p.$eval('#toastNubi .nubi',e=>e.getAttribute('class'));if(!c.includes('m-'+q))bad(l+' : '+c)};
   await p.click('#babyActs [data-open=bib]');await p.click('#sheet [value=ok]');await p.waitForTimeout(400);await vu('boit','biberon noté');

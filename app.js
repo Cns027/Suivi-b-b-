@@ -526,7 +526,17 @@ function NUBI(etat = 'dort', vif) {
 const eveilMax = () => { const b = birthT(), m = b ? (Date.now() - b) / 864e5 / 30.44 : 99; return m < 1 ? 1.25 : m < 3 ? 2 : m < 5 ? 2.5 : m < 8 ? 4 : m < 12 ? 4.5 : m < 18 ? 5.5 : 6 };
 const H = 36e5;
 // Ce que Nubi fait dans l'en-tête de l'accueil, selon les besoins du bébé (le premier qui correspond) et pourquoi.
-function nubiNeed() {
+// Vitamine oubliée : Nubi montre la goutte trois fois, puis passe à autre chose ; au plus une fois par heure. Le rappel reste dans « À faire ».
+const VIT_MS = 10200;
+function vitShow(r) {
+  const k = S.bid + ':' + r.id + ':' + key(new Date()), now = Date.now(); let v = {}; try { v = JSON.parse(localStorage.getItem('nubiVit')) || {} } catch { }
+  const age = v.k === k ? now - v.at : Infinity;
+  if (age >= 0 && age < VIT_MS) return true;
+  if (age >= 0 && age < H || S.tab !== 'home' || document.hidden || $('#scrApp').hidden) return false;
+  localStorage.setItem('nubiVit', JSON.stringify({ k, at: now })); setTimeout(renderHeadNubi, VIT_MS + 50); return true;
+}
+// head : pour l'en-tête (un oubli de vitamine n'y reste pas) ; sans head, quand on touche Nubi, il dit tout.
+function nubiNeed(head) {
   const now = Date.now(), t = hm;
   if (!navigator.onLine) return ['pluie', 'Il pleut : pas de connexion', 'Les nouvelles notes attendront le retour du réseau.'];
   const lt = lastOf('tmp'); if (lt && +lt.c >= FEVER && now - lt.t < 12 * H) return ['fievre', 'Je ne me sens pas bien…', fmtT(lt.c) + ' notés à ' + t(lt.t) + '. Fièvre : ' + FEVER_MSG];
@@ -540,7 +550,7 @@ function nubiNeed() {
   const lc = lastOf('cou'), sc = lc ? now - lc.t : null;
   if (!isBig() && sc != null && sc >= 4 * H && sc < 12 * H) return ['couche', 'Ma couche, s\'il vous plaît…', 'Le dernier change noté date de ' + t(lc.t) + '.'];
   if (!isBig() && next && now > next - 20 * 6e4 && now < next) return ['faim', 'J\'ai un petit creux…', 'Prochain repas vers ' + t(next) + '.'];
-  const r = (S.settings.reminders || []).find(x => remState(x).due); if (r) return ['vitamine', 'Une goutte, et hop !', r.name + ' : prévue à ' + r.time + '.'];
+  const r = (S.settings.reminders || []).find(x => remState(x).due); if (r && (!head || vitShow(r))) return ['vitamine', 'Une goutte, et hop !', r.name + ' : prévue à ' + r.time + '.'];
   if (since != null && since < 30 * 6e4) return ['repu', 'Oups, un petit rot !', 'Dernier repas à ' + t(lb.t) + '.'];
   if (up != null && up > eveilMax() * H && up < (eveilMax() + 4) * H) return ['fatigue', 'Mes yeux se ferment…', 'Bébé est réveillé depuis ' + durM(Math.round(up / 6e4)) + ' : peut-être l\'heure d\'une sieste.'];
   if (momentNow()) return ['fete', 'Hourra !', 'Un mois de plus, ça se fête.'];
@@ -548,7 +558,7 @@ function nubiNeed() {
 }
 function renderHeadNubi() {
   const el = $('#hNubi'); if (!el || el.dataset.rit) return;
-  const [m, dit] = nubiNeed(); el.setAttribute('aria-label', 'Nubi : ' + (m === 'joie' ? 'tout va bien' : dit)); if (el.dataset.m === m) return;
+  const [m, dit] = nubiNeed(1); el.setAttribute('aria-label', 'Nubi : ' + (m === 'joie' ? 'tout va bien' : dit)); if (el.dataset.m === m) return;
   const first = !el.dataset.m; el.dataset.m = m; el.innerHTML = NUBI(m, 1);
   if (!first) { el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop') }
 }
