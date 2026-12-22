@@ -50,7 +50,9 @@ require(SP+'/tf.js')(async p=>{
   const card=await p.innerText('#crecheDay').catch(()=>''); console.log('carte', card.replace(/\n/g,' | '));
   if(!/À la crèche aujourd'hui/.test(card)||!/Paracétamol/.test(card)||!/Bonne humeur/.test(card)||!/peinture/.test(card))throw new Error('carte parents');
   await p.evaluate(()=>{document.querySelector('#toast').hidden=true;document.querySelector('#crecheDay').scrollIntoView({block:'center'})}); await p.waitForTimeout(300); await p.screenshot({path:SP+'/jour-parent.png'});
-  const tag=await p.$$eval('#homeLog .who.crc',l=>l.length); console.log('étiquettes crèche', tag); if(!tag)throw new Error('étiquette crèche');
+  // dans le Journal : l'accueil ne montre que les 4 derniers moments, qui dépendent de l'heure
+  await p.click('.tabbar [data-tab=log]'); await p.waitForTimeout(300);
+  const tag=await p.$$eval('#log .who.crc',l=>l.length); console.log('étiquettes crèche', tag); if(!tag)throw new Error('étiquette crèche');
   await p.click('.tabbar [data-tab=fiche]'); await p.waitForTimeout(400);
   const fc=await p.innerText('#crecheLink'); console.log('fiche', fc.split('\n')[1]); if(!/relié·e à Les Lapins/.test(fc))throw new Error('section crèche de la fiche');
   await p.locator('#crecheLink').scrollIntoViewIfNeeded(); await p.screenshot({path:SP+'/jour-fichep.png'});

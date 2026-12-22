@@ -165,7 +165,8 @@ function switchBaby(id) {
   if (id === S.bid || !S.babies.some(b => b.id === id)) return;
   S.bid = id; applyBaby();
   S.list = []; S.week = []; S.rdv = []; S.vac = []; S.growth = []; S.q = []; S.ms = [];
-  render(); setTab(S.tab);
+  const sp = S.tab === 'set' ? S.sp : '';
+  render(); setTab(S.tab); if (sp) setPage(sp); // dans les réglages, on reste sur la même page
   loadEvents(); loadRdv(); loadVac(); loadGrowth(); loadQ(); loadMs();
   if (S.tab === 'fiche') renderFiche();
 }
@@ -1821,7 +1822,9 @@ function renderSetMenu() {
   $('#spFamille').textContent = [cur ? famName(cur) : '', n ? n + (n > 1 ? ' membres' : ' membre') : '', S.code ? 'code ' + S.code : ''].filter(Boolean).join(' · ');
   const md = localStorage.getItem('mode') || 'auto';
   $('#spApparence').textContent = { auto: 'Clair ou sombre selon le téléphone', light: 'Clair', dark: 'Sombre' }[md];
-  $('#palHead').textContent = S.settings.name ? 'Couleur ' + deName0() : 'Couleur';
+  $('#palHead').textContent = $('#palHead2').textContent = S.settings.name ? 'Couleur ' + deName0() : 'Couleur';
+  $('#palNote2').textContent = 'L\'app prend cette couleur quand cet enfant est affiché, sur les téléphones de toute la famille.' + (S.babies.length > 1 ? ' Pour un autre enfant, touchez d\'abord son prénom en haut de l\'écran.' : '');
+  $('#spApparence').textContent = palOf(babyRow())[1] + ' · ' + $('#spApparence').textContent.toLowerCase();
   $('#spCompte').textContent = (S.user && S.user.email) || 'Télécharger ou supprimer vos données';
 }
 $('#setBack').onclick = () => { if (S.sp) setPage(''); else setTab('home') };
@@ -2977,13 +2980,13 @@ function applyLook() {
   if (mode === 'auto') delete d.dataset.theme; else d.dataset.theme = mode;
   const dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.querySelector('meta[name=theme-color]').setAttribute('content', dark ? p[4] : p[2]);
-  $('#pals').innerHTML = palBtns(pal);
+  $('#pals').innerHTML = $('#pals2').innerHTML = palBtns(pal);
   document.querySelectorAll('#modes [data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
   if (S.user && S.profile) renderSetMenu();
 }
 document.addEventListener('click', e => {
   // Seuls les boutons de couleur comptent (la page elle-même porte data-pal quand la couleur n'est pas sauge).
-  const p = e.target.closest('#pals [data-pal]'); if (p) { S.settings.pal = p.dataset.pal; saveSettings(); applyLook(); return }
+  const p = e.target.closest('#pals [data-pal], #pals2 [data-pal]'); if (p) { S.settings.pal = p.dataset.pal; saveSettings(); applyLook(); return }
   const m = e.target.closest('#modes [data-mode]'); if (m) { localStorage.setItem('mode', m.dataset.mode); applyLook() }
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);

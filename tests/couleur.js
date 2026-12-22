@@ -22,5 +22,13 @@ require(SP+'/tf.js')(async p=>{
   // changer un autre réglage ne perd pas la couleur
   await p.reg('bebe'); await p.selectOption('#feeding','mixte'); await p.waitForTimeout(200); ko(await pal()!=='ocean','couleur perdue');
   const sv=await p.evaluate(()=>window.__db.babies.map(b=>b.name+' '+b.settings.pal+' '+b.settings.feeding).join('|')); console.log('serveur',sv); ko(sv!=='Eli ocean mixte|Léa peche bib','enregistrement');
-  ko(await p.evaluate(()=>localStorage.getItem('palNow'))!=='ocean','dernière couleur vue');
+  // même choix dans Réglages › Apparence, pour l'enfant affiché
+  await p.click('.tabbar [data-tab=home]'); await p.reg('apparence'); await p.screenshot({path:SP+'/co-apparence.png'});
+  ko(await p.locator('#pals2 [aria-pressed=true]').getAttribute('data-pal')!=='ocean','choix dans Apparence');
+  await p.click('#pals2 [data-pal=miel]'); await p.waitForTimeout(200); ko(await pal()!=='miel','couleur depuis Apparence');
+  await p.click('#babyBar button >> text=Léa'); await p.waitForTimeout(300); ko(await p.textContent('#palHead2')!=='Couleur de Léa','titre Léa '+await p.textContent('#palHead2'));
+  await p.click('#pals2 [data-pal=rose]'); await p.waitForTimeout(200); await p.click('#setBack'); await p.waitForTimeout(150); await p.screenshot({path:SP+'/co-menu.png'});
+  const s2=await p.evaluate(()=>window.__db.babies.map(b=>b.settings.pal).join('|')); ko(s2!=='miel|rose','enregistrement depuis Apparence '+s2);
+  await p.click('#babyBar button >> text=Eli'); await p.waitForTimeout(300);
+  ko(await p.evaluate(()=>localStorage.getItem('palNow'))!=='miel','dernière couleur vue');
 },{init:()=>{localStorage.setItem('pal','lavande');localStorage.setItem('palNow','rose')}});
