@@ -985,3 +985,7 @@ body:has(#scrAdmin:not([hidden])){overflow:hidden;padding-bottom:0}
 /* Sur l'accueil, les nuages du fond s'effacent un peu derrière les textes */
 body:has(#vHome:not([hidden])) #sky{opacity:.4}
 #vHome .alert.breathe{animation:none}
+/* Couleur de chaque enfant : pastille devant le prénom */
+.bdot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;background:light-dark(var(--a),var(--h))}
+.babybar [aria-pressed=true] .bdot{background:light-dark(var(--h),var(--a))}
+.palf{display:grid;gap:6px;font-weight:700;font-size:14px}

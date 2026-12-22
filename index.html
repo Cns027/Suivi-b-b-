@@ -14,7 +14,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="style.css">
-<script>try{var d=document.documentElement,p=localStorage.getItem('pal'),m=localStorage.getItem('mode');if(p)d.dataset.pal=p;if(m==='light'||m==='dark')d.dataset.theme=m}catch(e){}</script>
+<script>try{var d=document.documentElement,p=localStorage.getItem('palNow')||localStorage.getItem('pal'),m=localStorage.getItem('mode');if(p&&p!=='sauge')d.dataset.pal=p;if(m==='light'||m==='dark')d.dataset.theme=m}catch(e){}</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -254,6 +254,8 @@
    <p class="note">« Enfant de 1 à 3 ans » affiche des boutons adaptés (Repas, Sommeil, Pot, Couche…) et masque le repère d'Appert. En automatique, ce mode s'active à 1 an.</p>
   </div>
   <div class="big-only"><h2 class="sh">Boutons de l'accueil</h2><div class="sbox"><div class="chips flex" id="kidBtns" role="group" aria-label="Boutons affichés sur l'accueil"></div><p class="note">Touchez pour afficher ou masquer. Les boutons masqués restent dans « Plus ».</p></div></div>
+  <h2 class="sh" id="palHead">Couleur</h2>
+  <div class="sbox"><div class="pals" id="pals" role="group" aria-labelledby="palHead"></div><p class="note">L'app prend cette couleur quand cet enfant est affiché, sur les téléphones de toute la famille.</p></div>
   <h2 class="sh" id="babiesHead">Bébés</h2>
   <div class="sbox"><div id="babyList"></div><button class="btn ghost" id="addBaby">+ Ajouter un bébé</button></div>
  </section>
@@ -290,8 +292,6 @@
  </section>
 
  <section class="spage" data-sp="apparence" hidden>
-  <h2 class="sh">Couleurs</h2>
-  <div class="sbox"><div class="pals" id="pals" role="group" aria-label="Couleurs de l'app"></div></div>
   <h2 class="sh">Clair ou sombre</h2>
   <div class="sbox"><div class="chips" id="modes" role="group" aria-label="Clair ou sombre"><button class="chip" data-mode="auto">Auto</button><button class="chip" data-mode="light">Clair</button><button class="chip" data-mode="dark">Sombre</button></div>
   <p class="note">« Auto » suit le réglage du téléphone.</p>

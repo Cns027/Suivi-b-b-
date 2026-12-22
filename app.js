@@ -30,7 +30,7 @@ const dayDate = o => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(
 const startOf = o => { const d = dayDate(o); d.setHours(0, 0, 0, 0); return d };
 
 /* ---------- écrans ---------- */
-function show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id }
+function show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; if (S.look) applyLook() }
 const msg = (el, text, kind = 'err') => { const m = $(el); m.textContent = text || ''; m.className = 'msg ' + kind };
 function frErr(e) {
   const m = (e && (e.message || e.error_description)) || String(e);
@@ -94,7 +94,7 @@ async function forgetPush() {
     if (sub) { await sb.from('push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe() }
   } catch { }
 }
-document.addEventListener('click', async e => { if (e.target.closest('[data-logout]')) { await forgetPush(); await sb.auth.signOut(); location.reload() } });
+document.addEventListener('click', async e => { if (e.target.closest('[data-logout]')) { await forgetPush(); localStorage.removeItem('palNow'); await sb.auth.signOut(); location.reload() } });
 
 /* ---------- famille ---------- */
 // Un compte peut faire partie de plusieurs familles. La famille affichée est celle du bébé affiché.
@@ -141,7 +141,7 @@ function applyBaby() {
   localStorage.setItem('bid', S.bid);
   S.settings = { tz: 'Europe/Brussels', ...S.fam, interval: 3, reminders: [], ...(b.settings || {}), name: b.name || '' };
   S.profile = b.profile || {};
-  renderBabyBar();
+  applyLook(); renderBabyBar();
 }
 // Barre des bébés. Plusieurs familles : chaque prénom porte le nom de sa famille ;
 // au-delà de 5 enfants, un bouton « Famille ▾ » choisit la famille et seuls ses bébés sont affichés.
@@ -150,7 +150,7 @@ function renderBabyBar() {
   const show = S.babies.length > 1 || mf || S.creches.length > 0;
   bar.hidden = !show; document.body.classList.toggle('multi', show);
   bar.classList.toggle('sub', (mf && !pick) || S.creches.length > 0);
-  const chip = b => `<button data-baby="${esc(b.id)}" aria-pressed="${b.id === S.bid}"><span>${esc(b.name || 'Bébé')}</span>${mf && !pick ? `<small>${esc(famShort(famOf(b)))}</small>` : ''}</button>`;
+  const chip = b => `<button data-baby="${esc(b.id)}" aria-pressed="${b.id === S.bid}"><span>${palDot(b)}${esc(b.name || 'Bébé')}</span>${mf && !pick ? `<small>${esc(famShort(famOf(b)))}</small>` : ''}</button>`;
   bar.innerHTML = pick
     ? `<button class="fampick" data-fampick aria-haspopup="dialog" aria-label="Changer de famille (${esc(famName(cur))})"><span>${esc(famShort(cur))}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><i class="bsep" aria-hidden="true"></i>` + famBabies(cur).map(chip).join('')
     : S.babies.map(chip).join('');
@@ -158,7 +158,7 @@ function renderBabyBar() {
   const sel = bar.querySelector('[aria-pressed=true]'); if (sel && sel.scrollIntoView && bar.scrollWidth > bar.clientWidth) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
   const bl = $('#babyList'), mine = mf ? famBabies(cur) : S.babies, many = mine.length > 1;
   const bh = $('#babiesHead'); if (bh) bh.textContent = mf ? 'Bébés · ' + famName(cur) : 'Bébés';
-  if (bl) bl.innerHTML = mine.map(b => `<div class="brow"><b>${esc(b.name || 'Bébé')}</b><span class="note" style="margin:0">${esc(ageText(b.profile || {}))}</span>${b.id === S.bid ? '<span class="tag ok">Affiché</span>' : `<button class="btn ghost sm" data-baby="${esc(b.id)}">Afficher</button>`}${many ? `<button class="del" data-bdel="${esc(b.id)}" aria-label="Retirer ${esc(b.name || 'ce bébé')}">×</button>` : ''}</div>`).join('');
+  if (bl) bl.innerHTML = mine.map(b => `<div class="brow"><b>${palDot(b)}${esc(b.name || 'Bébé')}</b><span class="note" style="margin:0">${esc(ageText(b.profile || {}))}</span>${b.id === S.bid ? '<span class="tag ok">Affiché</span>' : `<button class="btn ghost sm" data-baby="${esc(b.id)}">Afficher</button>`}${many ? `<button class="del" data-bdel="${esc(b.id)}" aria-label="Retirer ${esc(b.name || 'ce bébé')}">×</button>` : ''}</div>`).join('');
   renderFams();
 }
 function switchBaby(id) {
@@ -170,13 +170,18 @@ function switchBaby(id) {
   if (S.tab === 'fiche') renderFiche();
 }
 function openBaby() {
+  // Une couleur encore libre est proposée, pour bien distinguer les enfants.
+  const free = PALS.find(p => !S.babies.some(x => palOf(x)[0] === p[0])) || PALS[0];
+  let pal = free[0];
   sheet.innerHTML = `<h2>Ajouter un bébé</h2>
   <label class="f">Prénom<input name="bname" required maxlength="50" placeholder="Prénom"></label>
   <div class="split"><label class="f">Date de naissance<input type="date" name="birthDate"></label><label class="f">Sexe<select name="sex"><option value="">—</option><option value="F">Fille</option><option value="M">Garçon</option></select></label></div>
   <label class="f">Alimentation<select name="feeding"><option value="bib">Biberon seul</option><option value="sein">Allaitement seul</option><option value="mixte">Allaitement et biberon</option></select></label>
+  <div class="palf"><span id="npalL">Couleur</span><div class="pals" id="npals" role="group" aria-labelledby="npalL">${palBtns(free[0])}</div></div>
   <p class="note" style="margin:0">Chaque bébé a son propre journal, ses courbes, son agenda, sa fiche et ses rappels. Les pastilles en haut de l'écran permettent de passer de l'un à l'autre.</p>
   <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Ajouter</button></div>`;
-  sheet.onclick = null; sheet.oninput = null; sheet.dataset.kind = 'baby'; sheet.get = () => ({}); showDlg();
+  sheet.onclick = e => { const x = e.target.closest('#npals [data-pal]'); if (x) { pal = x.dataset.pal; $('#npals').innerHTML = palBtns(pal) } };
+  sheet.oninput = null; sheet.dataset.kind = 'baby'; sheet.get = () => ({ pal }); showDlg();
 }
 function openDelBaby(id) {
   const b = S.babies.find(x => x.id === id); if (!b) return;
@@ -200,7 +205,7 @@ async function delBaby() {
 async function saveBaby() {
   const f = new FormData(sheet), name = String(f.get('bname') || '').trim(); if (!name) return;
   const profile = {}; for (const k of ['birthDate', 'sex']) { const v = String(f.get(k) || ''); if (v) profile[k] = v }
-  const { data, error } = await sb.from('babies').insert({ name, profile, settings: { interval: S.settings.interval ?? 3, reminders: [], feeding: String(f.get('feeding') || 'bib') }, sort: famBabies(famCur()).length, family_id: S.fid }).select().single();
+  const { data, error } = await sb.from('babies').insert({ name, profile, settings: { interval: S.settings.interval ?? 3, reminders: [], feeding: String(f.get('feeding') || 'bib'), pal: sheet.get().pal }, sort: famBabies(famCur()).length, family_id: S.fid }).select().single();
   if (error) return toast('Ajout impossible : ' + frErr(error));
   const at = S.babies.lastIndexOf(famBabies(famCur()).pop()); S.babies.splice(at + 1, 0, data); toast(name + (profile.sex === 'F' ? ' a été ajoutée' : profile.sex === 'M' ? ' a été ajouté' : ' : ajout fait')); switchBaby(data.id);
 }
@@ -410,7 +415,7 @@ async function delEvent(ev) {
 }
 let saving = Promise.resolve();
 function saveSettings() {
-  const bid = S.bid, b = babyRow(), name = S.settings.name || '', v = { interval: S.settings.interval, stage: S.settings.stage || 'auto', feeding: feeding(), reminders: JSON.parse(JSON.stringify(S.settings.reminders || [])), ...(S.settings.kidShow ? { kidShow: [...S.settings.kidShow] } : {}) };
+  const bid = S.bid, b = babyRow(), name = S.settings.name || '', v = { interval: S.settings.interval, stage: S.settings.stage || 'auto', feeding: feeding(), reminders: JSON.parse(JSON.stringify(S.settings.reminders || [])), ...(S.settings.kidShow ? { kidShow: [...S.settings.kidShow] } : {}), ...(S.settings.pal ? { pal: S.settings.pal } : {}) };
   if (b) { b.name = name; b.settings = { ...(b.settings || {}), ...v } }
   renderBabyBar();
   saving = saving.then(async () => { const { error } = await sb.from('babies').update({ name, settings: b ? b.settings : v }).eq('id', bid); if (error) toast('Réglages non enregistrés') });
@@ -1475,6 +1480,7 @@ function drawLine(fig, pts, fmt, refKey) {
   const ro = new ResizeObserver(draw); ro.observe(fig); charts.push(ro);
 }
 // Courbes OMS (garçons et filles, 0-24 mois) : interpolation des paramètres LMS mensuels.
+const deName0 = () => (/^[aeiouyhàâéèêëîïôöûü]/i.test(S.settings.name) ? 'd\'' : 'de ') + S.settings.name;
 const deName = () => { const n = S.settings.name; return !n ? 'de bébé' : (/^[aeiouyhàâéèêëîïôöûü]/i.test(n) ? 'd\'' : 'de ') + esc(n) };
 const ZP = { P3: -1.8808, P15: -1.0364, P50: 0, P85: 1.0364, P97: 1.8808 };
 const whoTab = () => S.profile.sex === 'F' ? window.WHO_GIRLS : S.profile.sex === 'M' ? window.WHO_BOYS : null;
@@ -1806,15 +1812,16 @@ function setPage(sp) {
 function renderSetMenu() {
   const big = isBig(), fo = FEED_OPTS[big ? 'grand' : 'bebe'].find(([v]) => v === feeding());
   $('#spBebeT').textContent = S.settings.name || 'Bébé';
-  $('#spBebe').textContent = [fo && fo[1], big ? 'Enfant de 1 à 3 ans' : 'Nourrisson'].filter(Boolean).join(' · ');
+  $('#spBebe').textContent = [fo && fo[1], big ? 'Enfant de 1 à 3 ans' : 'Nourrisson', 'couleur ' + palOf(babyRow())[1].toLowerCase()].filter(Boolean).join(' · ');
   const rs = (S.settings.reminders || []).slice().sort((a, b) => a.time.localeCompare(b.time));
   $('#spRappels').textContent = [rs.length ? rs.map(r => r.name + ' ' + r.time).join(', ') : 'Aucun rappel vitamine',
     !big && +S.settings.interval ? 'biberon toutes les ' + String(S.settings.interval).replace('.5', '\u00a0h\u00a030').replace(/^(\d)$/, '$1\u00a0h') : '',
     S.notifOn ? 'notifications activées' : 'notifications désactivées'].filter(Boolean).join(' · ');
   const cur = famCur(), n = (S.memberList || []).length;
   $('#spFamille').textContent = [cur ? famName(cur) : '', n ? n + (n > 1 ? ' membres' : ' membre') : '', S.code ? 'code ' + S.code : ''].filter(Boolean).join(' · ');
-  const pal = PALS.find(x => x[0] === (localStorage.getItem('pal') || 'sauge')) || PALS[0], md = localStorage.getItem('mode') || 'auto';
-  $('#spApparence').textContent = pal[1] + ' · ' + { auto: 'clair ou sombre selon le téléphone', light: 'clair', dark: 'sombre' }[md];
+  const md = localStorage.getItem('mode') || 'auto';
+  $('#spApparence').textContent = { auto: 'Clair ou sombre selon le téléphone', light: 'Clair', dark: 'Sombre' }[md];
+  $('#palHead').textContent = S.settings.name ? 'Couleur ' + deName0() : 'Couleur';
   $('#spCompte').textContent = (S.user && S.user.email) || 'Télécharger ou supprimer vos données';
 }
 $('#setBack').onclick = () => { if (S.sp) setPage(''); else setTab('home') };
@@ -2941,7 +2948,7 @@ async function delAccount() {
     const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg.key, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ action: 'delete_account' }) });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'erreur ' + r.status);
     await forgetPush()
-    localStorage.removeItem('bid');
+    localStorage.removeItem('bid'); localStorage.removeItem('palNow');
     await sb.auth.signOut().catch(() => { });
     alert('Votre compte a été supprimé.'); location.reload();
   } catch (err) { toast('Suppression impossible : ' + frErr(err)) }
@@ -2952,25 +2959,35 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 if (/type=recovery/.test(location.hash)) recovering = true;
 route();
 
-/* ---------- apparence (propre à ce téléphone) ---------- */
+/* ---------- apparence : la couleur suit l'enfant affiché (partagée avec la famille), clair ou sombre est propre au téléphone ---------- */
 const PALS = [['sauge', 'Sauge', '#c9d4bb', '#566a4b', '#2d3729'], ['ocean', 'Océan', '#c5dbe3', '#3d6b80', '#22343b'], ['lavande', 'Lavande', '#dcd3ea', '#685a8a', '#322c40'], ['peche', 'Pêche', '#f1d4c4', '#a0583a', '#42302a'], ['miel', 'Miel', '#ecdca6', '#82641c', '#3c3421'], ['rose', 'Rose', '#efd0d8', '#9a4a62', '#412c33']];
+// Couleur d'un enfant : la sienne, sinon celle choisie avant sur ce téléphone, sinon sauge.
+const palBy = k => PALS.find(x => x[0] === k), palPhone = () => palBy(localStorage.getItem('pal')) || PALS[0];
+const palOf = b => palBy(b && b.settings && b.settings.pal) || palPhone();
+// Pastille de couleur devant le prénom, dès qu'un enfant a sa propre couleur.
+const palDot = b => S.babies.length > 1 && S.babies.some(x => x.settings && x.settings.pal) ? `<i class="bdot" style="--h:${palOf(b)[2]};--a:${palOf(b)[3]}" aria-hidden="true"></i>` : '';
+const palBtns = cur => PALS.map(([k, n, h, a]) => `<button type="button" class="pal" data-pal="${k}" aria-pressed="${k === cur}"><span><i style="background:${h}"></i><i style="background:${a}"></i></span>${n}</button>`).join('');
 function applyLook() {
-  const pal = localStorage.getItem('pal') || 'sauge', mode = localStorage.getItem('mode') || 'auto', d = document.documentElement;
+  // Espace crèche et administration : pas d'enfant affiché. Au démarrage : la dernière couleur vue, pour éviter un changement brusque.
+  const kid = $('#scrCreche').hidden && $('#scrAdmin').hidden, row = kid && babyRow();
+  const p = row ? palOf(row) : kid && palBy(localStorage.getItem('palNow')) || palPhone();
+  if (row) localStorage.setItem('palNow', p[0]);
+  const pal = p[0], mode = localStorage.getItem('mode') || 'auto', d = document.documentElement;
   if (pal === 'sauge') delete d.dataset.pal; else d.dataset.pal = pal;
   if (mode === 'auto') delete d.dataset.theme; else d.dataset.theme = mode;
-  const p = PALS.find(x => x[0] === pal) || PALS[0], dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  const dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.querySelector('meta[name=theme-color]').setAttribute('content', dark ? p[4] : p[2]);
-  $('#pals').innerHTML = PALS.map(([k, n, h, a]) => `<button class="pal" data-pal="${k}" aria-pressed="${k === pal}"><span><i style="background:${h}"></i><i style="background:${a}"></i></span>${n}</button>`).join('');
+  $('#pals').innerHTML = palBtns(pal);
   document.querySelectorAll('#modes [data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
   if (S.user && S.profile) renderSetMenu();
 }
 document.addEventListener('click', e => {
   // Seuls les boutons de couleur comptent (la page elle-même porte data-pal quand la couleur n'est pas sauge).
-  const p = e.target.closest('#pals [data-pal]'); if (p) { localStorage.setItem('pal', p.dataset.pal); applyLook(); return }
+  const p = e.target.closest('#pals [data-pal]'); if (p) { S.settings.pal = p.dataset.pal; saveSettings(); applyLook(); return }
   const m = e.target.closest('#modes [data-mode]'); if (m) { localStorage.setItem('mode', m.dataset.mode); applyLook() }
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);
-applyLook();
+S.look = true; applyLook();
 
 /* ---------- mouvement : l'app réagit à ce qu'on fait ---------- */
 {
