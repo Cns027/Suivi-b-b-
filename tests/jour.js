@@ -53,7 +53,7 @@ require(SP+'/tf.js')(async p=>{
   // dans le Journal : l'accueil ne montre que les 4 derniers moments, qui dépendent de l'heure
   await p.click('.tabbar [data-tab=log]'); await p.waitForTimeout(300);
   const tag=await p.$$eval('#log .who.crc',l=>l.length); console.log('étiquettes crèche', tag); if(!tag)throw new Error('étiquette crèche');
-  await p.click('.tabbar [data-tab=fiche]'); await p.waitForTimeout(400);
+  await p.click('.tabbar [data-tab=fiche]'); await p.waitForTimeout(400); await p.click('#vFiche [data-fp=creche]'); await p.waitForTimeout(150);
   const fc=await p.innerText('#crecheLink'); console.log('fiche', fc.split('\n')[1]); if(!/relié·e à Les Lapins/.test(fc))throw new Error('section crèche de la fiche');
   await p.locator('#crecheLink').scrollIntoViewIfNeeded(); await p.screenshot({path:SP+'/jour-fichep.png'});
 },{creche:'C',clink:'lie'});

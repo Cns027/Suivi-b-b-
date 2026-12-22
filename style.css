@@ -34,7 +34,10 @@ h1{font-size:clamp(28px,7vw,40px);text-wrap:balance}
 .temp{margin:-6px 0 14px;font-weight:700}.temp.hot{background:light-dark(#f3d2c6,#5a362c);color:light-dark(#6e2a14,#f6dcd2);border-radius:14px;padding:10px 12px;font-weight:700}
 section{padding:8px 0 24px}
 .log{list-style:none;margin:0;padding:0}
-.log li{display:grid;grid-template-columns:64px 34px minmax(0,1fr) 44px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.log li{border-bottom:1px solid var(--line)}.log li:last-child{border-bottom:0}
+.lr{display:grid;grid-template-columns:52px 34px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:52px;padding:7px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:12px}
+.lr:active{background:var(--card)}.lr .who{margin:0}.lt{display:grid}
+.log .d small{font-size:.94em;font-weight:600;color:var(--soft)}
 .log time{font:700 19px "Baloo 2",sans-serif;text-align:right;white-space:nowrap}
 .dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--ink)}.dot svg{width:20px;height:20px}
 .log .d{font-weight:700}.log .n{color:var(--soft);font-size:14px}
@@ -66,7 +69,6 @@ label.f{display:grid;gap:4px;font-weight:700;font-size:14px}
 .toast[hidden]{display:none}.toast button{background:var(--sun);color:var(--ink);border:0;border-radius:10px;min-height:40px;padding:0 14px;font:inherit;cursor:pointer}
 .sync{font-size:13px;opacity:.75;margin-top:10px}
 @media(max-width:480px){.actions{grid-template-columns:repeat(2,minmax(0,1fr))}.act{min-height:76px;flex-direction:row}}
-@media(max-width:420px){.log li{grid-template-columns:56px 30px minmax(0,1fr) 44px;gap:8px}}
 @media(prefers-reduced-motion:no-preference){.act,.alert{transition:transform .12s}}
 /* App installée sur iPhone : zones sûres et écrans de connexion */
 html{-webkit-text-size-adjust:100%}
@@ -158,7 +160,7 @@ textarea{font:16px Nunito,sans-serif;color:var(--ink);background:var(--bg);borde
 .avg{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:480px){.avg{grid-template-columns:repeat(3,minmax(0,1fr))}.avg b{font-size:19px}}
 .gchart{margin-top:18px}.gchart h3{font:700 18px "Baloo 2",sans-serif;margin:0 0 4px}
-.gfig{position:relative;height:220px;touch-action:pan-y;background:var(--bg);box-shadow:0 0 0 10px var(--bg);border-radius:4px}
+.gfig{position:relative;height:250px;touch-action:pan-y}
 .gfig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .gfig .ax{fill:var(--soft);font:12px Nunito,sans-serif}
 .gfig .grid{stroke:var(--line);stroke-width:1}
@@ -331,7 +333,7 @@ body.kid .baby-only,body:not(.kid) .big-only{display:none!important}
 .a-eau{background:var(--eau)}.a-col{background:var(--rep)}
 
 /* thèmes de couleurs (fond, bandeau, accent) */
-:root[data-pal=ocean]{--bg:light-dark(#f1f4f5,#161c1f);--teal:light-dark(#c5dbe3,#22343b);--deep:light-dark(#3d6b80,#a6cbdb);--onDeep:light-dark(#fff,#161c1f);--line:light-dark(#d9e3e7,#2b363b);--card:light-dark(#e3ebee,#202a2e)}
+:root[data-pal=ocean]{--bg:light-dark(#f5f5fb,#17181f);--teal:light-dark(#d6dbf5,#2b2f4a);--deep:light-dark(#5a65a3,#b9c1ee);--onDeep:light-dark(#fff,#17181f);--line:light-dark(#dcdff0,#2f3140);--card:light-dark(#e8e9f6,#21232e)}
 :root[data-pal=lavande]{--bg:light-dark(#f5f2f7,#1b1920);--teal:light-dark(#dcd3ea,#322c40);--deep:light-dark(#685a8a,#c6b8e2);--onDeep:light-dark(#fff,#1b1920);--line:light-dark(#e3dbea,#332f3c);--card:light-dark(#ebe5f1,#25222c)}
 :root[data-pal=peche]{--bg:light-dark(#f9f2ed,#201916);--teal:light-dark(#f1d4c4,#42302a);--deep:light-dark(#a0583a,#e8b59d);--onDeep:light-dark(#fff,#201916);--line:light-dark(#eddcd1,#3a2d27);--card:light-dark(#f1e4dc,#2a211d)}
 :root[data-pal=miel]{--bg:light-dark(#f8f4e8,#1e1b13);--teal:light-dark(#ecdca6,#3c3421);--deep:light-dark(#82641c,#e0c680);--onDeep:light-dark(#fff,#1e1b13);--line:light-dark(#e8dec4,#35301f);--card:light-dark(#efe7d1,#28241a)}
@@ -979,13 +981,47 @@ body:has(#scrAdmin:not([hidden])){overflow:hidden;padding-bottom:0}
 #vHome .alert+.alert{border-top:1px solid light-dark(rgba(58,59,47,.13),rgba(255,255,255,.1))}
 .h2l{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .h2l .link{min-height:44px;margin:-10px 0;font-weight:700}
-#homeLog .del{display:none}#homeLog .d{font-size:15px}#homeLog li{grid-template-columns:50px 34px minmax(0,1fr);gap:8px;background:var(--bg)}#homeLog li:last-child{border-bottom:0}
-#log li{background:var(--bg)}
+#homeLog .d{font-size:15px}
 #vHome .alert button,#vHome .alert .abtn{flex:none}
 /* Sur l'accueil, les nuages du fond s'effacent un peu derrière les textes */
-body:has(#vHome:not([hidden])) #sky{opacity:.4}
 #vHome .alert.breathe{animation:none}
 /* Couleur de chaque enfant : pastille devant le prénom */
 .bdot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;background:light-dark(var(--a),var(--h))}
 .babybar [aria-pressed=true] .bdot{background:light-dark(var(--h),var(--a))}
 .palf{display:grid;gap:6px;font-weight:700;font-size:14px}
+
+/* ---------- Fiche : carte de l'enfant, entrées et pages ---------- */
+.fihead{display:flex;align-items:center;gap:10px}#vFiche .pageh{min-height:66px}#vFiche .fihead h1{font-size:clamp(25px,7.6vw,34px)}
+#vFiche [hidden]{display:none}
+.fhero{position:relative;background:var(--teal);color:var(--hd);border-radius:24px;padding:20px 18px 16px;margin:36px 0 14px;display:grid;grid-template-columns:92px minmax(0,1fr);gap:16px;align-items:center}
+.fnubi{position:absolute;right:20px;top:-41px;width:104px;pointer-events:none}.fnubi .nubi{display:block;width:100%}
+.fav{position:relative;width:92px;height:92px;border-radius:50%;border:0;padding:0;background:var(--bg);display:grid;place-items:center;cursor:pointer}.fav>svg:first-child{width:72px;height:72px;overflow:visible}
+.fpen{position:absolute;right:-2px;bottom:-2px;width:28px;height:28px;padding:6px;border-radius:50%;background:var(--deep);color:var(--onDeep);--icf:none}
+.fwho h3{font:700 clamp(28px,8.6vw,36px)/1 "Baloo 2",sans-serif;margin:0;overflow-wrap:anywhere}.fwho p{margin:4px 0 0;font-weight:700}.fwho .fsub{font-weight:600;font-size:15px;opacity:.85;margin-top:2px}.fwho .ffull{font-weight:600}
+.fnums{grid-column:1/-1;display:flex;gap:6px;padding-top:12px;border-top:1.5px solid color-mix(in srgb,var(--deep) 24%,transparent)}
+.fnums div{flex:1;text-align:center}.fnums b{display:block;font:700 19px/1.15 "Baloo 2",sans-serif;white-space:nowrap}.fnums small{font-size:13px;opacity:.85}
+.srow.k .sic{width:46px;flex-basis:46px;height:46px;border-radius:50%;color:var(--ink)}.srow.k .sic svg{width:31px;height:31px}
+.sos3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.sos3 a{background:light-dark(#f6d9cf,#4a3029);color:var(--ink);text-decoration:none;border-radius:16px;padding:10px 4px;text-align:center;min-height:62px}
+.sos3 b{display:block;font:700 clamp(15.5px,4.8vw,19px)/1.2 "Baloo 2",sans-serif;white-space:nowrap}.sos3 small{font-size:12.5px;line-height:1.2;display:block}
+.anis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.ani{border:2px solid transparent;border-radius:18px;background:var(--card);color:var(--ink);padding:10px 4px 8px;font:700 13px Nunito,sans-serif;display:grid;justify-items:center;gap:4px;cursor:pointer}.ani svg{width:54px;height:54px;overflow:visible}.ani[aria-pressed=true]{border-color:var(--deep)}
+@media(max-width:359px){.anis{grid-template-columns:repeat(3,minmax(0,1fr))}.fhero{grid-template-columns:76px minmax(0,1fr);gap:12px;padding:18px 12px 14px}.fav{width:76px;height:76px}.fav>svg:first-child{width:60px;height:60px}.fnums b{font-size:16px}}
+/* ---------- Journal : cases du jour et moments ---------- */
+.dsum{position:relative;background:var(--teal);color:var(--hd);border-radius:20px;padding:10px;margin-top:46px}
+#dNubi{position:absolute;right:20px;top:-40px;width:88px;pointer-events:none}#dNubi .nubi{display:block;width:100%}
+#dStats{display:flex;flex-wrap:wrap;gap:6px}#dStats .stat{flex:1 1 62px}#dStats:has(:nth-child(5)) .stat{flex-basis:28%}
+.evfoot{display:grid;grid-template-columns:1fr 1fr;gap:10px}.evfoot .btn{padding:0 8px}.evfoot [value=del]{background:none;color:light-dark(#a8432a,#e8a08c);box-shadow:inset 0 0 0 1.5px currentColor}.evfoot [value=del]:last-child{grid-column:1/-1}
+@media(max-width:359px){#dStats{gap:4px}#dStats .stat{padding-left:2px;padding-right:2px}#dStats b{font-size:17px}#dStats small{font-size:12.5px}}
+.lgrp{display:flex;align-items:center;gap:8px;font-size:19px;margin:16px 0 2px}.lgrp svg{width:30px;height:30px;flex:none}
+.evl{font-weight:700;font-size:14px;margin-bottom:-6px}#evCol{display:grid;gap:12px}#evCol[hidden]{display:none}.danger-t{color:light-dark(#a8432a,#e08a70)}
+/* ---------- Courbes : une mesure à la fois ---------- */
+.gseg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--card);border-radius:14px;padding:4px;margin-top:10px}.gseg button{border:0;background:none;border-radius:10px;min-height:44px;font:700 15px Nunito,sans-serif;color:var(--soft);cursor:pointer}.gseg [aria-pressed=true]{background:var(--deep);color:var(--onDeep)}
+.gsay{font:700 clamp(20px,6vw,23px)/1.2 "Baloo 2",sans-serif;margin:16px 0 2px}.gsay em{font-style:normal;color:var(--deep)}.gsub{color:var(--soft);margin:0 0 8px}
+.gchart{background:var(--card);border-radius:20px;padding:10px 8px 8px;margin-top:8px}
+.gfig .zone{fill:light-dark(color-mix(in srgb,var(--teal) 78%,var(--card)),color-mix(in srgb,var(--deep) 24%,var(--card)));stroke:none}.gfig .ax{font-weight:700}.gfig .mil{fill:var(--deep)}.gfig .ref.mid{stroke:var(--deep);opacity:.65;stroke-dasharray:4 5}
+.gfig .ln{stroke-width:4.5}.gfig .pt{fill:var(--bg);stroke:var(--deep);stroke-width:3}.gfig .lbl rect{fill:var(--deep)}.gfig .lbl text{fill:var(--onDeep);font:700 14px Nunito,sans-serif}
+.gh{margin:20px 0 0;font-size:19px}.glist button{display:grid;grid-template-columns:minmax(0,1fr) auto 14px;gap:10px;align-items:center;width:100%;min-height:54px;padding:6px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.glist button:last-child{border-bottom:0}.glist small{display:block;color:var(--soft);font-size:14px}.glist .gv{text-align:right}.glist i{font-style:normal;color:var(--soft);font-size:22px}
+/* Icônes à visage : fond crème en sombre pour garder leurs traits */
+:root[data-theme=dark] :is(.srow.k .sic,.lgrp svg){background:#efe8da;color:#3a3b2f}:root[data-theme=dark] .lgrp svg{border-radius:50%;padding:3px}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) :is(.srow.k .sic,.lgrp svg){background:#efe8da;color:#3a3b2f}:root:not([data-theme=light]) .lgrp svg{border-radius:50%;padding:3px}}
+/* Les nuages du fond, un peu plus pâles derrière les textes */
+body:has(#scrApp:not([hidden])) #sky{opacity:.55}body:has(#vHome:not([hidden])) #sky{opacity:.4}

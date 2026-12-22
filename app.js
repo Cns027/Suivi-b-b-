@@ -165,8 +165,8 @@ function switchBaby(id) {
   if (id === S.bid || !S.babies.some(b => b.id === id)) return;
   S.bid = id; applyBaby();
   S.list = []; S.week = []; S.rdv = []; S.vac = []; S.growth = []; S.q = []; S.ms = [];
-  const sp = S.tab === 'set' ? S.sp : '';
-  render(); setTab(S.tab); if (sp) setPage(sp); // dans les réglages, on reste sur la même page
+  const sp = S.tab === 'set' ? S.sp : '', fp = S.tab === 'fiche' ? S.fp : '';
+  render(); setTab(S.tab); if (sp) setPage(sp); if (fp) setFp(fp); // dans les réglages et la fiche, on reste sur la même page
   loadEvents(); loadRdv(); loadVac(); loadGrowth(); loadQ(); loadMs();
   if (S.tab === 'fiche') renderFiche();
 }
@@ -407,6 +407,60 @@ async function wake(id) {
   if (error) { toast('Échec de l\'enregistrement : ' + frErr(error)); reload(); return }
   toast(ev.type === 'sei' ? 'Tétée terminée' : 'Réveil noté à ' + hm(ev.t_end), null, { mood: ev.type === 'sei' ? 'repu' : 'joie', sub: ev.type === 'sei' ? durM(Math.round((ev.t_end - ev.t) / 60000)) + ' de tétée.' : dur(ev.t_end - ev.t) + ' de sommeil.' });
 }
+// Modifier ou supprimer une entrée du journal.
+const EV_NAME = { bib: 'Biberon', cou: 'Change', tmp: 'Température', med: 'Médicament', vit: 'Vitamine', rep: 'Repas', slp: 'Sommeil', sei: 'Tétée', tir: 'Tire-lait', eau: 'Eau', bai: 'Bain', pot: 'Pot' };
+function openEv(ev) {
+  const T = ev.type, name = T === 'bib' && isBig() ? 'Lait' : EV_NAME[T] || 'Entrée', ent = o => Object.entries(o), cur = { kind: ev.kind || null, qty: ev.qty || null, color: ev.color || null, spit: ev.spit || null };
+  const chips = (k, L, cls, l) => `${l ? `<span class="evl">${l}</span>` : ''}<div class="chips ${cls}">${L.map(([v, t]) => `<button type="button" class="chip" data-ek="${k}" data-ev-v="${v}" aria-pressed="${cur[k] === v}">${t}</button>`).join('')}</div>`;
+  const inp = (n, l, v, x = '') => `<label class="f">${l}<input name="${n}" value="${esc(v == null ? '' : v)}" ${x}></label>`;
+  const fr = v => v == null ? '' : String(v).replace('.', ',');
+  const ml = ['bib', 'eau', 'tir'].includes(T), span = T === 'slp' || T === 'sei';
+  if (String(ev.rid || '').startsWith('creche:')) {
+    sheet.innerHTML = `<h2>${name} à la crèche</h2><p style="margin:0">Noté par la crèche à ${hm(ev.t)}. Pour le corriger, demandez à l'équipe. Vous pouvez seulement le retirer de votre journal.</p>
+    <div class="evfoot"><button class="btn ghost danger-t" value="del" formnovalidate>Supprimer</button><button class="btn" value="cancel" formnovalidate>Fermer</button></div>`;
+  } else sheet.innerHTML = `<h2>Modifier : ${name.toLowerCase()}</h2>
+  ${ml ? inp('ml', 'Quantité (ml)', ev.ml, 'inputmode="numeric" maxlength="4" required') : ''}
+  ${T === 'bib' && !isBig() ? chips('spit', [['reg', 'A régurgité'], ['vom', 'A vomi']], 'two') : ''}
+  ${T === 'cou' ? chips('kind', ent(DIAPER), '') + `<div id="evCol">${chips('color', ent(STOOL).map(([v, o]) => [v, o.l]), 'four', 'Couleur des selles (facultatif)')}</div>` : ''}
+  ${T === 'tmp' ? inp('c', 'Température (°C)', fr(ev.c), 'inputmode="decimal" maxlength="4" required') : ''}
+  ${T === 'med' ? inp('name', 'Médicament', ev.name, 'maxlength="100" required') + inp('dose', 'Dose', ev.dose, 'maxlength="60"') : ''}
+  ${T === 'vit' && !ev.rid ? inp('name', 'Nom', ev.name, 'maxlength="100" required') : ''}
+  ${T === 'rep' ? chips('kind', ent(MEAL), 'flex') + chips('qty', ent(QTY), 'four', 'A mangé') + inp('name', 'Quoi (facultatif)', ev.name, 'maxlength="100"') : ''}
+  ${T === 'slp' ? chips('kind', ent(SLP), 'two') : ''}${T === 'sei' || T === 'tir' ? chips('kind', ent(SIDE), '') : ''}${T === 'pot' ? chips('kind', ent(POT), 'four') : ''}
+  <div class="split"><label class="f">Jour<input type="date" name="day" required max="${key(new Date())}" value="${key(new Date(ev.t))}"></label><label class="f">${span ? 'Début' : 'Heure'}<input type="time" name="t" required value="${hm(ev.t)}"></label>${span ? `<label class="f">${T === 'slp' ? 'Réveil' : 'Fin'}<input type="time" name="tend" value="${ev.t_end ? hm(ev.t_end) : ''}"></label>` : ''}</div>
+  <label class="f">Note (facultatif)<input name="note" maxlength="500" value="${esc(ev.note || '')}"></label>
+  <div class="evfoot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button><button class="btn ghost danger-t" value="del" formnovalidate>Supprimer</button></div>`;
+  const sync = () => { const c = $('#evCol'); if (c) c.hidden = cur.kind === 'pipi' };
+  sheet.onclick = e => {
+    const b = e.target.closest('[data-ek]'); if (!b) return; const k = b.dataset.ek, v = b.dataset.evV;
+    cur[k] = cur[k] === v && (k !== 'kind' || T === 'tir') ? null : v;
+    sheet.querySelectorAll(`[data-ek="${k}"]`).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.evV === cur[k]))); sync();
+  };
+  sheet.oninput = null; sheet.dataset.kind = 'ev'; sheet.get = () => ({ ev, cur }); sync(); showDlg();
+}
+async function saveEv(rv) {
+  const { ev, cur } = sheet.get(); if (rv === 'del') return delEvent(ev); if (rv !== 'ok') return;
+  const f = new FormData(sheet), T = ev.type, g = k => String(f.get(k) || '').trim(), nb = k => +g(k).replace(',', '.');
+  const at = (day, hh) => new Date(day + 'T' + hh).getTime(), t = at(g('day'), g('t')), row = { note: g('note') || null };
+  if (!(t <= Date.now() + 5 * 6e4)) return toast('Cette heure n\'est pas encore passée : rien n\'a changé.');
+  row.t = new Date(t).toISOString();
+  if (T === 'slp' || T === 'sei') {
+    let t1 = g('tend') ? at(g('day'), g('tend')) : null; if (t1 !== null && t1 < t) { const d = new Date(t1); d.setDate(d.getDate() + 1); t1 = d.getTime() }
+    if (t1 !== null && t1 > Date.now() + 5 * 6e4) return toast('L\'heure de fin n\'est pas encore passée : rien n\'a changé.');
+    row.t_end = t1 === null ? null : new Date(t1).toISOString();
+  }
+  if (f.has('ml')) { row.ml = Math.round(nb('ml')); if (!(row.ml >= 0 && row.ml <= 1000)) return toast('Quantité non comprise : indiquez des ml (ex. 120).') }
+  if (f.has('c')) { row.c = nb('c'); if (!(row.c >= 34 && row.c <= 43)) return toast('Température non comprise : par exemple 37,5.') }
+  if (f.has('name')) row.name = g('name') || null;
+  if (f.has('dose')) row.dose = g('dose') || null;
+  if (['cou', 'rep', 'slp', 'sei', 'tir', 'pot'].includes(T)) row.kind = cur.kind;
+  if (T === 'cou') row.color = cur.kind === 'pipi' ? null : cur.color;
+  if (T === 'rep') row.qty = cur.qty;
+  if (T === 'bib') row.spit = cur.spit;
+  const { error } = await sb.from('events').update(row).eq('id', ev.id);
+  if (error) return toast('Échec de l\'enregistrement : ' + frErr(error));
+  toast('Modification enregistrée', null, { mood: 'joie' }); reload();
+}
 async function delEvent(ev) {
   const { error } = await sb.from('events').delete().eq('id', ev.id);
   if (error) { toast('Suppression impossible'); return }
@@ -416,7 +470,7 @@ async function delEvent(ev) {
 }
 let saving = Promise.resolve();
 function saveSettings() {
-  const bid = S.bid, b = babyRow(), name = S.settings.name || '', v = { interval: S.settings.interval, stage: S.settings.stage || 'auto', feeding: feeding(), reminders: JSON.parse(JSON.stringify(S.settings.reminders || [])), ...(S.settings.kidShow ? { kidShow: [...S.settings.kidShow] } : {}), ...(S.settings.pal ? { pal: S.settings.pal } : {}) };
+  const bid = S.bid, b = babyRow(), name = S.settings.name || '', v = { interval: S.settings.interval, stage: S.settings.stage || 'auto', feeding: feeding(), reminders: JSON.parse(JSON.stringify(S.settings.reminders || [])), ...(S.settings.kidShow ? { kidShow: [...S.settings.kidShow] } : {}), ...(S.settings.pal ? { pal: S.settings.pal } : {}), ...(S.settings.animal ? { animal: S.settings.animal } : {}) };
   if (b) { b.name = name; b.settings = { ...(b.settings || {}), ...v } }
   renderBabyBar();
   saving = saving.then(async () => { const { error } = await sb.from('babies').update({ name, settings: b ? b.settings : v }).eq('id', bid); if (error) toast('Réglages non enregistrés') });
@@ -478,7 +532,7 @@ function setRing(v) {
 function dur(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + pad(m % 60) }
 const dayLabel = o => o === 0 ? 'Aujourd\'hui' : o === -1 ? 'Hier' : dayDate(o).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' });
 const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
-const FILTERS_BEBE = { all: 'Tout', sei: 'Tétées', bib: 'Biberons', cou: 'Couches', vit: 'Vitamines', tmp: 'Température', med: 'Médicaments', bai: 'Bains' };
+const FILTERS_BEBE = { all: 'Tout', sei: 'Tétées', bib: 'Biberons', cou: 'Couches', slp: 'Sommeil', vit: 'Vitamines', tmp: 'Température', med: 'Médicaments', bai: 'Bains' };
 const FILTERS_GRAND = { all: 'Tout', rep: 'Repas', eau: 'Eau', slp: 'Sommeil', pot: 'Pot', cou: 'Couches', bib: 'Lait', tmp: 'Température', med: 'Médicaments', vit: 'Vitamines', bai: 'Bains' };
 const showTir = () => (isBig() ? kidSein() : feeding() !== 'bib') || S.list.some(e => e.type === 'tir');
 const filters = () => {
@@ -497,12 +551,17 @@ const kidList = () => [['eau', 'Eau'], ['col', 'Collation'], ...(kidSein() ? [['
 // « aujourd'hui », « hier », « il y a 3 jours » : pour le dernier bain.
 const sinceDays = t => { const n = Math.floor((dayDate(0) - new Date(new Date(t).toDateString())) / 864e5); return n <= 0 ? 'aujourd\'hui' : n === 1 ? 'hier' : 'il y a ' + n + ' jours' };
 const whenTxt = t => (key(new Date(t)) === key(dayDate(0)) ? '' : key(new Date(t)) === key(dayDate(-1)) ? 'hier ' : shortD(t) + ' ') + 'à ' + hm(t);
+// Une ligne du journal : on la touche pour la modifier ou la supprimer.
+function logRow(e, lbl, d, ini) {
+  const cr = String(e.rid || '').startsWith('creche:');
+  return `<li data-id="${esc(e.id)}"><button class="lr" data-ev="${esc(e.id)}" aria-haspopup="dialog"><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><span class="lt"><span class="d">${lbl} <small>${d}</small></span>${e.note ? `<span class="n">${esc(e.note)}</span>` : ''}</span>${cr ? '<span class="who crc" title="Noté par la crèche">crèche</span>' : ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</button></li>`;
+}
 function logItem(e) {
     if (e.type === 'rep' || e.type === 'slp' || e.type === 'pot' || e.type === 'sei' || e.type === 'tir' || e.type === 'eau' || e.type === 'bai') return logItem2(e);
-    const d = e.type === 'bib' ? esc(e.ml) + ' ml' + (e.spit === 'reg' ? ' · a régurgité' : e.spit === 'vom' ? ' · a vomi' : '') : e.type === 'cou' ? esc(DIAPER[e.kind] || 'Couche') + (e.color && STOOL[e.color] ? ' · selles ' + (e.color === 'pale' ? 'pâles' : e.color + 's') : '') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : e.type === 'med' ? esc(e.name || '') + (e.dose ? ' · ' + esc(e.dose) : '') : esc(e.name || 'Vitamine');
+    const d = e.type === 'bib' ? esc(e.ml) + ' ml' + (e.spit === 'reg' ? ' · a régurgité' : e.spit === 'vom' ? ' · a vomi' : '') : e.type === 'cou' ? esc((DIAPER[e.kind] || 'Couche').toLowerCase()) + (e.color && STOOL[e.color] ? ' · selles ' + (e.color === 'pale' ? 'pâles' : e.color + 's') : '') : e.type === 'tmp' ? fmtT(e.c) + (+e.c >= FEVER ? ' · fièvre' : '') : e.type === 'med' ? esc(e.name || '') + (e.dose ? ' · ' + esc(e.dose) : '') : esc(e.name || 'Vitamine');
     const lbl = e.type === 'bib' ? (isBig() ? 'Lait' : 'Biberon') : e.type === 'cou' ? 'Change' : e.type === 'tmp' ? 'Température' : e.type === 'med' ? 'Médicament' : 'Vitamine';
     const ini = S.members[e.created_by];
-    return `<li data-id="${esc(e.id)}"><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${String(e.rid || '').startsWith('creche:') ? '<span class="who crc" title="Noté par la crèche">crèche</span>' : ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
+    return logRow(e, lbl, d, ini);
 }
 function logItem2(e) {
   if (e.type === 'rep' && e.kind === 'collation') e = { ...e, type: 'col', kind: null };
@@ -515,8 +574,10 @@ function logItem2(e) {
     : e.type === 'tir' ? esc(e.ml) + ' ml' + (e.kind ? ' · ' + esc(SIDE_TXT[e.kind]) : '')
     : esc(POT[e.kind] || 'Pot');
   const lbl = e.type === 'col' ? 'Collation' : e.type === 'rep' ? 'Repas' : e.type === 'slp' ? 'Sommeil' : e.type === 'sei' ? 'Tétée' : e.type === 'tir' ? 'Tire-lait' : e.type === 'eau' ? 'Eau' : e.type === 'bai' ? 'Bain' : 'Pot', ini = S.members[e.created_by];
-  return `<li data-id="${esc(e.id)}"><time>${hm(e.t)}</time><span class="dot" style="background:${COL[e.type]}"><svg><use href="#i-${e.type}"/></svg></span><div><div class="d">${lbl} · ${d}${String(e.rid || '').startsWith('creche:') ? '<span class="who crc" title="Noté par la crèche">crèche</span>' : ini ? `<span class="who" title="Noté par ${esc(ini)}">${esc(ini)}</span>` : ''}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${esc(e.id)}" aria-label="Supprimer">×</button></li>`
+  return logRow(e, lbl, d, ini);
 }
+// Le journal est découpé en moments, du plus récent au plus ancien.
+const DAYPARTS = [[18, 24, 'Soir', 'klune'], [12, 18, 'Après-midi', 'ksoleil'], [6, 12, 'Matin', 'klever'], [0, 6, 'Nuit', 'klune']];
 function render() {
   const big = isBig(); document.body.classList.toggle('kid', big);
   renderCDayCard();
@@ -603,10 +664,17 @@ function render() {
   $('#next').disabled = S.offset >= 0; $('#next').style.opacity = S.offset >= 0 ? .35 : 1;
   const bibs = list.filter(e => e.type === 'bib'), cou = list.filter(e => e.type === 'cou'), pots = list.filter(e => e.type === 'pot');
   const tsl = list.filter(e => e.type === 'sei'), tirMl = list.filter(e => e.type === 'tir').reduce((s, e) => s + (+e.ml || 0), 0);
-  $('#dStats').innerHTML = (!big && feeding() !== 'bib' ? [plural(tsl.length, 'tétée'), durM(seiMin(list)) + ' au sein', ...(feeding() === 'mixte' ? [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml en ' + plural(bibs.length, 'biberon')] : []), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')] : big ? [plural(list.filter(e => e.type === 'rep' && e.kind !== 'collation').length, 'repas').replace('repass', 'repas'), ...(list.some(e => e.kind === 'collation' && e.type === 'rep') ? [plural(list.filter(e => e.type === 'rep' && e.kind === 'collation').length, 'collation')] : []), ...(list.some(e => e.type === 'eau') ? [list.filter(e => e.type === 'eau').reduce((s, e) => s + (+e.ml || 0), 0) + ' ml d\'eau'] : []), durM(siesteMin(list)) + ' de sieste', pots.filter(e => e.kind !== 'acc').length + ' au pot', plural(pots.filter(e => e.kind === 'acc').length, 'accident')] : [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml', plural(bibs.length, 'biberon'), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')]).concat(tirMl ? [tirMl + ' ml tirés'] : []).map(x => `<span>${x}</span>`).join('');
+  $('#dStats').innerHTML = (!big && feeding() !== 'bib' ? [plural(tsl.length, 'tétée'), durM(seiMin(list)) + ' au sein', ...(feeding() === 'mixte' ? [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml en ' + plural(bibs.length, 'biberon')] : []), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')] : big ? [plural(list.filter(e => e.type === 'rep' && e.kind !== 'collation').length, 'repas').replace('repass', 'repas'), ...(list.some(e => e.kind === 'collation' && e.type === 'rep') ? [plural(list.filter(e => e.type === 'rep' && e.kind === 'collation').length, 'collation')] : []), ...(list.some(e => e.type === 'eau') ? [list.filter(e => e.type === 'eau').reduce((s, e) => s + (+e.ml || 0), 0) + ' ml d\'eau'] : []), durM(siesteMin(list)) + ' de sieste', pots.filter(e => e.kind !== 'acc').length + ' au pot', plural(pots.filter(e => e.kind === 'acc').length, 'accident')] : [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml', plural(bibs.length, 'biberon'), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')]).concat(tirMl ? [tirMl + ' ml tirés'] : []).map(x => {
+    const [, v, l] = /^(\d+ h(?: \d+)?|\d+(?: ml| min)?)\s*(.*)$/.exec(x) || [, x, ''];
+    return `<div class="stat"><b>${v}</b><small>${l || 'au biberon'}</small></div>`;
+  }).join('');
+  if (!$('#dNubi').firstChild) $('#dNubi').innerHTML = NUBI('dort');
   $('#filters').innerHTML = Object.entries(filters()).filter(([k]) => k === 'all' || k === S.filter || list.some(e => (e.type === 'rep' && e.kind === 'collation' ? 'rep' : e.type) === k)).map(([k, l]) => `<button data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('');
   const shown = S.filter === 'all' ? list : list.filter(e => e.type === S.filter);
-  $('#log').innerHTML = shown.length ? shown.slice().reverse().map(logItem).join('') : `<li class="empty nb" style="display:flex">${NUBI()}<span>${S.filter === 'all' ? 'Rien de noté ce jour-là.' : 'Rien dans « ' + filters()[S.filter] + ' » ce jour-là.'} Touchez « + Ajouter » en bas pour noter un oubli.</span></li>`;
+  $('#log').innerHTML = shown.length ? DAYPARTS.map(([a, b, l, ic]) => {
+    const L = shown.filter(e => { const x = new Date(e.t).getHours(); return x >= a && x < b }); if (!L.length) return '';
+    return `<h2 class="lgrp"><svg aria-hidden="true"><use href="#i-${ic}"/></svg>${l}</h2><ul class="log">${L.reverse().map(logItem).join('')}</ul>`;
+  }).join('') : `<ul class="log">${`<li class="empty nb" style="display:flex">${NUBI()}<span>${S.filter === 'all' ? 'Rien de noté ce jour-là.' : 'Rien dans « ' + filters()[S.filter] + ' » ce jour-là.'} Touchez « + Ajouter » en bas pour noter un oubli.</span></li>`}</ul>`;
   renderRems(); checkAlerts();
   if (document.activeElement !== $('#name')) $('#name').value = S.settings.name || '';
   $('#interval').value = String(S.settings.interval);
@@ -766,7 +834,7 @@ function checkAlerts() {
   }
   const nv = (S.profile && S.vac) ? vacPlan().find(s => !s.done) : null;
   if (nv) { const dd = Math.round((nv.date - dayDate(0)) / 864e5); const booked = S.rdv.some(r => r.at > Date.now() && ['vaccin', 'one', 'pediatre'].includes(r.kind) && Math.abs(r.at - nv.date) < 30 * 864e5);
-    if (dd <= 14 && dd >= -30 && !booked) out.push(`<div class="alert"><span>Vaccins de ${esc(nv.lab.replace('sem.', 'semaines'))} ${dd > 0 ? 'vers le ' + esc(shortD(nv.date)) : 'à faire'} : prenez rendez-vous (ONE ou pédiatre)</span><button data-tab="fiche">Voir</button></div>`) }
+    if (dd <= 14 && dd >= -30 && !booked) out.push(`<div class="alert"><span>Vaccins de ${esc(nv.lab.replace('sem.', 'semaines'))} ${dd > 0 ? 'vers le ' + esc(shortD(nv.date)) : 'à faire'} : prenez rendez-vous (ONE ou pédiatre)</span><button data-tab="fiche" data-fp="sante">Voir</button></div>`) }
   const pale = S.list.filter(e => e.type === 'cou' && e.color === 'pale' && Date.now() - e.t < 48 * 3600e3).pop();
   if (pale) out.push(`<div class="alert hot"><span>Selles pâles notées ${whenTxt(pale.t)} : à signaler rapidement au médecin ou à l'ONE.</span></div>`);
   const zz = sleeping();
@@ -1060,13 +1128,61 @@ function ficheFacts() {
   add('Notes', p.notes, { wide: 1 });
   return out;
 }
+/* Petits animaux au choix pour représenter l'enfant (réglage partagé avec la famille). */
+const EYES = '<path d="M24 40q3 3 6 0M50 40q3 3 6 0" fill="none" stroke="#3a3b2f" stroke-width="2.4" stroke-linecap="round"/>', CHEEKS = '<circle cx="20.5" cy="47.5" r="4" fill="#e8a0a0" opacity=".85"/><circle cx="59.5" cy="47.5" r="4" fill="#e8a0a0" opacity=".85"/>';
+const HEAD = '<path d="M40 14c18 0 29 12 29 28S57 69 40 69 11 58 11 42s11-28 29-28z"/>', SMILE = '<path d="M35.5 52q2.3 2.8 4.5 0q2.3 2.8 4.5 0" fill="none" stroke="#3a3b2f" stroke-width="2.2" stroke-linecap="round"/>';
+const NOSE = c => `<path d="M36.5 46h7l-3.5 4z" fill="${c}" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`;
+const G = (c, d) => `<g fill="${c}" stroke="#3a3b2f" stroke-width="2.6" stroke-linejoin="round">${d}</g>`;
+const ANIMALS = {
+  ours: ['Ours', G('#c79a6d', '<circle cx="20" cy="22" r="10.5"/><circle cx="60" cy="22" r="10.5"/>') + '<circle cx="19" cy="21" r="5" fill="#f0d9b8"/><circle cx="61" cy="21" r="5" fill="#f0d9b8"/>' + G('#c79a6d', HEAD) + '<ellipse cx="40" cy="51" rx="13" ry="10" fill="#f0d9b8"/>' + EYES + CHEEKS + NOSE('#3a3b2f') + SMILE],
+  lapin: ['Lapin', G('#f7efe4', '<path d="M27 24C17 12 17 0 24-1s10 11 10 20z"/><path d="M53 24C63 12 63 0 56-1S46 10 46 19z"/>') + '<path d="M27.5 18c-4-7-4-13-1.5-14s5 6 5 12zM52.5 18c4-7 4-13 1.5-14s-5 6-5 12z" fill="#f2c4c0"/>' + G('#f7efe4', HEAD) + EYES + CHEEKS + NOSE('#d98a86') + SMILE],
+  chat: ['Chat', G('#eab67f', '<path d="M14 34L13 11l18 9zM66 34l1-23-18 9z"/>') + '<path d="M18 25l-.5-8 7 4zM62 25l.5-8-7 4z" fill="#f6d9d2"/>' + G('#eab67f', HEAD) + '<path d="M40 16v8M33 17.5v5M47 17.5v5" stroke="#c98a4f" stroke-width="3" stroke-linecap="round"/>' + EYES + CHEEKS + NOSE('#d98a86') + SMILE + '<path d="M4 44l9 1M4 51l9-1M76 44l-9 1M76 51l-9-1" stroke="#3a3b2f" stroke-width="1.8" stroke-linecap="round"/>'],
+  panda: ['Panda', G('#4d4a4a', '<circle cx="19" cy="21" r="10.5"/><circle cx="61" cy="21" r="10.5"/>') + G('#fffdf8', HEAD) + '<ellipse cx="27" cy="40" rx="8.5" ry="9.5" fill="#4d4a4a" transform="rotate(24 27 40)"/><ellipse cx="53" cy="40" rx="8.5" ry="9.5" fill="#4d4a4a" transform="rotate(-24 53 40)"/>' + EYES.replace('#3a3b2f', '#fffdf8') + CHEEKS.replace(/47.5/g, '52') + NOSE('#3a3b2f') + SMILE],
+  renard: ['Renard', G('#e59a5f', '<path d="M12 36L10 9l21 11zM68 36l2-27-21 11z"/>') + '<path d="M16 25l-1-9 8 5zM64 25l1-9-8 5z" fill="#fff3e4"/>' + G('#e59a5f', HEAD) + '<path d="M12.5 45c8-1 17 1 22 8 2 3 9 3 11 0 5-7 14-9 22-8-2 14-13 22.7-27.5 22.7S14.5 59 12.5 45z" fill="#fff3e4"/>' + EYES + CHEEKS + NOSE('#3a3b2f') + SMILE],
+  koala: ['Koala', G('#b3b8c0', '<circle cx="15" cy="28" r="13"/><circle cx="65" cy="28" r="13"/>') + '<circle cx="14" cy="28" r="7" fill="#f1dfe0"/><circle cx="66" cy="28" r="7" fill="#f1dfe0"/>' + G('#b3b8c0', HEAD) + EYES + CHEEKS + '<ellipse cx="40" cy="46" rx="5" ry="7" fill="#4d4a4a"/><path d="M36 57q4 3 8 0" fill="none" stroke="#3a3b2f" stroke-width="2.2" stroke-linecap="round"/>'],
+  grenouille: ['Grenouille', G('#a9c98b', '<circle cx="23" cy="20" r="10.5"/><circle cx="57" cy="20" r="10.5"/>') + G('#a9c98b', '<path d="M40 19c19 0 31 10 31 25S58 69 40 69 9 59 9 44s12-25 31-25z"/>') + '<path d="M19 20q4 4 8 0M53 20q4 4 8 0" fill="none" stroke="#3a3b2f" stroke-width="2.4" stroke-linecap="round"/><path d="M29 47q11 9 22 0" fill="none" stroke="#3a3b2f" stroke-width="2.4" stroke-linecap="round"/>' + CHEEKS],
+  poussin: ['Poussin', '<path d="M40 14c-2-5-7-6-7-10M40 14c0-5 1-8 4-11M40 14c3-3 6-4 9-4" fill="none" stroke="#c98f3a" stroke-width="2.6" stroke-linecap="round"/>' + G('#f5dc87', HEAD) + EYES + CHEEKS + '<path d="M34 47q6-4 12 0l-6 6.5z" fill="#e99a52" stroke="#3a3b2f" stroke-width="2.2" stroke-linejoin="round"/>']
+};
+// Sans choix, chaque enfant reçoit un animal différent.
+const animalOf = b => (b && b.settings && ANIMALS[b.settings.animal]) ? b.settings.animal : Object.keys(ANIMALS)[Math.max(0, S.babies.indexOf(b)) % 8];
+const animalSvg = k => `<svg viewBox="0 -4 80 80" aria-hidden="true">${ANIMALS[k][1]}</svg>`;
+function openAnimal() {
+  const cur = animalOf(babyRow());
+  sheet.innerHTML = `<h2>Quel animal pour ${esc(S.settings.name || 'bébé')} ?</h2><div class="anis">${Object.entries(ANIMALS).map(([k, [n]]) => `<button type="button" class="ani" data-ani="${k}" aria-pressed="${k === cur}">${animalSvg(k)}<span>${n}</span></button>`).join('')}</div>
+  <p class="note" style="margin:0">Toute la famille verra le même animal.</p><div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Fermer</button></div>`;
+  sheet.onclick = e => { const b = e.target.closest('[data-ani]'); if (!b) return; S.settings.animal = b.dataset.ani; saveSettings(); renderFiche(); dlg.close('cancel') };
+  sheet.oninput = null; sheet.dataset.kind = 'pick'; showDlg();
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-anipick]')) openAnimal() });
+
+/* Fiche : une carte et des entrées, puis une page par sujet (le bouton retour ramène à la carte). */
+const FP_TITLES = { sante: 'Santé et vaccins', creche: 'Crèche et proches', infos: 'Médecins et infos' };
+function setFp(fp) {
+  S.fp = FP_TITLES[fp] ? fp : '';
+  for (const x of document.querySelectorAll('#vFiche .fpage')) x.hidden = x.dataset.fpage !== S.fp;
+  $('#fiTitle').textContent = FP_TITLES[S.fp] || 'Fiche'; $('#fiBack').hidden = !S.fp;
+  $('#editFiche').hidden = !!S.fp; $('#addVac').hidden = S.tab !== 'fiche' || S.fp !== 'sante';
+  $('#scrApp').scrollTo(0, 0);
+}
+$('#fiBack').onclick = () => setFp('');
+document.addEventListener('click', e => { const b = e.target.closest('[data-fp]'); if (b && !b.dataset.tab) setFp(b.dataset.fp) });
 function renderFiche() {
-  const p = S.profile, name = [S.settings.name, p.middleName, p.lastName].filter(Boolean).join(' ') || 'Bébé';
-  const born = p.birthDate ? 'Naissance : ' + longD(p.birthDate) + (p.birthTime ? ' à ' + p.birthTime : '') : '';
-  const facts = ficheFacts();
+  const p = S.profile, name = S.settings.name || 'Bébé', full = [p.middleName, p.lastName].filter(Boolean).join(' ');
+  const nums = [[p.weight && num(p.weight, 0) + ' g', 'poids'], [p.length && num(String(p.length).replace(',', '.')) + ' cm', 'taille'], [p.head && num(String(p.head).replace(',', '.')) + ' cm', 'crâne'], [p.blood, 'groupe']].filter(([v]) => v);
+  const facts = ficheFacts().filter(f => !/^(Poids|Taille) de naissance|^Périmètre/.test(f.l)), fact = f => `<div class="${f.wide ? 'wide' : ''}"><small>${esc(f.l)}</small><b class="${f.big ? 'big' : ''}">${esc(f.v)}</b>${f.tel ? `<br><a href="${esc(telHref(f.tel))}">Appeler</a>` : ''}</div>`;
   renderCLink();
-  $('#ficheCard').innerHTML = `<div class="id"><h3>${esc(name)}</h3>${born ? `<p>${esc(born)}</p><p>${esc(ageText(p))}${corrText(p) ? ' · âge corrigé : ' + esc(corrText(p)) : ''}</p>` : '<p>Touchez « Modifier » pour remplir la fiche.</p>'}</div>
-  ${facts.length ? `<div class="facts">${facts.map(f => `<div class="${f.wide ? 'wide' : ''}"><small>${esc(f.l)}</small><b class="${f.big ? 'big' : ''}">${esc(f.v)}</b>${f.tel ? `<br><a href="${esc(telHref(f.tel))}">Appeler</a>` : ''}</div>`).join('')}</div>` : ''}`;
+  const an = animalOf(babyRow());
+  $('#ficheCard').innerHTML = `<div class="fhero"><span class="fnubi">${NUBI('joie')}</span><button class="fav" data-anipick aria-label="Changer l'animal (${ANIMALS[an][0]})">${animalSvg(an)}<svg class="fpen" aria-hidden="true"><use href="#i-edit"/></svg></button>
+  <div class="fwho"><h3>${esc(name)}</h3>${full ? `<p class="ffull">${esc(full)}</p>` : ''}${p.birthDate ? `<p>${esc(ageText(p))}</p>${corrText(p) ? `<p class="fsub">Âge corrigé : ${esc(corrText(p))}</p>` : ''}<p class="fsub">Né${p.sex === 'F' ? 'e' : p.sex === 'M' ? '' : '·e'} le ${esc(longD(p.birthDate))}</p>` : '<p class="fsub">Touchez « Modifier » pour remplir la fiche.</p>'}</div>
+  ${nums.length ? `<div class="fnums" aria-label="À la naissance">${nums.map(([v, l]) => `<div><b>${esc(v)}</b><small>${l}</small></div>`).join('')}</div>` : ''}</div>`;
+  const born = p.birthDate ? [{ l: 'Naissance', v: longD(p.birthDate) + (p.birthTime ? ' à ' + p.birthTime : ''), wide: 1 }] : [];
+  $('#ficheInfos').innerHTML = born.length + facts.length ? `<div class="facts">${[...born, ...facts].map(fact).join('')}</div>` : '<p class="empty nb" style="display:flex">' + NUBI() + '<span>Rien pour l\'instant. Touchez « Modifier » pour ajouter le pédiatre, les allergies, le groupe sanguin…</span></p>';
+  // Une ligne de résumé sous chaque entrée
+  const nv = vacPlan().find(x => !x.done), days = nv && Math.round((nv.date - dayDate(0)) / 864e5), nm = nv && nv.items.filter(i => !i.done).map(i => i.name), vd = nv && nv.date.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long' });
+  $('#fiSante').textContent = nv ? (days < -14 ? 'À faire' : nm.length > 1 ? vd : 'Prochain') + ' : ' + nm[0] + (nm.length > 1 ? ' et ' + (nm.length - 1) + ' autre' + (nm.length > 2 ? 's' : '') : days < -14 ? '' : ', ' + vd) : S.vac.length ? plural(S.vac.length, 'vaccin') + ' noté' + (S.vac.length > 1 ? 's' : '') : 'Vaccins reçus et calendrier';
+  const cl = myCLinks(), pk = pickups().length;
+  $('#fiCreche').textContent = [cl.length ? 'Relié à ' + cl.map(l => l.creche || 'la crèche').join(', ') : '', pk ? plural(pk, 'personne') + ' autorisée' + (pk > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') || 'Qui peut venir chercher ' + (S.settings.name || 'bébé');
+  $('#fiInfos').textContent = [p.pedName, p.allergies && 'Allergies : ' + p.allergies].filter(Boolean).join(' · ') || 'Pédiatre, allergies, terme prévu';
   $('#vacList').innerHTML = S.vac.length ? S.vac.map(v => {
     const d = new Date(v.given_on + 'T12:00');
     return `<li><div class="when"><b>${d.getDate()} ${d.toLocaleDateString('fr-BE', { month: 'short' })}</b><small>${d.getFullYear()}</small></div>
@@ -1180,11 +1296,8 @@ async function loadMs() {
 const msDate = day => new Date(day + 'T12:00').toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' });
 function renderMs() {
   const ms = S.ms || [], done = MS_STEPS.filter(([, t]) => ms.some(m => msNorm(m.title) === msNorm(t))).length;
-  // Fiche : une carte qui ouvre la page
-  const last = ms.slice(-4).reverse();
-  $('#msTeaser').innerHTML = ms.length
-    ? `<span class="msmini">${last.map(m => msIco(msKey(m.title))).join('')}</span><span class="mstt"><b>Premières fois</b><small>${plural(ms.length, 'souvenir')} · dernier : ${esc(ms[ms.length - 1].title)}</small></span><span class="msgo" aria-hidden="true">›</span>`
-    : `<span class="msmini">${msIco('sourire')}</span><span class="mstt"><b>Les premières fois ${deName()}</b><small>Premier sourire, premiers pas… gardez-en la trace.</small></span><span class="msgo" aria-hidden="true">›</span>`;
+  // Fiche : une entrée qui ouvre la page
+  $('#msTeaser small').textContent = ms.length ? plural(ms.length, 'souvenir') + ' · ' + ms[ms.length - 1].title : 'Premier sourire, premiers pas…';
   if (S.tab !== 'ms') return;
   $('#msHero').innerHTML = `${NUBI('joie')}<h2>Les premières fois ${deName()}</h2><p>${ms.length ? plural(ms.length, 'souvenir') + ' · ' + done + ' étape' + (done > 1 ? 's' : '') + ' sur ' + MS_STEPS.length : 'Votre premier souvenir vous attend'}</p>`;
   $('#msGrid').innerHTML = MS_STEPS.map(([k, t]) => {
@@ -1297,7 +1410,7 @@ function ficheText() {
   L.push('', 'Urgences : 112 · Médecin de garde : 1733 · Centre Antipoisons : 070 245 245');
   return L.join('\n');
 }
-$('#editFiche').onclick = openFiche;
+$('#editFiche').onclick = $('#editFiche2').onclick = openFiche;
 $('#addVac').onclick = () => openVac(null);
 /* ---------- Résumé pour le pédiatre : 7, 14 ou 28 derniers jours, à montrer ou à enregistrer en PDF ---------- */
 let resDays = 14;
@@ -1399,78 +1512,82 @@ function series(m) {
   const g = GM[m], pts = [], p = S.profile;
   if (p.birthDate && p[g.p] && !S.growth.some(r => r.measured_on === p.birthDate && r[g.f] != null))
     pts.push({ t: Date.parse(p.birthDate + 'T12:00'), v: +p[g.p], lab: 'Naissance' });
-  for (const r of S.growth) if (r[g.f] != null) pts.push({ t: Date.parse(r.measured_on + 'T12:00'), v: +r[g.f], lab: r.place || '' });
+  for (const r of S.growth) if (r[g.f] != null) pts.push({ t: Date.parse(r.measured_on + 'T12:00'), v: +r[g.f], lab: r.place || '', id: r.id });
   return pts.sort((a, b) => a.t - b.t);
 }
 const charts = [];
+const dayM = t => { const d = new Date(t), n = d.getDate(); return (n === 1 ? '1er' : n) + ' ' + d.toLocaleDateString('fr-BE', { month: 'long', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }) };
+const signed = (m, d) => (d >= 0 ? '+' : '−') + GM[m].u(Math.abs(d));
+// Une seule mesure à la fois : l'évolution en toutes lettres, la courbe, puis la liste des mesures (toucher pour modifier).
 function renderGrowth() {
-  const w = series('weight'), l = series('length'), hd = series('head');
-  const tiles = [];
-  if (w.length) {
-    const last = w[w.length - 1];
-    tiles.push([GM.weight.u(last.v), 'le ' + shortD(last.t)]);
-    if (w.length > 1) {
-      const prev = w[w.length - 2], days = (last.t - prev.t) / 864e5, diff = last.v - w[0].v;
-      tiles.push([(diff >= 0 ? '+' : '−') + num(Math.abs(diff), 0) + ' g', w[0].lab === 'Naissance' ? 'depuis la naissance' : 'depuis le ' + shortD(w[0].t)]);
-      if (days >= 1) { const r = (last.v - prev.v) / days; tiles.push([(r >= 0 ? '+' : '−') + num(Math.abs(r), 0) + ' g/j', 'depuis le ' + shortD(prev.t)]) }
-    }
-  }
-  if (l.length && tiles.length < 3) tiles.push([GM.length.u(l[l.length - 1].v), 'taille, le ' + shortD(l[l.length - 1].t)]);
-  $('#growthSum').innerHTML = tiles.slice(0, 3).map(([v, s]) => `<div><b>${esc(v)}</b><small>${esc(s)}</small></div>`).join('');
-  $('#growthSum').hidden = !tiles.length;
+  const m = GM[S.gm] ? S.gm : 'weight', s = series(m), ref = whoOK(), last = s[s.length - 1], prev = s[s.length - 2], n = S.settings.name || 'bébé';
+  document.querySelectorAll('#gmSeg [data-gm]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.gm === m)));
   charts.forEach(c => c.disconnect()); charts.length = 0;
-  const list = [['weight', w], ['length', l], ['head', hd]].filter(([, s]) => s.length);
-  const ref = whoOK();
-  $('#growthCharts').innerHTML = list.length ? list.map(([m, s]) => `<div class="gchart"><h3>${GM[m].t}</h3>${ref ? `<p class="note" style="margin:0 0 4px">${esc(pctText(m, s[s.length - 1]))}</p>` : ''}${s.length > 1 || ref ? `<div class="gfig" id="gf-${m}"></div>` : `<p class="note" style="margin:0">Une seule mesure (${esc(GM[m].u(s[0].v))} le ${esc(shortD(s[0].t))}) : la courbe apparaîtra dès la deuxième.</p>`}</div>`).join('')
-    : '<div class="empty nb" style="margin-top:12px">' + NUBI() + '<span>Aucune mesure. Ajoutez le poids et la taille de naissance dans la fiche, puis chaque pesée (ONE, pédiatre).</span></div>';
-  if (list.length && ref) $('#growthCharts').insertAdjacentHTML('beforeend', '<p class="note">Lignes grises : courbes de croissance de l\'OMS pour les ' + (S.profile.sex === 'F' ? 'filles' : 'garçons') + ' (P3, P15, P50, P85, P97). Ce qui compte surtout, c\'est que la courbe d\'Eli suive régulièrement sa ligne ; parlez-en au pédiatre ou à l\'ONE en cas de doute.</p>'.replace('d\'Eli', deName()));
-  for (const [m, s] of list) if (s.length > 1 || ref) { const fig = $('#gf-' + m); if (S.animGro) fig.dataset.anim = '1'; drawLine(fig, s, GM[m].u, ref ? m : null) }
+  const box = $('#growthCharts');
+  if (!s.length) {
+    const w = { weight: 'poids', length: 'taille', head: 'périmètre crânien' }[m];
+    box.innerHTML = '<div class="empty nb" style="margin-top:16px">' + NUBI() + '<span>Pas encore de mesure de ' + w + '. Ajoutez celle de la naissance dans la fiche, puis chaque mesure faite à l\'ONE ou chez le pédiatre.</span></div>'; S.animGro = false; return;
+  }
+  const since = p => p.lab === 'Naissance' ? 'depuis la naissance' : 'depuis le ' + dayM(p.t), diff = prev && +(last.v - prev.v).toFixed(1);
+  const age = ref ? (last.t - birthT()) / 864e5 : -1, pc = ref && age >= -1 && age <= 731 ? pctShort(whoZ(m, Math.max(0, age), last.v)) : '';
+  const head = prev ? (diff ? `<em>${esc(signed(m, diff))}</em> ${since(prev)}` : 'Pas de changement ' + since(prev)) : `<em>${esc(GM[m].u(last.v))}</em> ${last.lab === 'Naissance' ? 'à la naissance' : 'le ' + dayM(last.t)}`;
+  const sub = [prev ? GM[m].u(last.v) + ' le ' + dayM(last.t) : '', pc ? (/^\d/.test(pc) ? 'environ ' : '') + pc + ' (OMS)' : ''].filter(Boolean).join(' · ');
+  const list = s.map((p, i) => {
+    const q = s[i - 1], d = q && +(p.v - q.v).toFixed(1), dd = q ? (p.t - q.t) / 864e5 : 0, gj = q && m === 'weight' && dd >= 1 && dd <= 62 ? ' · ' + (d >= 0 ? '' : '−') + num(Math.abs(d / dd), 0) + ' g/j' : '';
+    return `<button ${p.id ? `data-gro="${esc(p.id)}"` : 'data-birthedit'}><span><b>${esc(dayM(p.t))}</b>${p.lab ? `<small>${esc(p.lab)}</small>` : ''}</span><span class="gv"><b>${esc(GM[m].u(p.v))}</b>${q ? `<small>${esc(d ? signed(m, d) : 'pareil')}${gj}</small>` : ''}</span><i>›</i></button>`;
+  }).reverse().join('');
+  box.innerHTML = `<p class="gsay">${head}</p>${sub ? `<p class="gsub">${esc(sub)}</p>` : ''}
+  ${s.length > 1 || ref ? `<div class="gchart"><div class="gfig" id="gf-${m}"></div></div>` : '<p class="note">La courbe apparaîtra dès la deuxième mesure.</p>'}
+  <h2 class="gh">Mesures</h2><div class="glist" id="growthList">${list}</div>
+  ${ref ? `<p class="note">Zone colorée : là où se trouvent la plupart des ${S.profile.sex === 'F' ? 'filles' : 'garçons'} du même âge (courbes OMS, P3 à P97). Pointillés : le milieu (P50). Ce qui compte surtout, c'est que la courbe ${deName()} suive régulièrement son chemin ; parlez-en au pédiatre ou à l'ONE en cas de doute.</p>` : whoTab() ? '' : `<p class="note">Indiquez la date de naissance et le sexe dans la fiche pour comparer avec les courbes de l'OMS.</p>`}`;
+  const fig = $('#gf-' + m); if (fig) { if (S.animGro) fig.dataset.anim = '1'; drawLine(fig, s, m, ref) }
   S.animGro = false;
 }
-// Courbe d'une seule mesure, dessinée à la taille réelle du cadre ; toucher ou survoler affiche la valeur.
-function drawLine(fig, pts, fmt, refKey) {
+document.addEventListener('click', e => { const b = e.target.closest('[data-gm]'); if (b) { S.gm = b.dataset.gm; S.animGro = true; renderGrowth() } });
+// Repères de l'axe : en semaines les premiers temps, puis en mois.
+function ageTicks(birth, t0, t1) {
+  const d = (t1 - birth) / 864e5, wk = d <= 84, unit = wk ? 7 : 30.4375, step = wk ? (d <= 24 ? 1 : d <= 50 ? 2 : 4) : d <= 150 ? 1 : d <= 280 ? 2 : d <= 460 ? 3 : d <= 900 ? 6 : 12, out = [];
+  for (let n = 0; birth + n * unit * 864e5 <= t1; n += step) out.push([birth + n * unit * 864e5, n === 0 ? 'Naissance' : n + (wk ? ' sem.' : ' mois')]);
+  return out;
+}
+// Courbe d'une mesure, dessinée à la taille réelle du cadre et zoomée sur l'âge ; toucher ou survoler affiche la valeur.
+function drawLine(fig, pts, m, ref) {
+  const fmt = GM[m].u;
   const draw = () => {
-    const W = fig.clientWidth, H = fig.clientHeight, L = 48, R = refKey ? 36 : 18, T = 26, B = 26;
+    const W = fig.clientWidth, H = fig.clientHeight, L = m === 'weight' ? 46 : 50, R = 10, T = 30, B = 26;
     if (!W) return;
-    const birth = refKey ? birthT() : null;
-    const t0 = refKey ? Math.min(birth, pts[0].t) : pts[0].t;
-    const t1 = refKey ? Math.max(pts[pts.length - 1].t, Date.now(), t0 + 30 * 864e5) + 7 * 864e5 : Math.max(pts[pts.length - 1].t, t0 + 7 * 864e5);
-    // Courbes OMS échantillonnées sur la période affichée
-    const refs = refKey ? Object.entries(ZP).map(([name, z]) => ({ name, pts: Array.from({ length: 41 }, (_, i) => { const t = t0 + (t1 - t0) * i / 40; return { t, v: whoVal(refKey, (t - birth) / 864e5, z) } }) })) : [];
-    const all = pts.map(p => p.v).concat(...refs.map(r => r.pts.map(p => p.v)));
+    const birth = ref ? birthT() : null, last = pts[pts.length - 1];
+    const t0 = ref ? Math.min(birth, pts[0].t) : pts[0].t, t1 = t0 + Math.max(21 * 864e5, (Math.max(last.t, ref ? Math.min(Date.now(), birth + 731 * 864e5) : last.t) - t0) * 1.3);
+    const te = ref ? Math.min(t1, birth + 731 * 864e5) : t1;
+    const line = z => Array.from({ length: 41 }, (_, i) => { const t = birth + (te - birth) * i / 40; return { t, v: whoVal(m, (t - birth) / 864e5, z) } });
+    const lo3 = ref ? line(ZP.P3) : [], mid = ref ? line(ZP.P50) : [], hi97 = ref ? line(ZP.P97) : [];
+    const all = [...pts, ...lo3, ...hi97].map(p => p.v);
     let lo = Math.min(...all), hi = Math.max(...all);
-    const pad0 = (hi - lo) * (refKey ? .04 : .15) || hi * .05; lo -= pad0; hi += pad0;
-    const step = niceStep((hi - lo) / 4);
-    if (!refKey) { lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step }
-    const x = t => L + (t - t0) / (t1 - t0) * (W - L - R), y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    const pad0 = (hi - lo) * (ref ? .05 : .2) || hi * .05; lo -= pad0; hi += pad0;
+    const step = niceStep((hi - lo) / 4), x = t => L + (t - t0) / (t1 - t0) * (W - L - R), y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    const P = l => l.map((p, i) => (i ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.v).toFixed(1)).join('');
     let s = '';
-    for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${esc(num(v, step < 1 ? 1 : 0))}</text>`;
-    const nx = W < 360 ? 2 : 3;
-    for (let i = 0; i <= nx; i++) { const t = t0 + (t1 - t0) * i / nx; s += `<text class="ax" x="${x(t)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === nx ? 'end' : 'middle'}">${esc(shortD(t))}</text>` }
-    let lastY = []; s += '<g class="refs">';
-    for (const r of refs) {
-      s += `<path class="ref${r.name === 'P50' ? ' mid' : ''}" d="${r.pts.map((p, i) => (i ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.v).toFixed(1)).join('')}"/>`;
-      const ly = y(r.pts[r.pts.length - 1].v);
-      if (lastY.every(v => Math.abs(v - ly) > 12)) { s += `<text class="ax" x="${W - R + 4}" y="${ly + 4}">${r.name}</text>`; lastY.push(ly) }
-    }
-    s += '</g>';
+    if (ref) s += `<g class="refs"><path class="zone" d="${P(hi97)}${P(lo3.slice().reverse()).replace('M', 'L')}Z"/><path class="ref mid" d="${P(mid)}"/><text class="ax mil" x="${x(te) - 6}" y="${y(mid[40].v) + 26}" text-anchor="end">milieu</text></g>`;
+    for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) s += `<text class="ax" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${esc(m === 'weight' ? num(v / 1000, step < 100 ? 2 : 1) + ' kg' : num(v, step < 1 ? 1 : 0) + ' cm')}</text>${ref ? '' : `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>`}`;
+    const ticks = ref ? ageTicks(birth, t0, t1) : [0, 1, 2].map(i => { const t = t0 + (t1 - t0) * i / 2; return [t, shortD(t)] });
+    ticks.forEach(([t, l], i) => { const X = x(t), end = X > W - 34; s += `<text class="ax" x="${end ? W - 4 : X}" y="${H - 5}" text-anchor="${i === 0 ? 'start' : end ? 'end' : 'middle'}">${esc(l)}</text>` });
     const anim = fig.dataset.anim === '1'; delete fig.dataset.anim;
-    const x0 = x(pts[0].t), xn = x(pts[pts.length - 1].t), at = p => (.25 + 1.1 * (xn > x0 ? (x(p.t) - x0) / (xn - x0) : 1)).toFixed(2) + 's';
-    s += `<path class="ln" pathLength="1" d="${pts.map((p, i) => (i ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.v).toFixed(1)).join('')}"/>`;
-    s += pts.map(p => `<circle class="pt" cx="${x(p.t)}" cy="${y(p.v)}" r="4" style="animation-delay:${at(p)}"/>`).join('');
-    const last = pts[pts.length - 1];
-    s += `<circle class="halo" cx="${x(last.t)}" cy="${y(last.v)}" r="4"/>`;
-    s += `<text class="lbl" x="${Math.min(x(last.t), W - R)}" y="${y(last.v) - 12}" text-anchor="end">${esc(fmt(last.v))}</text>`;
+    const x0 = x(pts[0].t), xn = x(last.t), at = p => (.25 + 1.1 * (xn > x0 ? (x(p.t) - x0) / (xn - x0) : 1)).toFixed(2) + 's';
+    s += `<path class="ln" pathLength="1" d="${P(pts)}"/>`;
+    s += pts.map(p => `<circle class="pt${p === last ? ' fin' : ''}" cx="${x(p.t)}" cy="${y(p.v)}" r="${p === last ? 7 : pts.length > 14 ? 3 : 4.5}" style="animation-delay:${at(p)}"/>`).join('');
+    s += `<circle class="halo" cx="${xn}" cy="${y(last.v)}" r="7"/>`;
+    const lt = fmt(last.v), lw = lt.length * 8 + 18, lx = Math.max(L + lw / 2, Math.min(W - 2 - lw / 2, xn)), ly = Math.max(14, y(last.v) - 27);
+    s += `<g class="lbl"><rect x="${lx - lw / 2}" y="${ly - 13}" width="${lw}" height="26" rx="13"/><text x="${lx}" y="${ly + 5}" text-anchor="middle">${esc(lt)}</text></g>`;
     s += `<line class="cross" id="cx" x1="0" x2="0" y1="${T}" y2="${H - B}" visibility="hidden"/>`;
     fig.classList.toggle('anim', anim);
-    fig.innerHTML = `<svg role="img" aria-label="Courbe, dernière valeur ${esc(fmt(last.v))}">${s}</svg><div class="tip" hidden></div>`;
+    fig.innerHTML = `<svg role="img" aria-label="Courbe : ${esc(GM[m].t.toLowerCase())}, dernière valeur ${esc(fmt(last.v))}">${s}</svg><div class="tip" hidden></div>`;
     const tip = fig.querySelector('.tip'), cx = fig.querySelector('#cx');
     const show = e => {
       const r = fig.getBoundingClientRect(), mx = e.clientX - r.left;
       const p = pts.reduce((a, b) => Math.abs(x(b.t) - mx) < Math.abs(x(a.t) - mx) ? b : a);
       const i = pts.indexOf(p), prev = pts[i - 1];
-      const delta = prev ? ` <small>${p.v - prev.v >= 0 ? '+' : '−'}${esc(fmt(Math.abs(p.v - prev.v)))} depuis le ${esc(shortD(prev.t))}</small>` : '';
-      const pc = refKey ? ` <small>${esc(pctShort(whoZ(refKey, (p.t - birthT()) / 864e5, p.v)))}</small>` : '';
+      const delta = prev ? ` <small>${esc(signed(m, p.v - prev.v))} depuis le ${esc(shortD(prev.t))}</small>` : '';
+      const pc = ref ? ` <small>${esc(pctShort(whoZ(m, Math.max(0, (p.t - birthT()) / 864e5), p.v)))}</small>` : '';
       tip.innerHTML = `${esc(shortD(p.t))} · ${esc(fmt(p.v))}${p.lab ? ' · ' + esc(p.lab) : ''}${delta}${pc}`;
       tip.hidden = false; tip.style.left = Math.max(80, Math.min(W - 80, x(p.t))) + 'px'; tip.style.top = Math.max(0, y(p.v) - 58) + 'px';
       cx.setAttribute('x1', x(p.t)); cx.setAttribute('x2', x(p.t)); cx.setAttribute('visibility', 'visible');
@@ -1496,11 +1613,6 @@ function whoVal(m, days, z) { const [L, M, Sg] = lms(m, days); return (L ? M * M
 function whoZ(m, days, v) { const [L, M, Sg] = lms(m, days), r = v / SCALE[m] / M; return L ? (Math.pow(r, L) - 1) / (L * Sg) : Math.log(r) / Sg }
 function phi(z) { const t = 1 / (1 + .2316419 * Math.abs(z)), d = .3989423 * Math.exp(-z * z / 2), p = d * t * (.3193815 + t * (-.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p }
 function pctShort(z) { const p = Math.round(phi(z) * 100); return p < 1 ? 'sous le 1er percentile' : p > 99 ? 'au-dessus du 99e percentile' : (p === 1 ? '1er' : p + 'e') + ' percentile' }
-function pctText(m, pt) {
-  const days = (pt.t - birthT()) / 864e5;
-  if (days < 0 || days > 731) return 'Courbes OMS disponibles jusqu\'à 2 ans.';
-  return 'Dernière mesure (' + GM[m].u(pt.v) + ') : environ ' + pctShort(whoZ(m, days, pt.v)) + ' selon l\'OMS.';
-}
 function niceStep(raw) { const p = 10 ** Math.floor(Math.log10(raw || 1)), n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p }
 function openGrowth(r) {
   sheet.innerHTML = `<h2>${r ? 'Modifier la mesure du ' + esc(shortD(Date.parse(r.measured_on + 'T12:00')).replace(/\.$/, '')) : 'Nouvelle mesure'}</h2>
@@ -1535,16 +1647,6 @@ async function delGrowth(id) {
   toast('Mesure supprimée', async () => { await sb.from('growth').insert(back); loadGrowth() });
 }
 $('#addGrowth').onclick = () => openGrowth(null);
-// « Modifier » : choisir la mesure à corriger ou supprimer (la naissance renvoie à la fiche).
-$('#editGrowth').onclick = () => {
-  const pb = S.profile, rows = S.growth.map(r => ({ d: r.measured_on, attr: `data-gro="${esc(r.id)}"`, vals: [r.weight_g != null && GM.weight.u(r.weight_g), r.length_cm != null && GM.length.u(r.length_cm), r.head_cm != null && 'crâne ' + GM.head.u(r.head_cm)].filter(Boolean).join(' · '), sub: r.place || '' }));
-  if (pb.birthDate && (pb.weight || pb.length || pb.head) && !S.growth.some(r => r.measured_on === pb.birthDate)) rows.push({ d: pb.birthDate, attr: 'data-birthedit', vals: [pb.weight && GM.weight.u(+pb.weight), pb.length && GM.length.u(+pb.length)].filter(Boolean).join(' · '), sub: 'Naissance (fiche)' });
-  rows.sort((a, b) => b.d.localeCompare(a.d));
-  if (!rows.length) return toast('Aucune mesure à modifier pour l\'instant');
-  sheet.innerHTML = `<h2>Quelle mesure modifier ?</h2><div class="mlist">${rows.map(r => { const dt = new Date(r.d + 'T12:00'); return `<button type="button" ${r.attr}><b>${dt.getDate()} ${dt.toLocaleDateString('fr-BE', { month: 'short' })}<small>${dt.getFullYear()}</small></b><span>${esc(r.vals)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span><i>›</i></button>` }).join('')}</div>
-  <p class="note" style="margin:0">Vous pourrez ensuite changer la date, les valeurs, ou supprimer la mesure.</p><div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
-  sheet.onclick = null; sheet.oninput = null; sheet.dataset.kind = 'pick'; showDlg();
-};
 document.addEventListener('click', e => {
   if (e.target.closest('[data-birthedit]')) { openFiche(); return }
   const w = e.target.closest('[data-gro]'); if (w) { openGrowth(S.growth.find(x => x.id === w.dataset.gro)); return }
@@ -1735,6 +1837,7 @@ dlg.addEventListener('close', () => {
   }
   if (sheet.dataset.kind === 'baby') { if (dlg.returnValue === 'ok') saveBaby(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'fiche') { if (dlg.returnValue === 'ok') saveFiche(); dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'ev') { saveEv(dlg.returnValue); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'gro') { saveGrowth(dlg.returnValue); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'vac') { saveVac(dlg.returnValue); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'ms') { saveMs(dlg.returnValue); dlg.returnValue = ''; return }
@@ -1780,7 +1883,7 @@ document.addEventListener('click', e => {
   const gt = e.target.closest('[data-go]'); if (gt) { const [t, f] = gt.dataset.go.split(':'); if (t === 'log') { S.filter = f || 'all'; if (S.offset) { S.offset = 0; loadEvents() } } if (t === 'charts') S.sub = f || 'gro'; return setTab(t) }
   const fl = e.target.closest('[data-filter]'); if (fl) { S.filter = fl.dataset.filter; render(); return }
   const sb2 = e.target.closest('[data-sub]'); if (sb2) { S.sub = sb2.dataset.sub; S.animGro = true; renderCharts(); return }
-  const d = e.target.closest('[data-del]'); if (d) { const ev = S.list.find(x => x.id === d.dataset.del); if (ev) delEvent(ev); return }
+  const d = e.target.closest('[data-ev]'); if (d) { const ev = S.list.find(x => x.id === d.dataset.ev); if (ev) openEv(ev); return }
   const g = e.target.closest('[data-give]'); if (g) { const r = S.settings.reminders.find(x => x.id === g.dataset.give); if (r) addEvent({ type: 'vit', t: Date.now(), name: r.name, rid: r.id }); return }
   const rd = e.target.closest('[data-rdel]'); if (rd) { S.settings.reminders = S.settings.reminders.filter(r => r.id !== rd.dataset.rdel); saveSettings() }
 });
@@ -1788,7 +1891,7 @@ let it; $('#myInit').oninput = () => { clearTimeout(it); it = setTimeout(async (
   const v = $('#myInit').value.trim().toUpperCase().slice(0, 2); if (!v) return;
   const { error } = await sb.from('members').update({ initial: v }).eq('user_id', S.user.id);
   if (error) toast('Initiale non enregistrée'); else { S.members[S.user.id] = v; render() } }, 700) };
-document.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab) });
+document.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { setTab(b.dataset.tab); if (b.dataset.fp) setFp(b.dataset.fp) } });
 const VIEWS = { home: '#vHome', log: '#vLog', charts: '#vCharts', rdv: '#vRdv', fiche: '#vFiche', ms: '#vMs', set: '#vSet' };
 function setTab(t) {
   S.tab = t;
@@ -1800,7 +1903,7 @@ function setTab(t) {
   if (t === 'rdv') renderRdv();
   if (t === 'charts') { S.animGro = true; renderCharts() }
   for (const f of document.querySelectorAll('#chrome [data-for]')) f.hidden = f.dataset.for !== t;
-  render(); $("#scrApp").scrollTo(0, 0);
+  setFp(''); render(); $("#scrApp").scrollTo(0, 0);
 }
 // Réglages : un menu, puis une page par sujet (le bouton retour ramène au menu).
 const SP_TITLES = { bebe: 'Bébé', rappels: 'Rappels', famille: 'Famille et partage', apparence: 'Apparence', compte: 'Compte et données' };
@@ -2963,7 +3066,7 @@ if (/type=recovery/.test(location.hash)) recovering = true;
 route();
 
 /* ---------- apparence : la couleur suit l'enfant affiché (partagée avec la famille), clair ou sombre est propre au téléphone ---------- */
-const PALS = [['sauge', 'Sauge', '#c9d4bb', '#566a4b', '#2d3729'], ['ocean', 'Océan', '#c5dbe3', '#3d6b80', '#22343b'], ['lavande', 'Lavande', '#dcd3ea', '#685a8a', '#322c40'], ['peche', 'Pêche', '#f1d4c4', '#a0583a', '#42302a'], ['miel', 'Miel', '#ecdca6', '#82641c', '#3c3421'], ['rose', 'Rose', '#efd0d8', '#9a4a62', '#412c33']];
+const PALS = [['sauge', 'Sauge', '#c9d4bb', '#566a4b', '#2d3729'], ['ocean', 'Pervenche', '#d6dbf5', '#5a65a3', '#2b2f4a'], ['lavande', 'Lavande', '#dcd3ea', '#685a8a', '#322c40'], ['peche', 'Pêche', '#f1d4c4', '#a0583a', '#42302a'], ['miel', 'Miel', '#ecdca6', '#82641c', '#3c3421'], ['rose', 'Rose', '#efd0d8', '#9a4a62', '#412c33']];
 // Couleur d'un enfant : la sienne, sinon celle choisie avant sur ce téléphone, sinon sauge.
 const palBy = k => PALS.find(x => x[0] === k), palPhone = () => palBy(localStorage.getItem('pal')) || PALS[0];
 const palOf = b => palBy(b && b.settings && b.settings.pal) || palPhone();

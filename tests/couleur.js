@@ -18,7 +18,7 @@ require(SP+'/tf.js')(async p=>{
   ko(await pal()!=='peche','couleur de Léa : '+await pal()+' '+await p.innerText('#babyBar')+' '+await p.textContent('#toast')); ko(await dots()!==2,'pastilles de la barre'); await hide(p);
   await p.click('.tabbar [data-tab=home]'); await p.waitForTimeout(300); await p.screenshot({path:SP+'/co-lea.png'});
   await p.click('#babyBar button >> text=Eli'); await p.waitForTimeout(400); ko(await pal()!=='ocean','retour à Eli'); await p.screenshot({path:SP+'/co-eli.png'});
-  const tc=await p.getAttribute('meta[name=theme-color]','content'); ko(tc!=='#c5dbe3','barre du téléphone '+tc);
+  const tc=await p.getAttribute('meta[name=theme-color]','content'); ko(tc!=='#d6dbf5','barre du téléphone '+tc);
   // changer un autre réglage ne perd pas la couleur
   await p.reg('bebe'); await p.selectOption('#feeding','mixte'); await p.waitForTimeout(200); ko(await pal()!=='ocean','couleur perdue');
   const sv=await p.evaluate(()=>window.__db.babies.map(b=>b.name+' '+b.settings.pal+' '+b.settings.feeding).join('|')); console.log('serveur',sv); ko(sv!=='Eli ocean mixte|Léa peche bib','enregistrement');

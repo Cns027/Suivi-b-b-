@@ -13,14 +13,14 @@ require(SP+'/tf.js')(async p=>{
   const nd=await p.$$eval('#sheet .pmday',l=>l.length); console.log('jours', nd); if(nd!==5)throw new Error('semaine : '+nd+' jours');
   await p.screenshot({path:SP+'/menup-semaine.png'}); await p.click('#sheet [value=cancel]'); await p.waitForTimeout(200);
   // fiche : personnes autorisées (une déjà notée), ajout puis retrait
-  await p.click('.tabbar [data-tab=fiche]'); await p.waitForTimeout(300);
+  await p.click('.tabbar [data-tab=fiche]'); await p.waitForTimeout(300); await p.click('#vFiche [data-fp=creche]'); await p.waitForTimeout(150);
   let pk=await p.innerText('#pickups'); if(!/Marie Dupont/.test(pk))throw new Error('liste absente de la fiche');
   await p.click('[data-pkadd]'); await p.fill('[name=pkn]','Paul Martin'); await p.fill('[name=pkr]','oncle'); await p.fill('[name=pkp]','0471 00 00 00');
   await p.click('#sheet [value=ok]'); await p.waitForTimeout(500);
   pk=await p.innerText('#pickups'); console.log('liste', pk.replace(/\n/g,' | ')); if(!/Paul Martin/.test(pk)||!/oncle/.test(pk))throw new Error('ajout');
   await hide(p); await p.locator('#pickups').scrollIntoViewIfNeeded(); await p.screenshot({path:SP+'/menup-fiche.png'});
   // la fiche de bébé enregistrée garde la liste
-  await p.click('#editFiche'); await p.waitForTimeout(200); await p.click('#sheet [value=ok]'); await p.waitForTimeout(500);
+  await p.click('#fiBack'); await p.click('#editFiche'); await p.waitForTimeout(200); await p.click('#sheet [value=ok]'); await p.waitForTimeout(500); await p.click('#vFiche [data-fp=creche]');
   if(!/Paul Martin/.test(await p.innerText('#pickups')))throw new Error('liste perdue après « Modifier » la fiche');
   await p.click('[data-pkdel="0"]'); await p.waitForTimeout(400); if(/Marie Dupont/.test(await p.innerText('#pickups')))throw new Error('retrait');
   // côté crèche : fiche du jour d'Eli
