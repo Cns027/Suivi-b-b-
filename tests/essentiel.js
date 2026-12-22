@@ -9,6 +9,7 @@ require(SP+'/tf.js')(async p=>{
   ko(e.nxt!=='10:24'||!/Prochain biberon vers/.test(e.sub)||!/90 ml/.test(e.sub),'prochain biberon');
   ko(e.acts!=='Biberon,Couche'||e.ronds!==4,'boutons'); ko(!e.sync,'« Synchronisé » encore affiché');
   ko(e.n!==4,'4 derniers moments'); ko(e.over>0,'la page déborde');
+  const st=await p.$$eval('#vHome .stat',l=>l.filter(x=>x.offsetParent).map(x=>x.innerText.replace(/\s+/g,' ')).join('|')); console.log('cases', st); ko(st!=='225 ml au biberon|3 biberons|2 pipis|1 caca','les 4 cases');
   // prochain biberon dépassé : le texte change
   await p.clock.setFixedTime(new Date('2026-12-20T11:00:00')); await p.evaluate(()=>window.dispatchEvent(new Event('online'))); await p.waitForTimeout(400);
   const l=await p.innerText('#sinceTxt'); console.log('retard', l.replace(/\n/g,' ')); ko(!/Biberon prévu vers/.test(l),'biberon en retard');

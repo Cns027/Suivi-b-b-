@@ -962,12 +962,7 @@ body:has(#scrAdmin:not([hidden])){overflow:hidden;padding-bottom:0}
 #sync[hidden]{display:none}
 .nxt{display:block;font:700 40px/1.05 "Baloo 2",sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);margin:2px 0}
 #vHome .status .sub:has(.nxt){opacity:1}#sinceTxt span{display:block;line-height:1.35}
-body:not(.kid) #vHome .stats{display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
-body:not(.kid) #vHome .stat{background:none;padding:0;display:flex;align-items:baseline;gap:5px}
-body:not(.kid) #vHome .stat small{font-size:15px;opacity:1}
-body:not(.kid) #vHome.hasap .stat:first-child{display:none}
-body:not(.kid) #vHome.hasap .stats{justify-content:flex-start;column-gap:22px}
-#vHome .appert{background:none;padding:0;margin:8px 0 0}
+#vHome .appert{background:none;padding:0;margin:10px 0 0}
 #babyActs{grid-template-columns:1fr 1fr;padding:16px 0 14px}#babyActs.trio{grid-template-columns:repeat(3,minmax(0,1fr))}
 #babyActs .act{min-height:96px}#babyActs .act svg{width:38px;height:38px}
 #babyMinis{display:flex;justify-content:space-between;gap:4px;margin:0 0 10px}

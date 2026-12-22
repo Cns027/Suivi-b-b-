@@ -580,7 +580,7 @@ function render() {
   }
   if (!big) $('#kidLine').hidden = true;
   const ap = big || feeding() !== 'bib' ? null : appert();
-  $('#appert').hidden = !ap; $('#vHome').classList.toggle('hasap', !!ap);
+  $('#appert').hidden = !ap;
   if (ap) {
     const pc = Math.round(drunk / ap.ml * 100);
     $('#apVal').textContent = drunk + ' / ' + ap.ml + ' ml (' + pc + ' %)';
