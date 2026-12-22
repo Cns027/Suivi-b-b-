@@ -416,7 +416,8 @@ function saveSettings() {
   saving = saving.then(async () => { const { error } = await sb.from('babies').update({ name, settings: b ? b.settings : v }).eq('id', bid); if (error) toast('Réglages non enregistrés') });
   render();
 }
-const setSync = t => { $('#sync').textContent = t };
+// Tout va bien : rien à afficher. Le texte n'apparaît que pendant la connexion ou en cas d'erreur.
+const setSync = t => { $('#sync').textContent = t; $('#sync').hidden = t.startsWith('Synchronisé') };
 
 /* ---------- affichage ---------- */
 function lastOf(type) { const all = [...evs(key(dayDate(-1))), ...evs(key(dayDate(0)))].filter(e => e.type === type); return all[all.length - 1] }
@@ -466,7 +467,7 @@ function setRing(v) {
   const live = typeof v !== 'number', f = live ? .22 : Math.min(1, Math.max(.03, v));
   r.classList.toggle('live', live); r.classList.toggle('slp', v === 'slp'); r.classList.toggle('late', !live && v >= 1);
   $('#ringP').style.strokeDasharray = (f * C).toFixed(1) + ' ' + C;
-  $('#since').classList.toggle('long', $('#since').textContent.length > 6);
+  $('#since').classList.toggle('long', /\d\d min|.{7}/.test($('#since').textContent));
 }
 function dur(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + pad(m % 60) }
 const dayLabel = o => o === 0 ? 'Aujourd\'hui' : o === -1 ? 'Hier' : dayDate(o).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -501,7 +502,7 @@ function logItem2(e) {
   if (e.type === 'rep' && e.kind === 'collation') e = { ...e, type: 'col', kind: null };
   const d = e.type === 'col' ? [e.qty ? QTY[e.qty] : '', e.name ? esc(e.name) : ''].filter(Boolean).join(' · ').replace(/^$/, 'notée')
     : e.type === 'rep' ? esc(MEAL[e.kind] || 'Repas') + (e.qty ? ' · ' + QTY[e.qty].toLowerCase() : '') + (e.name ? ' · ' + esc(e.name) : '')
-    : e.type === 'slp' ? (SLP[e.kind] ? esc(SLP[e.kind]) + ' · ' : '') + (e.t_end ? 'jusqu\'à ' + hm(e.t_end) + ' (' + dur(e.t_end - e.t) + ')' : 'en cours')
+    : e.type === 'slp' ? (SLP[e.kind] ? esc(SLP[e.kind]) + ' · ' : '') + (e.t_end ? 'jusqu\'à ' + hm(e.t_end) + ' (' + dur(e.t_end - e.t).replace(/ /g, '\u00a0') + ')' : 'en cours')
     : e.type === 'sei' ? esc(SIDE_TXT[e.kind] || 'sein') + ' · ' + (e.t_end ? durM(Math.round((e.t_end - e.t) / 60000)) : 'en cours')
     : e.type === 'eau' ? esc(e.ml) + ' ml'
     : e.type === 'bai' ? 'donné'
@@ -524,7 +525,16 @@ function render() {
   const fd = feeding(), lb = lastFeed(), iv = +S.settings.interval, ns = nextSide(), nu = nursing();
   const word = fd === 'sein' ? 'tétée' : fd === 'mixte' ? 'repas' : 'biberon';
   if (nu) { $('#since').textContent = dur(Date.now() - nu.t); $('#sinceTxt').textContent = 'de tétée en cours (' + (SIDE_TXT[nu.kind] || 'sein') + ', depuis ' + hm(nu.t) + ')' }
-  else if (lb) { $('#since').textContent = dur(Date.now() - lb.t); $('#sinceTxt').textContent = 'depuis ' + (lb.type === 'sei' ? 'la dernière ' : 'le dernier ') + feedTxt(lb) + (iv ? ' · ' + (fd === 'sein' ? 'prochaine' : 'prochain') + ' vers ' + hm(lb.t + iv * 3600000) : '') + (fd !== 'bib' && ns ? ' · prochain sein : ' + SIDE[ns].toLowerCase() : '') }
+  else if (lb) {
+    $('#since').textContent = dur(Date.now() - lb.t);
+    const f = fd !== 'bib' && ns ? 'Prochain sein : ' + SIDE[ns].toLowerCase() : '';
+    if (iv && !big) {
+      // L'heure du prochain repas en grand : c'est ce qu'on vient chercher ici.
+      const at = lb.t + iv * 3600000, late = Date.now() > at, fem = fd === 'sein';
+      const last = lb.type === 'sei' ? (SIDE_TXT[lb.kind] || 'sein') + (lb.t_end ? ', ' + durM(Math.round((lb.t_end - lb.t) / 60000)) : '') : lb.ml + ' ml';
+      $('#sinceTxt').innerHTML = `<span>${late ? (fem ? 'Tétée prévue' : word[0].toUpperCase() + word.slice(1) + ' prévu') : (fem ? 'Prochaine ' : 'Prochain ') + word} vers</span><b class="nxt">${hm(at)}</b><span>${fem ? 'Dernière' : 'Dernier'} : ${esc(last)} à\u00a0${hm(lb.t)}</span>${f ? `<span>${esc(f)}</span>` : ''}`;
+    } else $('#sinceTxt').textContent = 'depuis ' + (lb.type === 'sei' ? 'la dernière ' : 'le dernier ') + feedTxt(lb) + (f ? ' · ' + f.toLowerCase() : '');
+  }
   else { $('#since').textContent = '—'; $('#sinceTxt').textContent = fd === 'sein' ? 'Aucune tétée notée pour l\'instant' : fd === 'mixte' ? 'Aucune tétée ni biberon noté pour l\'instant' : 'Aucun biberon noté pour l\'instant' }
   setRing(nu ? 'live' : lb && iv ? (Date.now() - lb.t) / (iv * 36e5) : null);
   renderHeadNubi();
@@ -534,12 +544,15 @@ function render() {
     : [[drunk + ' ml', 'au biberon'], [tb.length, 'biberon' + (tb.length > 1 ? 's' : '')], [pp, 'pipis'], [cc, 'cacas']];
   st0.forEach(r => { if (r[1] === 'pipis' || r[1] === 'cacas') r[1] = r[0] > 1 ? r[1] : r[1].slice(0, -1) });
   [['sMl', 'lMl'], ['sBib', 'lBib'], ['sPipi', 'lPipi'], ['sCaca', 'lCaca']].forEach(([v, l], i) => { $('#' + v).textContent = st0[i][0]; $('#' + l).textContent = st0[i][1] });
-  const A = ([k, l]) => `<button class="act a-${k}" data-open="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`, M = ([k, l]) => `<button class="mini a-${k}" data-open="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`;
-  const lay = fd === 'sein' ? [[['sei', 'Tétée'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']], [['bai', 'Bain'], ['med', 'Médicament'], ['tir', 'Tire-lait']]]
-    : fd === 'mixte' ? [[['sei', 'Tétée'], ['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine']], [['bai', 'Bain'], ['tmp', 'Température'], ['med', 'Médicament'], ['tir', 'Tire-lait']]]
-    : [[['bib', 'Biberon'], ['cou', 'Couche'], ['vit', 'Vitamine'], ['tmp', 'Température']], [['bai', 'Bain'], ['med', 'Médicament'], ...(showTir() ? [['tir', 'Tire-lait']] : [])]];
-  const la = lay[0].map(A).join('') + '|' + lay[1].map(M).join('');
-  if ($('#babyActs').dataset.lay !== la) { $('#babyActs').dataset.lay = la; $('#babyActs').innerHTML = lay[0].map(A).join(''); $('#babyMinis').innerHTML = lay[1].map(M).join(''); $('#babyMinis').classList.toggle('one', lay[1].length === 1); $('#babyMinis').classList.toggle('three', lay[1].length === 3 || lay[1].length > 4) }
+  const A = ([k, l]) => `<button class="act a-${k}" data-open="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`, M = ([k, l]) => `<button class="mini a-${k}" data-open="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`,
+    R = ([k, l]) => `<button class="mini a-${k}" data-open="${k}"><span class="rond" style="background:${COL[k]}"><svg><use href="#i-${k}"/></svg></span>${l}</button>`;
+  // Nourrisson : ce qu'on note dix fois par jour en grand, le reste en petits ronds.
+  const few = [['vit', 'Vitamine'], ['bai', 'Bain'], ['tmp', 'Température'], ['med', 'Médicament']];
+  const lay = fd === 'sein' ? [[['sei', 'Tétée'], ['cou', 'Couche']], [...few, ['tir', 'Tire-lait']]]
+    : fd === 'mixte' ? [[['sei', 'Tétée'], ['bib', 'Biberon'], ['cou', 'Couche']], [...few, ['tir', 'Tire-lait']]]
+    : [[['bib', 'Biberon'], ['cou', 'Couche']], [...few, ...(showTir() ? [['tir', 'Tire-lait']] : [])]];
+  const la = lay[0].map(A).join('') + '|' + lay[1].map(R).join('');
+  if ($('#babyActs').dataset.lay !== la) { $('#babyActs').dataset.lay = la; $('#babyActs').innerHTML = lay[0].map(A).join(''); $('#babyMinis').innerHTML = lay[1].map(R).join(''); $('#babyActs').classList.toggle('trio', lay[0].length === 3); $('#babyMinis').classList.toggle('five', lay[1].length > 4) }
   // Les 4 premiers boutons choisis en grand, les suivants en petit, puis « Plus » s'il reste des activités cachées.
   const ks = kidShown(), kb = ks.slice(0, 4), kl = [...ks.slice(4), ...(kidMore().length ? [['more', 'Plus']] : [])], kla = kb.map(([k]) => k).join() + '|' + kl.map(([k]) => k).join();
   if ($('#kidMinis').dataset.lay !== kla) {
@@ -567,7 +580,7 @@ function render() {
   }
   if (!big) $('#kidLine').hidden = true;
   const ap = big || feeding() !== 'bib' ? null : appert();
-  $('#appert').hidden = !ap;
+  $('#appert').hidden = !ap; $('#vHome').classList.toggle('hasap', !!ap);
   if (ap) {
     const pc = Math.round(drunk / ap.ml * 100);
     $('#apVal').textContent = drunk + ' / ' + ap.ml + ' ml (' + pc + ' %)';
@@ -577,7 +590,7 @@ function render() {
   const lt = lastOf('tmp'), te = $('#temp');
   if (lt) { te.hidden = false; const hot = +lt.c >= FEVER; te.className = 'temp' + (hot ? ' hot' : ''); te.textContent = (hot ? 'Fièvre : ' : 'Dernière température : ') + fmtT(lt.c) + ' à ' + hm(lt.t) + (hot ? ' — ' + FEVER_MSG : '') }
   else te.hidden = true;
-  $('#homeLog').innerHTML = today.length ? today.slice().reverse().map(logItem).join('') : '<li class="empty nb" style="display:flex">' + NUBI() + '<span>Rien de noté aujourd\'hui. Utilisez les boutons ci-dessus.</span></li>';
+  $('#homeLog').innerHTML = today.length ? today.slice(-4).reverse().map(logItem).join('') : '<li class="empty nb" style="display:flex">' + NUBI() + '<span>Rien de noté aujourd\'hui. Utilisez les boutons ci-dessus.</span></li>';
   // Journal du jour choisi
   const list = evs(key(dayDate(S.offset)));
   $('#day').textContent = dayLabel(S.offset);
@@ -767,6 +780,10 @@ function checkAlerts() {
   const bk = +localStorage.getItem('backupAt') || 0;
   if (!bk) localStorage.setItem('backupAt', String(Date.now()));
   else if (Date.now() - bk > 30 * 864e5) out.push(`<div class="alert stack"><span>Pensez à garder une copie de vos données sur votre téléphone : rien n'est sauvegardé automatiquement.</span><span class="abtn"><button class="ghost" data-backlater>Plus tard</button><button data-backup>Télécharger</button></span></div>`);
+  // Le plus grave d'abord (selles pâles), puis une seule carte « À faire ».
+  out.sort((a, b) => b.includes('alert hot') - a.includes('alert hot'));
+  $('#afaire').hidden = !out.length;
+  $('#afaireT').textContent = out.some(x => !/alert (breathe|medal)/.test(x)) ? 'À faire' : 'En ce moment';
   $('#alerts').innerHTML = out.join('');
 }
 
@@ -989,7 +1006,9 @@ function ageText(p) {
   return m + ' mois' + (d ? ' et ' + d + ' jour' + (d > 1 ? 's' : '') : '');
 }
 // Âge en temps réel pour le bandeau (avec les heures, si l'heure de naissance est connue).
-function liveAge(p) {
+// Espaces insécables : un nombre ne se sépare jamais de son unité (« 17 h » reste ensemble).
+const liveAge = p => liveAge0(p).replace(/(\d) /g, '$1\u00a0').replace(/ et /g, ' et\u00a0');
+function liveAge0(p) {
   if (!p.birthDate || !p.birthTime) return ageText(p);
   const b = new Date(p.birthDate + 'T' + p.birthTime), now = new Date(), ms = now - b;
   if (ms < 0) return '';

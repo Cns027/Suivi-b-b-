@@ -956,3 +956,37 @@ body:has(#scrAdmin:not([hidden])){overflow:hidden;padding-bottom:0}
 .msage{display:inline-block;font-weight:700;font-size:12px;background:var(--deep);color:var(--onDeep);border-radius:99px;padding:1px 9px;margin-right:6px}
 .msq{display:block;margin-top:8px;font-style:italic;font-size:14.5px;color:var(--soft);border-left:3px solid var(--line);padding-left:10px;overflow-wrap:anywhere}
 #vMs main{padding-bottom:110px}
+/* Accueil, l'essentiel d'abord : prochain repas en grand, deux gros boutons, le reste en ronds, « À faire » groupé */
+#vHome .age{font-size:15px;text-wrap:balance}
+#vHome .hnubi{width:80px;align-self:center;margin-top:0}
+#sync[hidden]{display:none}
+.nxt{display:block;font:700 40px/1.05 "Baloo 2",sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);margin:2px 0}
+#vHome .status .sub:has(.nxt){opacity:1}#sinceTxt span{display:block;line-height:1.35}
+body:not(.kid) #vHome .stats{display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+body:not(.kid) #vHome .stat{background:none;padding:0;display:flex;align-items:baseline;gap:5px}
+body:not(.kid) #vHome .stat small{font-size:15px;opacity:1}
+body:not(.kid) #vHome.hasap .stat:first-child{display:none}
+body:not(.kid) #vHome.hasap .stats{justify-content:flex-start;column-gap:22px}
+#vHome .appert{background:none;padding:0;margin:8px 0 0}
+#babyActs{grid-template-columns:1fr 1fr;padding:16px 0 14px}#babyActs.trio{grid-template-columns:repeat(3,minmax(0,1fr))}
+#babyActs .act{min-height:96px}#babyActs .act svg{width:38px;height:38px}
+#babyMinis{display:flex;justify-content:space-between;gap:4px;margin:0 0 10px}
+#babyMinis .mini{flex:1 1 auto;width:auto;flex-direction:column;gap:5px;min-width:56px;padding:2px 0 4px;background:none;box-shadow:none;font-size:14px;font-weight:600;line-height:1.2}
+#babyMinis.five .mini{font-size:13px;min-width:52px}
+.rond{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;flex:none}
+.rond svg{width:27px;height:27px}
+:root[data-theme=dark] .rond>svg{color:#3a3b2f;background:#efe8da;border-radius:50%;padding:5px;box-sizing:content-box}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .rond>svg{color:#3a3b2f;background:#efe8da;border-radius:50%;padding:5px;box-sizing:content-box}}
+@media (max-width:359px){#babyMinis .mini{font-size:13px}#babyMinis.five{flex-wrap:wrap}#babyMinis.five .mini{flex:1 1 30%}.nxt{font-size:34px}}
+.afaire{padding:4px 0 12px}.afaire[hidden]{display:none}.afaire h2,.h2l h2{margin:0 0 8px}
+#vHome .alerts{gap:0;margin:0;border-radius:16px;overflow:hidden;background:var(--sun)}
+#vHome .alert{border-radius:0;padding:7px 7px 7px 14px;min-height:54px}
+#vHome .alert+.alert{border-top:1px solid light-dark(rgba(58,59,47,.13),rgba(255,255,255,.1))}
+.h2l{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.h2l .link{min-height:44px;margin:-10px 0;font-weight:700}
+#homeLog .del{display:none}#homeLog .d{font-size:15px}#homeLog li{grid-template-columns:50px 34px minmax(0,1fr);gap:8px;background:var(--bg)}#homeLog li:last-child{border-bottom:0}
+#log li{background:var(--bg)}
+#vHome .alert button,#vHome .alert .abtn{flex:none}
+/* Sur l'accueil, les nuages du fond s'effacent un peu derrière les textes */
+body:has(#vHome:not([hidden])) #sky{opacity:.4}
+#vHome .alert.breathe{animation:none}
