@@ -2367,7 +2367,7 @@ function renderCSet() {
   <ul class="mems">${mem.map(m => `<li><span class="ini">${esc(m.initial || '?')}</span><div><b>${esc(m.initial || 'Sans initiale')}${m.user_id === me ? ' <small>(vous)</small>' : ''}</b><small>a rejoint le ${esc(shortD(m.joined_at))}</small></div></li>`).join('')}</ul>
   <div class="split" style="margin:0"><button class="btn ghost" data-joinfam>+ Rejoindre une famille</button><button class="btn ghost" data-newfam>+ Créer une famille</button></div>
   <p class="cnote">Version d'essai : le menu de la semaine et les repas enfant par enfant. Les transmissions vers les parents viendront ensuite.</p>
-  <div class="row" style="margin:0">${S.babies.length ? '<button class="btn ghost" data-cback>Retour à mes bébés</button>' : ''}<button class="btn ghost" data-tuto-open="creche">Revoir le tutoriel</button>${S.admin ? '<button class="btn ghost" data-admin-open>Administration</button>' : ''}<button class="btn ghost quit" data-leavefam="${f.id}">Quitter l'espace crèche</button><button class="btn ghost" data-logout>Se déconnecter</button></div>`;
+  <div class="row" style="margin:0">${S.babies.length ? '<button class="btn ghost" data-cback>Retour à mes enfants</button>' : ''}<button class="btn ghost" data-tuto-open="creche">Revoir le tutoriel</button>${S.admin ? '<button class="btn ghost" data-admin-open>Administration</button>' : ''}<button class="btn ghost quit" data-leavefam="${f.id}">Quitter l'espace crèche</button><button class="btn ghost" data-logout>Se déconnecter</button></div>`;
 }
 /* ---------- crèche : journée et transmissions aux parents ---------- */
 // Le personnel note sieste, changes, température, médicaments, humeur et un mot ; à l'envoi, la journée est copiée
