@@ -167,7 +167,6 @@
    <div id="growthCharts"></div>
   </section>
   <section id="subWeek" hidden>
-   <div class="wkhead end"><button class="btn ghost" id="copyWeek">Copier le résumé</button></div>
    <p class="note" style="margin-top:4px">Sur les 6 jours complets ; aujourd'hui est en cours.</p>
    <div class="avg" id="wkAvg"></div>
    <div id="wkCharts"></div>
@@ -276,8 +275,6 @@
    <p class="note">« Enfant de 1 à 3 ans » affiche des boutons adaptés (Repas, Sommeil, Pot, Couche…) et masque le repère d'Appert. En automatique, ce mode s'active à 1 an.</p>
   </div>
   <div class="big-only"><h2 class="sh">Boutons de l'accueil</h2><div class="sbox"><div class="chips flex" id="kidBtns" role="group" aria-label="Boutons affichés sur l'accueil"></div><p class="note">Touchez pour afficher ou masquer. Les boutons masqués restent dans « Plus ».</p></div></div>
-  <h2 class="sh" id="palHead">Couleur</h2>
-  <div class="sbox"><div class="pals" id="pals" role="group" aria-labelledby="palHead"></div><p class="note">L'app prend cette couleur quand cet enfant est affiché, sur les téléphones de toute la famille.</p></div>
   <h2 class="sh" id="babiesHead">Bébés</h2>
   <div class="sbox"><div id="babyList"></div><button class="btn ghost" id="addBaby">+ Ajouter un bébé</button></div>
  </section>
@@ -308,14 +305,11 @@
    <div class="split"><button class="btn ghost" id="joinOther">+ Rejoindre avec un code</button><button class="btn ghost" id="createOther">+ Créer une famille</button></div>
    <p class="note">Grands-parents, nounou, famille recomposée : un même compte peut suivre plusieurs familles. Chaque famille a son code et ses membres.</p>
   </div>
-  <h2 class="sh">Crèche</h2>
-  <div class="sbox"><button class="btn ghost" id="createCreche">+ Créer un espace crèche (essai)</button>
-   <p class="note">Pour le personnel d'une crèche. Pour relier votre enfant à sa crèche, utilisez le code reçu, dans sa Fiche.</p></div>
  </section>
 
  <section class="spage" data-sp="apparence" hidden>
-  <h2 class="sh" id="palHead2">Couleur</h2>
-  <div class="sbox"><div class="pals" id="pals2" role="group" aria-labelledby="palHead2"></div><p class="note" id="palNote2"></p></div>
+  <h2 class="sh" id="palHead">Couleur</h2>
+  <div class="sbox"><div class="pals" id="pals" role="group" aria-labelledby="palHead"></div><p class="note" id="palNote"></p></div>
   <h2 class="sh">Clair ou sombre</h2>
   <div class="sbox"><div class="chips" id="modes" role="group" aria-label="Clair ou sombre"><button class="chip" data-mode="auto">Auto</button><button class="chip" data-mode="light">Clair</button><button class="chip" data-mode="dark">Sombre</button></div>
   <p class="note">« Auto » suit le réglage du téléphone.</p>
@@ -333,6 +327,7 @@
   <div class="sbox"><p class="note">Si vous êtes la dernière personne de la famille, toutes les données de la famille sont effacées.</p>
    <button class="btn danger" id="delAccount">Supprimer mon compte</button></div>
   <p class="note"><a href="confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a> · <a href="conditions.html" target="_blank" rel="noopener">Conditions d'utilisation</a></p>
+  <p class="note">Vous travaillez dans une crèche ? <button type="button" class="linkbtn" id="createCreche">Créer un espace crèche (essai)</button></p>
  </section>
  </main>
 </div>

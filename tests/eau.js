@@ -12,5 +12,4 @@ require(SP+'/tf.js')(async p=>{
   console.log('dstats', await p.evaluate(()=>document.querySelector('#dStats').innerText.replace(/\n/g,' | ')), '| filters', await p.evaluate(()=>[...document.querySelectorAll('#filters button')].map(b=>b.textContent).join(',')));
   await p.click('.tabbar [data-tab=charts]'); await p.click('[data-sub=week]'); await p.waitForTimeout(400);
   console.log('week', await p.evaluate(()=>[...document.querySelectorAll('#wkCharts h3')].map(h=>h.textContent).join(',')));
-  console.log('txt', await p.evaluate(()=>weekText().split('\n').pop()));
 });

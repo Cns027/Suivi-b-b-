@@ -947,7 +947,7 @@ function renderWeek() {
     ...(full.some(d => d.eau) ? [[Math.round(avg(d => d.eau)) + ' ml', 'd\'eau par jour']] : []),
   ].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('') : n ? [
     ...(feeding() !== 'bib' ? [[avg(d => d.sei).toFixed(1).replace('.', ','), 'tétées par jour'], [durM(Math.round(avg(d => d.seim))), 'au sein par jour']] : []),
-    ...(feeding() !== 'sein' ? [[Math.round(a.ml) + ' ml', 'bus par jour'], [a.nb.toFixed(1).replace('.', ','), 'biberons par jour']] : []),
+    ...(feeding() !== 'sein' ? [[Math.round(a.ml) + ' ml', 'au biberon par jour'], [a.nb.toFixed(1).replace('.', ','), 'biberons par jour']] : []),
     [a.cou.toFixed(1).replace('.', ','), 'couches par jour'],
   ].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('') : '';
   if (!days.some(d => d.any)) { $('#wkCharts').innerHTML = '<div class="empty nb" style="margin-top:14px">' + NUBI() + '<span>Pas encore de données sur ces 7 jours.</span></div>'; return }
@@ -967,27 +967,13 @@ function renderWeek() {
   }
   $('#wkCharts').innerHTML =
     (feeding() !== 'bib' ? bars('Tétées par jour', days, d => d.sei, d => d.sei ? `${d.sei} <small>· ${durM(d.seim)}</small>` : '—') : '') +
-    (feeding() === 'sein' && !days.some(d => d.ml) ? '' : bars('Lait bu par jour', days, d => d.ml, d => d.ml ? `${d.ml} ml <small>· ${d.nb} bib.</small>` : '—', false, feeding() === 'bib' && appert() && appert().ml, feeding() === 'bib' && appert() ? `Trait vertical : repère d'Appert, environ ${appert().ml} ml par jour pour ${esc(num(appert().w, 0))} g.${S.profile.birthDate && Date.now() - birthT() < 14 * 864e5 ? ' Les 2 premières semaines, les quantités augmentent progressivement : ce n\'est pas encore un objectif.' : ''}` : '')) +
+    (feeding() === 'sein' && !days.some(d => d.ml) ? '' : bars('Lait bu par jour', days, d => d.ml, d => d.ml ? `${d.ml} ml <small>· ${d.nb} bib.</small>` : '—', false, feeding() === 'bib' && appert() && appert().ml, feeding() === 'bib' && appert() ? `Trait gris : repère d'Appert, environ ${appert().ml} ml par jour pour ${esc(num(appert().w, 0))} g.${S.profile.birthDate && Date.now() - birthT() < 14 * 864e5 ? ' Les 2 premières semaines, les quantités augmentent progressivement : ce n\'est pas encore un objectif.' : ''}` : '')) +
     (days.some(d => d.tir) ? bars('Lait tiré par jour', days, d => d.tir, d => d.tir ? d.tir + ' ml' : '—') : '') +
     bars('Couches par jour', days, d => d.pipi + d.caca, d => d.pipi + d.caca ? `${d.pipi} pipi${d.pipi > 1 ? 's' : ''} · ${d.caca} caca${d.caca > 1 ? 's' : ''}` : '—', true) +
     `<div class="chart"><h3>Température</h3>${temps.length ? `<ul class="temps">${temps.map(d => `<li><span>${esc(d.lab)}</span><span class="${d.tmax >= FEVER ? 'hot' : ''}">${d.tn > 1 ? fmtT(d.tmin) + ' – ' : ''}${fmtT(d.tmax)}${d.tmax >= FEVER ? ' · fièvre' : ''} <small>(${d.tn} relevé${d.tn > 1 ? 's' : ''})</small></span></li>`).join('')}</ul>` : '<p class="note">Aucune température notée cette semaine.</p>'}</div>`;
 }
-function weekText() {
-  const days = weekDays(), name = S.settings.name || 'bébé';
-  const lines = [`Résumé des 7 derniers jours — ${name}`, ''];
-  for (const d of days) {
-    if (!d.any) { lines.push(`${d.lab} : rien de noté`); continue }
-    const p = isBig() ? [`${d.rep} repas`, ...(d.col ? [`${d.col} collation${d.col > 1 ? 's' : ''}`] : []), ...(d.eau ? [`${d.eau} ml d'eau`] : []), `sieste ${d.sieste ? durM(d.sieste) : 'aucune'}`, ...(d.nuit ? [`nuit ${durM(d.nuit)}`] : []), `${d.pot} au pot${d.acc ? `, ${d.acc} accident${d.acc > 1 ? 's' : ''}` : ''}`, ...(d.ml ? [`${d.ml} ml de lait`] : [])]
-      : [...(feeding() !== 'bib' ? [`${d.sei} tétée${d.sei > 1 ? 's' : ''} (${durM(d.seim)} au sein)`] : []), ...(feeding() !== 'sein' || d.ml ? [`${d.ml} ml en ${d.nb} biberon${d.nb > 1 ? 's' : ''}`] : []), `${d.pipi} pipi${d.pipi > 1 ? 's' : ''}, ${d.caca} caca${d.caca > 1 ? 's' : ''}`];
-    if (d.tir) p.push(`${d.tir} ml tirés`);
-    if (d.tn) p.push(`température ${d.tn > 1 ? fmtT(d.tmin) + ' à ' : ''}${fmtT(d.tmax)}`);
-    lines.push(`${d.lab}${d.today ? ' (en cours)' : ''} : ${p.join(' · ')}`);
-  }
-  return lines.join('\n');
-}
 $('#apInfo').onclick = e => { e.stopPropagation(); const b = $('#apSub'); b.hidden = !b.hidden; $('#apInfo').setAttribute('aria-expanded', !b.hidden) };
 document.addEventListener('click', e => { if (!e.target.closest('#apSub') && !$('#apSub').hidden) { $('#apSub').hidden = true; $('#apInfo').setAttribute('aria-expanded', false) } });
-$('#copyWeek').onclick = async () => { try { await navigator.clipboard.writeText(weekText()); toast('Résumé copié : collez-le dans un message ou une note.') } catch { toast('Copie impossible sur cet appareil') } };
 
 /* ---------- rendez-vous ---------- */
 const KINDS = { pediatre: 'Pédiatre', osteo: 'Ostéo', one: 'ONE', vaccin: 'Vaccin', autre: 'Autre' };
@@ -1006,9 +992,8 @@ function relDay(t) {
 const longDate = t => new Date(t).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' });
 function rdvItem(r) {
   const d = new Date(r.at), past = r.at < Date.now() - 3600e3;
-  return `<li class="${past ? 'past' : ''}"><div class="when"><b>${d.getDate()} ${d.toLocaleDateString('fr-BE', { month: 'short' })}</b><small>${hm(r.at)}</small></div>
-  <div class="what" data-rdv="${esc(r.id)}"><b><span class="kind">${KINDS[r.kind]}</span>${esc(r.title || '')}</b><span>${esc(d.toLocaleDateString('fr-BE', { weekday: 'long' }))}${r.place ? ' · ' + esc(r.place) : ''}${r.note ? ' · ' + esc(r.note) : ''}</span></div>
-  <button class="del" data-rdel2="${esc(r.id)}" aria-label="Supprimer le rendez-vous">×</button></li>`;
+  return `<li class="${past ? 'past' : ''}"><button class="rl" data-rdv="${esc(r.id)}" aria-haspopup="dialog"><span class="when"><b>${d.getDate()} ${d.toLocaleDateString('fr-BE', { month: 'short' })}</b><small>${hm(r.at)}</small></span>
+  <span class="what"><b><span class="kind">${KINDS[r.kind]}</span>${esc(r.title || '')}</b><span>${esc(d.toLocaleDateString('fr-BE', { weekday: 'long' }))}${r.place ? ' · ' + esc(r.place) : ''}${r.note ? ' · ' + esc(r.note) : ''}</span></span><i aria-hidden="true">›</i></button></li>`;
 }
 function renderRdv() {
   const nx = S.rdv.find(r => r.at > Date.now() - 1800e3);
@@ -1048,7 +1033,7 @@ function openRdv(r, dayK) {
   <div class="split"><label class="f">Date<input type="date" name="date" value="${dv}" required></label><label class="f">Heure<input type="time" name="time" value="${d ? hm(d) : '10:00'}" required></label></div>
   <label class="f">Lieu (facultatif)<input name="place" maxlength="200" value="${esc(r ? r.place || '' : '')}" placeholder="Ex. cabinet, consultation ONE"></label>
   <label class="f">Note (facultatif)<input name="note" maxlength="500" value="${esc(r ? r.note || '' : '')}" placeholder="Ex. apporter le carnet de santé"></label>
-  <div class="foot">${r ? '<button class="btn ghost" value="del" formnovalidate style="margin-right:auto">Supprimer</button>' : ''}<button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
+  <div class="evfoot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button>${r ? '<button class="btn ghost danger-t" value="del" formnovalidate>Supprimer</button>' : ''}</div>`;
   sheet.onclick = e => { const b = e.target.closest('[data-kd]'); if (!b) return; kind = b.dataset.kd; sheet.querySelectorAll('[data-kd]').forEach(x => x.setAttribute('aria-pressed', x === b)) };
   sheet.dataset.kind = 'rdv'; sheet.get = () => ({ kind, id: r && r.id });
   showDlg();
@@ -1077,7 +1062,6 @@ $('#calNext').onclick = () => { S.cal.setMonth(S.cal.getMonth() + 1); S.calSel =
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-cal]'); if (c) { S.calSel = S.calSel === c.dataset.cal ? null : c.dataset.cal; renderRdv(); return }
   const w = e.target.closest('[data-rdv]'); if (w) { openRdv(S.rdv.find(x => x.id === w.dataset.rdv)); return }
-  const dd = e.target.closest('[data-rdel2]'); if (dd) delRdv(dd.dataset.rdel2);
 });
 
 /* ---------- questions pour le pédiatre ---------- */
@@ -1952,7 +1936,7 @@ function setTab(t) {
   if (t === 'ms') renderMs();
   if (t === 'rdv') renderRdv();
   if (t === 'charts') { S.animGro = true; renderCharts() }
-  for (const f of document.querySelectorAll('#chrome [data-for]')) f.hidden = f.dataset.for !== t;
+  for (const f of document.querySelectorAll('#chrome [data-for]')) f.hidden = f.dataset.for !== t || f.id === 'addGrowth' && S.sub !== 'gro';
   setFp(''); render(); $("#scrApp").scrollTo(0, 0);
 }
 // Réglages : un menu, puis une page par sujet (le bouton retour ramène au menu).
@@ -1966,7 +1950,7 @@ function setPage(sp) {
 function renderSetMenu() {
   const big = isBig(), fo = FEED_OPTS[big ? 'grand' : 'bebe'].find(([v]) => v === feeding());
   $('#spBebeT').textContent = S.settings.name || 'Bébé';
-  $('#spBebe').textContent = [fo && fo[1], big ? 'Enfant de 1 à 3 ans' : 'Nourrisson', 'couleur ' + palOf(babyRow())[1].toLowerCase()].filter(Boolean).join(' · ');
+  $('#spBebe').textContent = [fo && fo[1], big ? 'Enfant de 1 à 3 ans' : 'Nourrisson'].filter(Boolean).join(' · ');
   const rs = (S.settings.reminders || []).slice().sort((a, b) => a.time.localeCompare(b.time));
   $('#spRappels').textContent = [rs.length ? rs.map(r => r.name + ' ' + r.time).join(', ') : 'Aucun rappel vitamine',
     !big && +S.settings.interval ? 'biberon toutes les ' + String(S.settings.interval).replace('.5', '\u00a0h\u00a030').replace(/^(\d)$/, '$1\u00a0h') : '',
@@ -1975,8 +1959,8 @@ function renderSetMenu() {
   $('#spFamille').textContent = [cur ? famName(cur) : '', n ? n + (n > 1 ? ' membres' : ' membre') : '', S.code ? 'code ' + S.code : ''].filter(Boolean).join(' · ');
   const md = localStorage.getItem('mode') || 'auto';
   $('#spApparence').textContent = { auto: 'Clair ou sombre selon le téléphone', light: 'Clair', dark: 'Sombre' }[md];
-  $('#palHead').textContent = $('#palHead2').textContent = S.settings.name ? 'Couleur ' + deName0() : 'Couleur';
-  $('#palNote2').textContent = 'L\'app prend cette couleur quand cet enfant est affiché, sur les téléphones de toute la famille.' + (S.babies.length > 1 ? ' Pour un autre enfant, touchez d\'abord son prénom en haut de l\'écran.' : '');
+  $('#palHead').textContent = S.settings.name ? 'Couleur ' + deName0() : 'Couleur';
+  $('#palNote').textContent = 'L\'app prend cette couleur quand cet enfant est affiché, sur les téléphones de toute la famille.' + (S.babies.length > 1 ? ' Pour un autre enfant, touchez d\'abord son prénom en haut de l\'écran.' : '');
   $('#spApparence').textContent = palOf(babyRow())[1] + ' · ' + $('#spApparence').textContent.toLowerCase();
   $('#spCompte').textContent = (S.user && S.user.email) || 'Télécharger ou supprimer vos données';
 }
@@ -2008,7 +1992,7 @@ document.addEventListener('click', e => { const b = e.target.closest('#sMenu [da
 }
 function renderCharts() {
   for (const b of document.querySelectorAll('[data-sub]')) b.setAttribute('aria-selected', b.dataset.sub === S.sub);
-  $('#subGro').hidden = S.sub !== 'gro'; $('#subWeek').hidden = S.sub !== 'week';
+  $('#subGro').hidden = S.sub !== 'gro'; $('#subWeek').hidden = S.sub !== 'week'; $('#addGrowth').hidden = S.sub !== 'gro';
   if (S.sub === 'gro') renderGrowth(); else { if (!S.week.length) $('#wkCharts').textContent = 'Chargement…'; loadWeek() }
 }
 $('#prev').onclick = () => { S.offset--; render(); loadEvents() };
@@ -3133,13 +3117,13 @@ function applyLook() {
   if (mode === 'auto') delete d.dataset.theme; else d.dataset.theme = mode;
   const dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.querySelector('meta[name=theme-color]').setAttribute('content', dark ? p[4] : p[2]);
-  $('#pals').innerHTML = $('#pals2').innerHTML = palBtns(pal);
+  $('#pals').innerHTML = palBtns(pal);
   document.querySelectorAll('#modes [data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
   if (S.user && S.profile) renderSetMenu();
 }
 document.addEventListener('click', e => {
   // Seuls les boutons de couleur comptent (la page elle-même porte data-pal quand la couleur n'est pas sauge).
-  const p = e.target.closest('#pals [data-pal], #pals2 [data-pal]'); if (p) { S.settings.pal = p.dataset.pal; saveSettings(); applyLook(); return }
+  const p = e.target.closest('#pals [data-pal]'); if (p) { S.settings.pal = p.dataset.pal; saveSettings(); applyLook(); return }
   const m = e.target.closest('#modes [data-mode]'); if (m) { localStorage.setItem('mode', m.dataset.mode); applyLook() }
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);
@@ -3177,40 +3161,13 @@ S.look = true; applyLook();
     ['viewBox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin'].forEach(n => s.hasAttribute(n) && svg.setAttribute(n, s.getAttribute(n)));
     svg.replaceChildren(...[...s.childNodes].map(n => n.cloneNode(true))); return svg;
   };
-  const MOODS = ['wake', 'peek', 'yawn', 'snore', 'smile', 'snug', 'measure'];
+  const MOODS = ['wake', 'measure'];
   const wake = (svg, how = 'wake') => {
     if (calm.matches || !svg) return; inline(svg); if (!svg.querySelector('.fc, .hg')) return;
     if (!svg.querySelector('.fc')) how = 'measure'; // le thermomètre n'a pas de visage : il prend la température
     svg.classList.remove(...MOODS); clearTimeout(svg._mood); void svg.getBoundingClientRect(); svg.classList.add(how);
     svg._mood = setTimeout(() => svg.classList.remove(how), 2600);
-    // Ronflement : deux petits « z » s'envolent au-dessus de l'icône.
-    const host = how === 'snore' && svg.parentElement;
-    if (host) {
-      const r = svg.getBoundingClientRect(), h = host.getBoundingClientRect();
-      [0, 1].forEach(i => {
-        const z = document.createElement('span'); z.className = 'zz'; z.textContent = 'z';
-        z.style.cssText = `left:${r.right - h.left - 4 + i * 6}px;top:${r.top - h.top - 2 - i * 4}px;font-size:${15 - i * 4}px;animation-delay:${.35 + i * .45}s`;
-        host.append(z); z.addEventListener('animationend', () => z.remove());
-      });
-    }
   };
-  // Toutes les 3 à 6 secondes, un bouton de l'accueil fait une petite chose dans son sommeil :
-  // clin d'œil, bâillement, ronflement, sourire ou câlin, choisi au hasard.
-  const IDLE = ['peek', 'yawn', 'snore', 'smile', 'snug'];
-  let lastMood = '', lastIcon = '';
-  const peek = () => {
-    setTimeout(peek, 3000 + Math.random() * 3000);
-    if (document.hidden || calm.matches || document.querySelector('dialog[open]')) return;
-    const l = [...document.querySelectorAll('#scrApp .view:not([hidden]) .act > svg')].filter(s => {
-      const u = s.querySelector('use'), id = u ? (u.getAttribute('href') || '').slice(1) : '';
-      return s.querySelector('.fc, .hg') || (id && document.getElementById(id)?.querySelector('.fc, .hg'));
-    }).filter(s => { const r = s.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight })
-      .filter(s => kindOf(s.parentElement) !== lastIcon); // jamais deux fois la même icône d'affilée
-    if (!l.length) return;
-    const moods = IDLE.filter(m => m !== lastMood), mood = moods[Math.floor(Math.random() * moods.length)]; lastMood = mood;
-    const s = l[Math.floor(Math.random() * l.length)]; lastIcon = kindOf(s.parentElement); wake(s, mood);
-  };
-  setTimeout(peek, 3000);
   // Le temps depuis le dernier repas défile comme un compteur quand il change (et repart de zéro après un biberon).
   const since = $('#since'); let last = since.textContent;
   new MutationObserver(() => {
