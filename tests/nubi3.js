@@ -10,6 +10,10 @@ const CAS=[
  ['joie',[['bib',700],['cou',800]]]];
 const run=([etat,evs,o={}],i)=>tf(async p=>{
  const m=await p.$eval('#hNubi .nubi',e=>e.getAttribute('class'));if(!m.includes('m-'+etat)||!/ vif/.test(m))bad(`cas ${i} : attendu ${etat}, vu ${m}`);
+ // version douce : hors sommeil, tétée, bain et calme plat, seuls la respiration et le clignement continuent
+ const sf=await p.$eval('#hNubi',e=>e.getAnimations({subtree:true}).filter(a=>a.effect.getTiming().iterations===Infinity).map(a=>a.animationName).filter(n=>!/^(d-souffle|n-cligne)$/.test(n)));
+ if(sf.length&&!/^(dort|boit|bain|joie)$/.test(etat))bad('geste sans fin '+etat+' : '+sf);
+ const vite=await p.$eval('#hNubi',e=>e.getAnimations({subtree:true}).filter(a=>a.effect.getTiming().duration<1000&&a.effect.getTiming().iterations>1).length);if(vite)bad('geste trop rapide '+etat);
  await p.evaluate(()=>{document.querySelector('#toast').hidden=true});
  if(SHOT)await p.screenshot({path:`${SHOT}/h-${i}-${etat}.png`,clip:{x:0,y:0,width:390,height:300}});
  await p.click('#hNubi');if(!/m-rire/.test(await p.$eval('#hNubi .nubi',e=>e.getAttribute('class'))))bad('pas de rire '+etat);

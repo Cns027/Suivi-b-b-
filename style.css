@@ -777,7 +777,7 @@ body:has(#scrAdmin:not([hidden])){overflow:hidden;padding-bottom:0}
 .hnubi{border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;width:96px;flex:none;margin-left:auto;margin-right:4px;align-self:flex-start;margin-top:4px}
 .hnubi .nubi{display:block;width:100%;height:auto}
 @media (prefers-reduced-motion:no-preference){
- .hnubi.hop .nubi{animation:nubihop .9s cubic-bezier(.3,1.5,.5,1) both}
+ .hnubi.hop .nubi{animation:nubihop .6s ease-out both}
 }
 .nubi .cf circle{fill:#f2cdc1}
 .empty.nb{display:flex;align-items:center;gap:14px;text-align:left;line-height:1.4}
@@ -795,8 +795,8 @@ body:has(#scrAdmin:not([hidden])){overflow:hidden;padding-bottom:0}
 .mfirst{margin-top:8px;background:light-dark(rgba(255,255,255,.65),rgba(255,255,255,.06));border-radius:16px;padding:10px 14px;font-size:15px;text-align:left}
 .moment .btn{width:100%;margin-top:14px}
 .moment .mx{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;background:none;color:var(--soft);font-size:22px;border-radius:12px;cursor:pointer}
-@media (prefers-reduced-motion:no-preference){.moment:not([hidden]) .nubi{animation:nubihop 1.1s cubic-bezier(.3,1.5,.5,1) .2s both}}
-@keyframes nubihop{0%{transform:translateY(14px) scale(.9);opacity:0}60%{transform:translateY(-6px)}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:no-preference){.moment:not([hidden]) .nubi{animation:nubihop .6s ease-out .2s both}}
+@keyframes nubihop{0%{transform:translateY(6px);opacity:0}100%{transform:none;opacity:1}}
 /* Bulle de Nubi (confirmation après une note) */
 .toast .tt{display:grid;gap:1px;min-width:0}
 .toast #toastSub{font-weight:600;font-size:14px;opacity:.85}
@@ -805,7 +805,7 @@ body:has(#scrAdmin:not([hidden])){overflow:hidden;padding-bottom:0}
 .toast.nb{background:light-dark(#fffdf8,#2c3328);color:var(--ink);border:1.5px solid var(--line);box-shadow:0 10px 28px rgba(40,45,30,.22);padding:10px 14px 10px 10px;width:min(92vw,420px);border-radius:22px;gap:10px}
 .toast.nb #toastNubi{width:70px;flex:none;display:block;margin:12px 4px 4px 8px}
 .toast.nb #toastNubi .nubi{display:block;width:100%;height:auto}
-@media (prefers-reduced-motion:no-preference){.toast.nb:not([hidden]) #toastNubi .nubi{animation:nubihop .8s cubic-bezier(.3,1.5,.5,1) both}}
+@media (prefers-reduced-motion:no-preference){.toast.nb:not([hidden]) #toastNubi .nubi{animation:nubihop .6s ease-out both}}
 /* Cartes de Nubi : résumé de la nuit, astuce, pas de connexion */
 .nbcard{position:relative;border-radius:24px;margin:4px 0 14px}
 .nbcard[hidden]{display:none}
@@ -823,7 +823,7 @@ body:has(#scrAdmin:not([hidden])){overflow:hidden;padding-bottom:0}
 .offline{background:light-dark(#e6e4dd,#2f322d);padding-right:14px}
 .gate .logo-nubi{width:132px;height:auto;display:block}
 .tuto-nubi{display:grid;place-items:center;padding:10px 0 4px}.tuto-nubi .nubi{width:150px}
-@media (prefers-reduced-motion:no-preference){.gate .logo-nubi,.tuto-nubi .nubi{animation:nubihop 1s cubic-bezier(.3,1.5,.5,1) .15s both}}
+@media (prefers-reduced-motion:no-preference){.gate .logo-nubi,.tuto-nubi .nubi{animation:nubihop .6s ease-out .15s both}}
 
 /* Espace crèche sur ordinateur ou tablette à l'horizontale : menu à gauche, enfants en grille de cartes. */
 @media (min-width:1000px){
@@ -994,7 +994,7 @@ body:has(#scrAdmin:not([hidden])){overflow:hidden;padding-bottom:0}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) :is(.srow.k .sic,.lgrp svg){background:#efe8da;color:#3a3b2f}:root:not([data-theme=light]) .lgrp svg{border-radius:50%;padding:3px}}
 /* Les nuages du fond, un peu plus pâles derrière les textes */
 body:has(#scrApp:not([hidden])) #sky{opacity:.55}body:has(#vHome:not([hidden])) #sky{opacity:.4}
-/* ---------- Nubi animé : un mouvement par besoin (« vif » = grand mouvement) ---------- */
+/* ---------- Nubi animé : un petit geste lent quand le besoin apparaît, puis il se repose (« vif » = avec geste) ---------- */
 .nubi .hd{fill:#fffdf8;stroke:#ddd1ba;stroke-width:1.8}
 .nubi .li{fill:none;stroke:#8f8672;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .nubi .cm{fill:#8f8672}.nubi .gl{fill:#fff}.nubi .ck{fill:#f2cdc1}.nubi .tg{fill:#e59a90}
@@ -1006,114 +1006,63 @@ body:has(#scrApp:not([hidden])) #sky{opacity:.55}body:has(#vHome:not([hidden])) 
 .nubi .bod,.nubi .fa{transform-origin:60px 56px}
 .nubi .pens{transform-origin:18px 14px}
 @media (prefers-reduced-motion:no-preference){
-.nubi .bod{animation:n-souffle 3.6s ease-in-out infinite}
-.nubi .cli{transform-origin:60px 41px;animation:n-cligne 4.4s infinite}
-/* content : flotte, regarde autour, petit bond de temps en temps */
-.vif.m-joie .bod{animation:n-content 6s ease-in-out infinite}
-.vif.m-joie .reg,.vif.m-faim .reg{animation:n-regarde 6s ease-in-out infinite}
-.vif.m-joie .e1{animation:n-e1 6s infinite}.vif.m-joie .e2{animation:n-e2 6s infinite}
-/* dort */
-.vif.m-dort .bod{animation:n-dodo 4s ease-in-out infinite}
-.m-dort .z{opacity:0;animation:n-z 4s ease-out infinite}.m-dort .z:nth-child(2){animation-delay:1.3s}.m-dort .z:nth-child(3){animation-delay:2.6s}
-.vif.m-dort .bul{transform-origin:63px 47px;animation:n-bulle 4s ease-in-out infinite}
-.vif.m-dort .pom{transform-origin:58px 0;animation:n-pom 4s ease-in-out infinite}
-/* fatigué */
-.vif.m-fatigue .bod{animation:n-pique 5s ease-in-out infinite}
-.vif.m-fatigue .yeux{animation:n-paup 5s infinite;transform-origin:60px 42px}
-.vif.m-fatigue .bai{transform-origin:60px 48px;animation:n-baille 5s ease-in-out infinite}
-.vif.m-fatigue .hr{animation:n-frotte 5s ease-in-out infinite}
-/* réveil */
-.vif.m-reveil .bod{animation:n-etire 4s ease-in-out infinite}
-.vif.m-reveil .hl{animation:n-brasg 4s ease-in-out infinite}.vif.m-reveil .hr{animation:n-brasd 4s ease-in-out infinite}
-.vif.m-reveil .ray{animation:n-ray 4s ease-in-out infinite}
-/* petit creux, grande faim */
-.vif.m-faim .hr{animation:n-ventre 1.8s linear infinite}
-.vif.m-faim .lg{animation:n-langue 3s ease-in-out infinite;transform-origin:62px 47px}
-.vif.m-faim .pens,.vif.m-couche .pens,.vif.m-vitamine .pens{animation:n-pense 3s ease-in-out infinite}
-.vif.m-grandefaim .bod{animation:n-saute .75s cubic-bezier(.3,0,.5,1) infinite}
-.vif.m-grandefaim .bo{transform-origin:60px 48px;animation:n-ouvre .75s ease-in-out infinite}
-.vif.m-grandefaim .hl{animation:n-agite .375s ease-in-out infinite alternate}.vif.m-grandefaim .hr{animation:n-agite .375s ease-in-out infinite alternate-reverse}
-.vif.m-grandefaim .pens{animation:n-tremble .5s linear infinite}
-/* boit */
-.vif.m-boit .bod{animation:n-boit 1s ease-in-out infinite}
-.vif.m-boit .ck{transform-box:fill-box;transform-origin:center;animation:n-joues 1s ease-in-out infinite}
-.vif.m-boit .lait{animation:n-lait 8s linear infinite}
-.vif.m-boit .bb{opacity:0;animation:n-bb 1.6s linear infinite}.vif.m-boit .bb+.bb{animation-delay:.8s}
-/* repu */
-.vif.m-repu .bod{animation:n-berce 3.4s ease-in-out infinite}
-.vif.m-repu .rot{transform-origin:60px 46px;animation:n-rot 4.5s ease-out infinite}
-.vif.m-repu .hr{animation:n-tape 1.2s ease-in-out infinite}
-/* couche */
-.vif.m-couche .bod{animation:n-gigote 1.6s ease-in-out infinite}
-.vif.m-couche .od{animation:n-odeur 2s ease-in-out infinite}.vif.m-couche .od+.od{animation-delay:.7s}
-/* fièvre */
-.vif.m-fievre .bod{animation:n-frisson 2.8s ease-in-out infinite}
-.vif.m-fievre .go{animation:n-goutte 2.2s ease-in infinite}.vif.m-fievre .go+.go{animation-delay:1.1s}
-.vif.m-fievre .merc{animation:n-merc 3s ease-in-out infinite;transform-box:fill-box;transform-origin:left}
-/* bain */
-.vif.m-bain .bod{animation:n-bain 2.6s ease-in-out infinite}
-.vif.m-bain .vag{animation:n-vague 2s linear infinite}
-.vif.m-bain .can{animation:n-canard 2.6s ease-in-out infinite;transform-origin:92px 48px}
-.vif.m-bain .bs{opacity:0;animation:n-savon 3.2s ease-out infinite}.vif.m-bain .bs:nth-child(2){animation-delay:.8s}.vif.m-bain .bs:nth-child(3){animation-delay:1.6s}.vif.m-bain .bs:nth-child(4){animation-delay:2.4s}
-/* vitamine : la goutte tombe, il l'avale et se régale */
-.vif.m-vitamine .gt{animation:n-tombe 3.4s ease-in infinite}
-.vif.m-vitamine .ouv{animation:n-e1b 3.4s infinite}.vif.m-vitamine .miam{animation:n-e2b 3.4s infinite}
-.vif.m-vitamine .et{transform-box:fill-box;transform-origin:center;animation:n-etin 3.4s infinite}
-/* pluie */
-.vif.m-pluie .bod{animation:n-souffle 4s ease-in-out infinite}
-.vif.m-pluie .pl{opacity:0;animation:n-pluie 1s linear infinite}.vif.m-pluie .pl:nth-child(2n){animation-delay:.35s}.vif.m-pluie .pl:nth-child(3n){animation-delay:.65s}
-/* chatouille */
-.vif.m-rire .bod{animation:n-rire .42s ease-in-out infinite}
-.vif.m-rire .co{opacity:0;animation:n-coeur 1.8s ease-out infinite}.vif.m-rire .co+.co{animation-delay:.6s}.vif.m-rire .co+.co+.co{animation-delay:1.2s}
-/* fête */
-.vif.m-fete .bod{animation:n-danse 1.2s ease-in-out infinite}
-.vif.m-fete .cf2{opacity:0;animation:n-conf 2.2s ease-in infinite}
-.vif.m-fete .hl{animation:n-agite .6s ease-in-out infinite alternate}.vif.m-fete .hr{animation:n-agite .6s ease-in-out infinite alternate-reverse}
+.nubi .bod{animation:d-souffle 5s ease-in-out infinite}
+.nubi .cli{transform-origin:60px 41px;animation:n-cligne 6s infinite}
+.m-dort .z{opacity:0;animation:d-z 5s ease-out infinite}.m-dort .z+.z{display:none}
+.vif .pens{animation:d-app .9s ease-out both}
+.vif.m-joie .bod{animation:d-flotte 7s ease-in-out infinite}
+.vif.m-joie .reg{animation:d-regarde 11s ease-in-out infinite}
+.vif.m-dort .bul{transform-origin:63px 47px;animation:d-bulle 5s ease-in-out infinite}
+.vif.m-fatigue .bod{animation:d-penche 4.5s ease-in-out 1,d-souffle 5s ease-in-out 4.5s infinite}
+.vif.m-fatigue .bai{transform-origin:60px 48px;animation:d-baille 4.5s ease-in-out both}
+.vif.m-reveil .bod{animation:d-etire 3.8s ease-in-out 1,d-souffle 5s ease-in-out 3.8s infinite}
+.vif.m-reveil .hl{animation:d-brasg 3.8s ease-in-out 1}.vif.m-reveil .hr{animation:d-brasd 3.8s ease-in-out 1}
+.vif.m-faim .hr{animation:d-ventre 3.4s ease-in-out 1}
+.vif.m-grandefaim .bod{animation:d-hop 1.7s ease-in-out 2,d-souffle 5s ease-in-out 3.4s infinite}
+.vif.m-boit .bod{animation:d-boit 2.4s ease-in-out infinite}
+.vif.m-boit .bb{opacity:0}
+.vif.m-repu .bod{animation:d-berce 4s ease-in-out 1,d-souffle 5s ease-in-out 4s infinite}
+.vif.m-repu .rot{transform-origin:60px 46px;animation:d-rot 3.4s .6s ease-out both}
+.vif.m-couche .bod{animation:d-gigote 2.8s ease-in-out 1,d-souffle 5s ease-in-out 2.8s infinite}
+.vif.m-couche .od{animation:d-odeur 3s ease-in-out 2 both}.vif.m-couche .od+.od{animation-delay:.9s}
+.vif.m-fievre .go{animation:d-goutte 3.4s ease-in 1 both}.vif.m-fievre .go+.go{animation-delay:1.4s}
+.vif.m-bain .bod{animation:d-bain 5s ease-in-out infinite}
+.vif.m-bain .vag{animation:n-vague 6s linear infinite}
+.vif.m-bain .can{animation:d-canard 5s ease-in-out infinite;transform-origin:92px 48px}
+.vif.m-vitamine .gt{animation:d-tombe 4.2s ease-in both}
+.vif.m-vitamine .ouv{animation:d-off 4.2s both}.vif.m-vitamine .miam{animation:d-on 4.2s both}
+.vif.m-pluie .pl{opacity:0;animation:d-pluie 2.6s linear infinite}.vif.m-pluie .pl:nth-child(2n){display:none}.vif.m-pluie .pl:nth-child(4n+3){animation-delay:1.3s}
+.vif.m-rire .bod{animation:d-rire 1.1s ease-in-out 2}
+.vif.m-rire .co{opacity:0;animation:d-coeur 2s ease-out both}.vif.m-rire .co+.co{animation-delay:.35s}.vif.m-rire .co+.co+.co{display:none}
+.vif.m-fete .bod{animation:d-berce 3s ease-in-out 2,d-souffle 5s ease-in-out 6s infinite}
+.vif.m-fete .cf2{opacity:0;animation:d-conf 4s ease-in both}
 }
-@keyframes n-souffle{50%{transform:scale(1.025,.965)}}
+.m-fatigue .yeux{transform-origin:60px 42px;transform:scaleY(.55)}.m-fatigue .bai{transform-origin:60px 48px;transform:scale(.45,.3)}
+@keyframes d-souffle{50%{transform:scale(1.018,.975)}}
+@keyframes d-app{from{opacity:0;transform:scale(.7)}}
+@keyframes d-flotte{50%{transform:translateY(-2.5px)}}
+@keyframes d-regarde{0%,30%,62%,100%{transform:none}38%,54%{transform:translate(2.5px,-.5px)}}
+@keyframes d-z{0%{opacity:0;transform:translate(0,5px) scale(.7)}35%{opacity:.85}100%{opacity:0;transform:translate(6px,-12px) scale(1.05)}}
+@keyframes d-bulle{0%,100%{transform:scale(.5)}50%{transform:scale(.95)}}
+@keyframes d-penche{0%,100%{transform:none}45%,70%{transform:scale(.99,1.03)}}
+@keyframes d-baille{0%,18%,88%,100%{transform:scale(.45,.3)}45%,68%{transform:scale(1,1.05)}}
+@keyframes d-etire{0%,100%{transform:none}40%,60%{transform:scale(.97,1.07)}}
+@keyframes d-brasg{0%,100%{transform:none}40%,60%{transform:translate(-5px,-16px)}}@keyframes d-brasd{0%,100%{transform:none}40%,60%{transform:translate(5px,-16px)}}
+@keyframes d-ventre{0%,100%{transform:none}25%,75%{transform:translate(-24px,3px)}40%,60%{transform:translate(-28px,1px)}50%{transform:translate(-22px,5px)}}
+@keyframes d-hop{0%,100%{transform:none}18%{transform:scale(1.02,.97)}50%{transform:translateY(-4px)}82%{transform:scale(1.02,.98)}}
+@keyframes d-boit{50%{transform:scale(1.015,.98)}}
+@keyframes d-berce{0%,100%{transform:none}25%{transform:rotate(-1.8deg)}75%{transform:rotate(1.8deg)}}
+@keyframes d-rot{0%{opacity:0;transform:scale(.2)}25%{opacity:.9;transform:translate(8px,-10px) scale(.7)}100%{opacity:0;transform:translate(28px,-44px) scale(1.1)}}
+@keyframes d-gigote{0%,100%{transform:none}25%,65%{transform:translateX(-1.8px) rotate(-1.5deg)}45%,85%{transform:translateX(1.8px) rotate(1.5deg)}}
+@keyframes d-odeur{0%{opacity:0;transform:translateY(3px)}45%{opacity:.7}100%{opacity:0;transform:translateY(-6px)}}
+@keyframes d-goutte{0%{opacity:0;transform:none}30%{opacity:.9}100%{opacity:0;transform:translateY(16px)}}
+@keyframes d-bain{0%,100%{transform:translateY(-8px)}50%{transform:translateY(-6px)}}
+@keyframes d-canard{0%,100%{transform:rotate(-2.5deg)}50%{transform:translateY(-1px) rotate(2.5deg)}}
+@keyframes d-tombe{0%{opacity:0;transform:translateY(-4px)}18%{opacity:1;transform:none}48%{opacity:1;transform:translateY(43px)}52%,100%{opacity:0;transform:translateY(46px)}}
+@keyframes d-off{0%,50%{opacity:1}56%,100%{opacity:0}}@keyframes d-on{0%,50%{opacity:0}56%,100%{opacity:1}}
+@keyframes d-pluie{0%{opacity:0;transform:translateY(-2px)}30%{opacity:.8}100%{opacity:0;transform:translateY(16px)}}
+@keyframes d-rire{0%,100%{transform:none}25%{transform:rotate(-1.8deg) translateY(-1.5px)}75%{transform:rotate(1.8deg) translateY(-1.5px)}}
+@keyframes d-coeur{0%{opacity:0;transform:translateY(4px)}30%{opacity:.9}100%{opacity:0;transform:translateY(-16px)}}
+@keyframes d-conf{0%{opacity:0;transform:translateY(-6px)}20%{opacity:.9}100%{opacity:0;transform:translateY(58px) rotate(120deg)}}
 @keyframes n-cligne{0%,93%,100%{transform:none}96.5%{transform:scaleY(.08)}}
-@keyframes n-content{0%,100%{transform:none}25%{transform:translateY(-4px) rotate(-1.5deg)}50%{transform:none}66%{transform:scale(1.06,.9)}74%{transform:translateY(-13px) scale(.97,1.05)}83%{transform:scale(1.07,.91)}90%{transform:none}}
-@keyframes n-regarde{0%,12%,60%,100%{transform:none}18%,30%{transform:translate(-3px,.5px)}38%,54%{transform:translate(3.5px,-1px)}}
-@keyframes n-e1{0%,62%,96%,100%{opacity:1}64%,94%{opacity:0}}@keyframes n-e2{0%,62%,96%,100%{opacity:0}64%,94%{opacity:1}}
-@keyframes n-dodo{50%{transform:scale(1.055,.92)}}
-@keyframes n-z{0%{opacity:0;transform:translate(0,8px) scale(.5)}25%{opacity:1}100%{opacity:0;transform:translate(14px,-22px) scale(1.35) rotate(14deg)}}
-@keyframes n-bulle{0%,100%{transform:scale(.35)}50%{transform:scale(1.15)}}
-@keyframes n-pom{50%{transform:rotate(7deg) translateY(2px)}}
-@keyframes n-pique{0%,100%{transform:none}30%{transform:translateY(3px) rotate(5deg) scale(1.03,.95)}36%{transform:translateY(-2px) rotate(-1deg)}48%{transform:none}62%,80%{transform:scale(.97,1.07)}92%{transform:none}}
-@keyframes n-paup{0%{transform:none}28%{transform:scaleY(.15)}36%,46%{transform:none}56%,84%{transform:scaleY(.12)}94%{transform:none}}
-@keyframes n-baille{0%,50%,92%,100%{transform:scale(.45,.3)}64%,80%{transform:scale(1.25,1.3)}}
-@keyframes n-frotte{0%,6%,40%,100%{transform:none}14%,26%{transform:translate(-18px,-8px)}18%,30%{transform:translate(-15px,-9px)}22%,34%{transform:translate(-19px,-10px)}}
-@keyframes n-etire{0%,12%,100%{transform:scale(1.04,.94)}35%,55%{transform:translateY(-3px) scale(.94,1.14)}70%{transform:scale(1.05,.93)}80%{transform:none}}
-@keyframes n-brasg{0%,12%,75%,100%{transform:none}35%,55%{transform:translate(-9px,-26px)}}@keyframes n-brasd{0%,12%,75%,100%{transform:none}35%,55%{transform:translate(9px,-26px)}}
-@keyframes n-ray{0%,20%,80%,100%{opacity:.15}45%{opacity:1}}
-@keyframes n-ventre{0%{transform:translate(-20px,4px)}25%{transform:translate(-25px,1px)}50%{transform:translate(-30px,4px)}75%{transform:translate(-25px,7px)}100%{transform:translate(-20px,4px)}}
-@keyframes n-langue{0%,35%,100%{transform:translateX(-3px) scaleY(.2)}50%{transform:translateX(-3px) scaleY(1)}70%{transform:translateX(3px) scaleY(1)}82%{transform:translateX(3px) scaleY(.2)}}
-@keyframes n-pense{0%,100%{transform:none}50%{transform:translateY(-3px) scale(1.06)}}
-@keyframes n-saute{0%,100%{transform:scale(1.07,.9)}45%{transform:translateY(-11px) scale(.97,1.06)}}
-@keyframes n-ouvre{0%,100%{transform:scale(.8,.6)}45%{transform:scale(1.15,1.2)}}
-@keyframes n-agite{from{transform:translateY(-4px)}to{transform:translateY(-17px)}}
-@keyframes n-tremble{0%,100%{transform:rotate(0)}25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
-@keyframes n-boit{50%{transform:scale(1.03,.965)}}
-@keyframes n-joues{50%{transform:scale(1.5)}}
-@keyframes n-lait{from{transform:none}92%,to{transform:translateY(13px)}}
-@keyframes n-bb{0%{opacity:0;transform:none}30%{opacity:1}100%{opacity:0;transform:translateY(-11px)}}
-@keyframes n-berce{0%,100%{transform:rotate(-4deg) scale(1.03,.98)}50%{transform:rotate(4deg) scale(1.03,.98)}}
-@keyframes n-rot{0%,40%{opacity:0;transform:scale(.1)}50%{opacity:1;transform:translate(6px,-6px) scale(.7)}90%{opacity:.8;transform:translate(34px,-52px) scale(1.4)}93%,100%{opacity:0;transform:translate(35px,-54px) scale(1.9)}}
-@keyframes n-tape{0%,100%{transform:translate(-24px,3px)}50%{transform:translate(-20px,-2px)}}
-@keyframes n-gigote{0%,50%,100%{transform:none}8%,24%,40%{transform:translateX(-4px) rotate(-4deg)}16%,32%{transform:translateX(4px) rotate(4deg)}}
-@keyframes n-odeur{0%{opacity:0;transform:translateY(5px)}40%{opacity:.9}100%{opacity:0;transform:translateY(-10px)}}
-@keyframes n-frisson{0%,60%,100%{transform:none}66%,74%,82%{transform:translateX(-1.6px)}70%,78%,86%{transform:translateX(1.6px)}}
-@keyframes n-goutte{0%{opacity:0;transform:none}20%{opacity:1}100%{opacity:0;transform:translateY(24px)}}
-@keyframes n-merc{0%,100%{transform:scaleX(.55)}55%{transform:scaleX(1)}}
-@keyframes n-bain{0%,100%{transform:translateY(-9px) rotate(-1.5deg)}50%{transform:translateY(-6px) rotate(1.5deg)}}
 @keyframes n-vague{to{transform:translateX(-20px)}}
-@keyframes n-canard{0%,100%{transform:rotate(-7deg)}50%{transform:translateY(-2px) rotate(7deg)}}
-@keyframes n-savon{0%{opacity:0;transform:scale(.6)}20%{opacity:1}100%{opacity:0;transform:translateY(-44px) scale(1.1)}}
-@keyframes n-tombe{0%{opacity:0;transform:translateY(-6px)}12%{opacity:1;transform:none}38%{opacity:1;transform:translateY(43px)}42%,100%{opacity:0;transform:translateY(47px)}}
-@keyframes n-e1b{0%,42%,96%,100%{opacity:1}44%,94%{opacity:0}}@keyframes n-e2b{0%,42%,96%,100%{opacity:0}44%,94%{opacity:1}}
-@keyframes n-etin{0%,46%,100%{opacity:0;transform:scale(.2) rotate(0)}60%{opacity:1;transform:scale(1.1) rotate(30deg)}85%{opacity:0;transform:scale(.6) rotate(60deg)}}
-@keyframes n-pluie{0%{opacity:0;transform:translateY(-4px)}25%{opacity:1}100%{opacity:0;transform:translateY(22px)}}
-@keyframes n-rire{0%,100%{transform:rotate(-4deg) scale(1.04,.95)}50%{transform:translateY(-4px) rotate(4deg) scale(.98,1.04)}}
-@keyframes n-coeur{0%{opacity:0;transform:translateY(6px)}25%{opacity:1}100%{opacity:0;transform:translateY(-26px)}}
-@keyframes n-danse{0%,100%{transform:translateX(-5px) rotate(-6deg)}25%,75%{transform:translateY(-6px)}50%{transform:translateX(5px) rotate(6deg)}}
-@keyframes n-conf{0%{opacity:0;transform:translateY(-10px)}15%{opacity:1}100%{opacity:0;transform:translateY(66px) rotate(260deg)}}

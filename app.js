@@ -504,7 +504,7 @@ const NUBI_ETATS={
  fatigue:{v:`<g class="yeux">${N_OUV}</g><ellipse class="cm bai" cx="60" cy="48.5" rx="4" ry="4.6"/>`,h:N_HR},
  reveil:{v:N_OUV+N_RIRE,h:N_HL+N_HR,d:'<g class="ray" stroke="#efcf78" stroke-width="3" stroke-linecap="round"><path d="M60-2v-9M34 3l-5-8M86 7l6-7M14 21l-8-4M108 20l8-4"/></g>'},
  faim:{v:N_OUV+N_SOUR+'<ellipse class="tg lg" cx="60" cy="49.6" rx="2.6" ry="2.2"/>',h:N_HR,a:N_PENSE(N_BIB(),1)},
- grandefaim:{v:N_PLI+'<g class="bo"><ellipse class="cm" cx="60" cy="48.5" rx="5" ry="4.8"/><ellipse class="tg" cx="60" cy="51" rx="3" ry="1.8"/></g>',h:N_HL+N_HR,a:N_PENSE(N_BIB(),1)},
+ grandefaim:{v:N_OUV+'<ellipse class="cm" cx="60" cy="48.5" rx="3" ry="3.2"/>',h:N_HL+N_HR,a:N_PENSE(N_BIB(),1)},
  boit:{v:N_FER,h:'',a:`<g transform="translate(79.5 57) rotate(-64) scale(1.32)">${N_BIB()}</g><ellipse class="hd" cx="78" cy="66" rx="6" ry="4.8"/><ellipse class="hd" cx="88" cy="48.5" rx="6" ry="4.8"/>`},
  repu:{v:N_HEU+N_SOUR,h:N_HR,a:'<circle class="rot" opacity="0" cx="60" cy="46" r="5" fill="#fffdf8" fill-opacity=".85" stroke="#cbbf9f" stroke-width="1.4"/>'},
  couche:{v:N_PLI+nLi('M54 48q2-2.5 4 0t4 0 4 0'),a:N_PENSE(N_COU)+'<g class="li" style="stroke:#b3b878">'+['M88 14q-3-4 0-7t0-7','M100 18q-3-4 0-7t0-7'].map(d=>`<path class="od" d="${d}"/>`).join('')+'</g>'},
@@ -516,7 +516,7 @@ const NUBI_ETATS={
  fete:{v:N_HEU+N_RIRE,h:N_HL+N_HR,t:'<path d="M50 9L61-19 72 11q-11-5-22-2z" fill="#f3c6b8" stroke="#dda08f" stroke-width="1.6" stroke-linejoin="round"/><path d="M54-1l13 5M57-9l8 3" stroke="#fffdf8" stroke-width="2.6"/><circle cx="61" cy="-20" r="3.6" fill="#f1d98a"/>',a:'<g>'+[[8,'#f1d98a'],[24,'#c9d4bb'],[38,'#e79a97'],[84,'#cdc6ea'],[98,'#f1d98a'],[112,'#a9d0dc'],[74,'#e79a97']].map(([x,c],i)=>`<rect class="cf2" x="${x}" y="-16" width="4.5" height="6" rx="1" fill="${c}" style="transform-origin:${x+2}px -13px;animation-delay:${(i*.37)%2.2}s"/>`).join('')+'</g>'}
 };
 let nubiN = 0;
-// vif : grand mouvement (accueil, bulles, cartes) ; sinon il respire et cligne seulement des yeux.
+// vif : un petit geste, une seule fois, puis il se repose (accueil, bulles, cartes) ; sinon il respire et cligne seulement des yeux.
 function NUBI(etat = 'dort', vif) {
   if (!NUBI_ETATS[etat]) etat = 'joie';
   const e = NUBI_ETATS[etat], n = ++nubiN;
@@ -526,8 +526,8 @@ function NUBI(etat = 'dort', vif) {
 const eveilMax = () => { const b = birthT(), m = b ? (Date.now() - b) / 864e5 / 30.44 : 99; return m < 1 ? 1.25 : m < 3 ? 2 : m < 5 ? 2.5 : m < 8 ? 4 : m < 12 ? 4.5 : m < 18 ? 5.5 : 6 };
 const H = 36e5;
 // Ce que Nubi fait dans l'en-tête de l'accueil, selon les besoins du bébé (le premier qui correspond) et pourquoi.
-// Vitamine oubliée : Nubi montre la goutte trois fois, puis passe à autre chose ; au plus une fois par heure. Le rappel reste dans « À faire ».
-const VIT_MS = 10200;
+// Vitamine oubliée : Nubi avale sa goutte, puis passe à autre chose ; au plus une fois par heure. Le rappel reste dans « À faire ».
+const VIT_MS = 6000;
 function vitShow(r) {
   const k = S.bid + ':' + r.id + ':' + key(new Date()), now = Date.now(); let v = {}; try { v = JSON.parse(localStorage.getItem('nubiVit')) || {} } catch { }
   const age = v.k === k ? now - v.at : Infinity;
