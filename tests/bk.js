@@ -1,7 +1,7 @@
 const {chromium}=require('playwright');const fs=require('fs');const SP=__dirname;
 (async()=>{const b=await chromium.launch();const errs=[];
  const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,acceptDownloads:true});p.on('pageerror',e=>errs.push(e.message));
- await p.addInitScript(()=>{if(!sessionStorage.x){localStorage.setItem('backupAt',String(Date.now()-40*864e5));sessionStorage.x=1}});
+ await p.addInitScript(()=>{if(!sessionStorage.x){localStorage.setItem('backupAt',String(Date.now()-100*864e5));sessionStorage.x=1}});
  await p.route('**/vendor/supabase.js',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(SP+'/fake-supabase.js','utf8')}));
  await p.route('**/sw.js',r=>r.fulfill({status:404,body:''}));
  await p.goto('http://localhost:8772/');await p.waitForTimeout(1500);

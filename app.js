@@ -188,9 +188,9 @@ function openDelBaby(id) {
   const b = S.babies.find(x => x.id === id); if (!b) return;
   const n = b.name || 'Bébé';
   sheet.innerHTML = `<h2>Retirer ${esc(n)} ?</h2>
-  <p style="margin:0">Tout ce qui concerne ${esc(n)} sera effacé définitivement, sur vos deux téléphones : journal, courbes, agenda, questions, fiche, vaccins, premières fois et rappels. Ce n'est pas possible d'annuler.</p>
+  <p style="margin:0">Tout ce qui concerne ${esc(n)} sera effacé pour toute la famille : journal, courbes, agenda, questions, fiche, vaccins, premières fois et rappels. La copie de la nuit dernière reste récupérable 14 jours (Réglages › Compte et données).</p>
   <label class="f">Pour confirmer, écrivez le prénom<input name="confirm" autocomplete="off" placeholder="${esc(n)}"></label>
-  <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn danger" value="ok" disabled>Retirer définitivement</button></div>`;
+  <div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn danger" value="ok" disabled>Retirer</button></div>`;
   const ok = sheet.querySelector('[value=ok]');
   sheet.oninput = () => { ok.disabled = sheet.querySelector('[name=confirm]').value.trim().toLowerCase() !== n.toLowerCase() };
   sheet.onclick = null; sheet.dataset.kind = 'delbaby'; sheet.get = () => ({ id }); showDlg();
@@ -910,10 +910,10 @@ function checkAlerts() {
     if ((d === today && r.at > Date.now()) || d === tom)
       out.push(`<div class="alert"><span>Rendez-vous ${d === today ? 'aujourd\'hui' : 'demain'} : ${esc(rdvName(r))} à ${hm(r.at)}</span><button data-tab="rdv">Voir</button></div>`);
   }
-  // Pas de sauvegarde automatique avec l'hébergement actuel : rappel d'en garder une copie tous les 30 jours.
+  // Une copie est faite chaque nuit ; en plus, on propose d'en garder une sur le téléphone tous les 3 mois.
   const bk = +localStorage.getItem('backupAt') || 0;
   if (!bk) localStorage.setItem('backupAt', String(Date.now()));
-  else if (Date.now() - bk > 30 * 864e5) out.push(`<div class="alert stack"><span>Pensez à garder une copie de vos données sur votre téléphone : rien n'est sauvegardé automatiquement.</span><span class="abtn"><button class="ghost" data-backlater>Plus tard</button><button data-backup>Télécharger</button></span></div>`);
+  else if (Date.now() - bk > 90 * 864e5) out.push(`<div class="alert stack"><span>Gardez aussi une copie de vos données sur votre téléphone, en plus de la sauvegarde de chaque nuit.</span><span class="abtn"><button class="ghost" data-backlater>Plus tard</button><button data-backup>Télécharger</button></span></div>`);
   // Le plus grave d'abord (selles pâles), puis une seule carte « À faire ».
   out.sort((a, b) => b.includes('alert hot') - a.includes('alert hot'));
   $('#afaire').hidden = !out.length;
@@ -2005,6 +2005,7 @@ dlg.addEventListener('close', () => {
   if (sheet.dataset.kind === 'baby') { if (dlg.returnValue === 'ok') saveBaby(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'fiche') { if (dlg.returnValue === 'ok') saveFiche(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'ev') { saveEv(dlg.returnValue); dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'deleted') { const v = dlg.returnValue, a = sheet.get(); dlg.returnValue = ''; sheet.onchange = null; if (v === 'ok') restoreDeleted(a); return }
   if (sheet.dataset.kind === 'food') { if (dlg.returnValue === 'ok') saveFood(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'gro') { saveGrowth(dlg.returnValue); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'vac') { saveVac(dlg.returnValue); dlg.returnValue = ''; return }
@@ -2044,7 +2045,7 @@ document.addEventListener('click', e => {
   const wk = e.target.closest('[data-wake]'); if (wk) { wake(wk.dataset.wake); return }
   const bo = e.target.closest('[data-binok]'); if (bo) { localStorage.setItem('binOk', bo.dataset.binok); render(); return }
   if (e.target.closest('[data-backup]')) { $('#exportData').click(); return }
-  if (e.target.closest('[data-backlater]')) { localStorage.setItem('backupAt', String(Date.now() - 23 * 864e5)); render(); return }
+  if (e.target.closest('[data-backlater]')) { localStorage.setItem('backupAt', String(Date.now() - 83 * 864e5)); render(); return }
   const o = e.target.closest('[data-open]'); if (o) {
     if (o.dataset.open === 'slp' && o.closest('#vHome')) { const z = sleeping(); if (z) return wake(z.id) }
     S.stampOff = o.closest('#vLog,[data-for=log]') ? S.offset : 0; return open(o.dataset.open) }
@@ -2079,7 +2080,7 @@ function setPage(sp) {
   S.sp = sp; $('#sMenu').hidden = !!sp;
   for (const x of document.querySelectorAll('#vSet .spage')) x.hidden = x.dataset.sp !== sp;
   $('#setTitle').textContent = sp === 'bebe' ? (S.settings.name || 'Bébé') : SP_TITLES[sp] || 'Réglages';
-  $('#scrApp').scrollTo(0, 0);
+  $('#scrApp').scrollTo(0, 0); if (sp === 'compte') loadBackup();
 }
 function renderSetMenu() {
   const big = isBig(), fo = FEED_OPTS[big ? 'grand' : 'bebe'].find(([v]) => v === feeding());
@@ -3023,9 +3024,9 @@ function openAdmin() {
   show('scrAdmin'); setATab(A.tab); loadAdmin();
 }
 async function loadAdmin() {
-  const [s, c, j, an] = await Promise.all([sb.rpc('admin_stats'), sb.rpc('admin_creches'), sb.rpc('admin_journal'), sb.from('annonce').select('text,updated_at').maybeSingle()]);
+  const [s, c, j, an, bk] = await Promise.all([sb.rpc('admin_stats'), sb.rpc('admin_creches'), sb.rpc('admin_journal'), sb.from('annonce').select('text,updated_at').maybeSingle(), sb.rpc('admin_backup')]);
   if (s.error) { toast('Administration indisponible : ' + frErr(s.error)); return }
-  A.stats = s.data; A.creches = c.data || []; A.journal = j.data || []; A.annonce = an.data || { text: '' };
+  A.stats = s.data; A.bk = bk.data; A.creches = c.data || []; A.journal = j.data || []; A.annonce = an.data || { text: '' };
   renderAdmin();
 }
 function setATab(t) {
@@ -3050,7 +3051,7 @@ function renderAStats() {
   const kp = (n, l, plus) => `<div><b>${nf(n)}</b><small>${l}</small>${plus ? `<i>+${nf(plus)} cette semaine</i>` : ''}</div>`;
   const w = s.inscriptions || [], max = Math.max(1, ...w.map(x => x.n));
   const last = s.rappels_dernier ? new Date(s.rappels_dernier) : null, fresh = last && Date.now() - last < 20 * 60e3 && s.rappels_http === 200;
-  const ver = A.ver || '…';
+  const ver = A.ver || '…', bk = A.bk;
   if (!A.ver && 'caches' in window) caches.keys().then(k => { A.ver = (k.find(x => /^bebe-v\d+/.test(x)) || '').replace('bebe-', '') || '—'; renderAdmin() });
   const st = (ok, l, v) => `<div class="st"><span class="d${ok ? '' : ' wa'}"></span>${l}<small>${v}</small></div>`;
   $('#aStats').innerHTML = `<div class="kp">${kp(s.comptes, 'comptes', s.comptes_7j)}${kp(s.familles, 'familles', s.familles_7j)}${kp(s.bebes, 'bébés suivis')}${kp(s.creches, 'espaces crèche')}${kp(s.actifs_7j, 'actifs sur 7 jours')}${kp(s.notes_7j, 'notes sur 7 jours')}</div>
@@ -3061,7 +3062,7 @@ function renderAStats() {
    ${st(fresh, 'Rappels automatiques', last ? 'dernier passage ' + hm(last) : 'aucun passage')}
    ${st(true, 'Rappels envoyés', `${nf(s.notifs_24h)} en 24 h · ${nf(s.telephones)} téléphone${s.telephones > 1 ? 's' : ''}`)}
    ${st(true, 'Comptes inutilisés', s.purge_derniere ? 'vérifiés le ' + shortD(s.purge_derniere) : 'vérifiés le 1er du mois')}
-   ${st(false, 'Sauvegardes', 'plan gratuit : aucune')}
+   ${st(!!bk && !!bk.dernier && Date.now() - new Date(bk.dernier) < 26 * 36e5 && bk.copiees >= bk.familles, 'Sauvegardes', bk && bk.dernier ? `${nightTxt(bk.dernier)} · ${nf(bk.copiees)} famille${bk.copiees > 1 ? 's' : ''} · ${num(bk.taille / 1048576)} Mo` : 'aucune copie')}
    ${st(true, 'Version de l\'app', esc(ver))}</div>
   <p class="note" style="margin:0">Chiffres globaux uniquement. Aucune donnée de famille ni de crèche n'est lisible ici.</p>`;
 }
@@ -3176,6 +3177,50 @@ async function sendTestNotif() {
   const j = await r.json().catch(() => ({}));
   toast(!r.ok ? 'Le test a échoué.' : j.sent === 0 ? 'Aucun téléphone abonné : activez d\'abord les notifications dans Réglages.' : 'Test envoyé : la notification arrive dans quelques secondes.');
 }
+
+/* ---------- sauvegardes : copie chaque nuit, notes effacées récupérables 14 jours ---------- */
+const nightTxt = t => { const j = key(new Date(t)), h = ' à ' + hm(t); return j === key(dayDate(0)) ? (new Date(t).getHours() < 7 ? 'cette nuit' : 'aujourd\'hui') + h : j === key(dayDate(-1)) ? (new Date(t).getHours() < 7 ? 'la nuit d\'avant' : 'hier') + h : 'le ' + shortD(t) + h };
+async function loadBackup() {
+  const { data, error } = await sb.rpc('backup_status', { p_family: S.fid });
+  $('#bkBox').hidden = !!error; if (error) return;
+  $('#bkTxt').textContent = data && data.at ? 'Dernière copie : ' + nightTxt(data.at) : 'La première copie se fera cette nuit';
+}
+const DEL_SEL = new Set();
+// Une ligne par élément effacé, avec la même icône et le même texte que dans le journal.
+function delRow(x) {
+  const e = x.rec, bb = S.babies.find(b => b.id === e.baby_id), many = famBabies(famCur()).length > 1;
+  const day = d => new Date(d.length === 10 ? d + 'T12:00' : d).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' });
+  let ic, col = 'var(--card)', t, when;
+  if (x.tbl === 'events') { const T = document.createElement('template'); T.innerHTML = logItem(rowToEv(e)); ic = T.content.querySelector('use').getAttribute('href').slice(3); col = T.content.querySelector('.dot').style.background; t = T.content.querySelector('.lt').innerHTML; when = day(e.t) + ' à ' + hm(e.t) }
+  else {
+    const [i, a, b, w] = { babies: ['id', e.name || 'Bébé', 'fiche et suivi' + (x.n ? ', ' + plural(x.n, 'note') : ''), null], growth: ['gro', 'Mesure', [e.weight_g && num(e.weight_g, 0) + ' g', e.length_cm && num(e.length_cm) + ' cm', e.head_cm && 'crâne ' + num(e.head_cm) + ' cm'].filter(Boolean).join(' · '), e.measured_on], vaccines: ['kcoeur', 'Vaccin', e.name, e.given_on], milestones: ['ketoile', 'Première fois', e.title, e.on_date], appointments: ['rdvt', 'Rendez-vous', rdvName(e), e.at], questions: ['list', 'Question', e.text, null] }[x.tbl];
+    ic = i; t = `<span class="d">${esc(a)} <small>${esc(b)}</small></span>`; when = w ? day(w) + (x.tbl === 'appointments' ? ' à ' + hm(w) : '') : '';
+  }
+  return `<li><label><input type="checkbox" value="${esc(x.id)}"${DEL_SEL.has(x.id) ? ' checked' : ''}><span class="dot" style="background:${col}"><svg aria-hidden="true"><use href="#i-${ic}"/></svg></span><span class="lt">${t}<small class="wh">${esc([many && bb ? bb.name : '', when].filter(Boolean).join(' · '))}</small></span></label></li>`;
+}
+async function openDeleted() {
+  DEL_SEL.clear(); const fid = S.fid;
+  sheet.innerHTML = `<h2>Notes effacées</h2><p class="note" id="delWait" role="status">Recherche…</p><div class="evfoot"><button class="btn ghost" value="cancel" formnovalidate>Fermer</button></div>`;
+  sheet.onclick = null; sheet.oninput = null; sheet.dataset.kind = 'deleted'; sheet.get = () => ({ fid, ids: [...DEL_SEL] }); showDlg();
+  const { data, error } = await sb.rpc('deleted_items', { p_family: fid });
+  if (!dlg.open || sheet.dataset.kind !== 'deleted' || !$('#delWait')) return;
+  if (error) { $('#delWait').textContent = 'Recherche impossible : ' + frErr(error); return }
+  if (!data.length) { $('#delWait').outerHTML = `<div class="empty nb">${NUBI('joie')}<span>Rien à récupérer : tout ce qui a été sauvegardé est encore dans l'app.</span></div>`; return }
+  sheet.innerHTML = `<h2>Notes effacées</h2><p class="note" style="margin:0">Cochez ce que vous voulez remettre. Une note effacée reste ici 14 jours.</p>
+  ${data.length > 1 ? `<button type="button" class="btn ghost" id="delAll">Tout cocher</button>` : ''}<ul class="dels">${data.map(delRow).join('')}</ul>
+  <div class="evfoot delf"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok" id="delOk" disabled>Récupérer</button></div>`;
+  const sync = () => { const n = DEL_SEL.size; $('#delOk').disabled = !n; $('#delOk').textContent = 'Récupérer' + (n ? ' (' + n + ')' : ''); if ($('#delAll')) $('#delAll').textContent = n === data.length ? 'Tout décocher' : 'Tout cocher' };
+  sheet.onchange = e => { const i = e.target.closest('.dels input'); if (!i) return; if (i.checked) DEL_SEL.add(i.value); else DEL_SEL.delete(i.value); sync() };
+  if ($('#delAll')) $('#delAll').onclick = () => { const on = DEL_SEL.size < data.length; DEL_SEL.clear(); for (const i of sheet.querySelectorAll('.dels input')) { i.checked = on; if (on) DEL_SEL.add(i.value) } sync() };
+}
+async function restoreDeleted({ fid, ids }) {
+  if (!ids.length) return;
+  const { data, error } = await sb.rpc('restore_items', { p_family: fid, p_ids: ids });
+  if (error) return toast('Récupération impossible : ' + frErr(error));
+  await reloadFams(); loadEvents(); loadRdv(); loadVac(); loadGrowth(); loadQ(); loadMs(); loadPopos();
+  toast(data ? plural(data, 'note') + (data > 1 ? ' récupérées' : ' récupérée') : 'Ces notes sont déjà dans l\'app', null, { mood: 'joie' });
+}
+$('#delOpen').onclick = openDeleted;
 
 /* ---------- vos données : export et suppression du compte ---------- */
 $('#exportData').onclick = async () => {

@@ -47,3 +47,10 @@ Les migrations sont appliquées directement sur le projet Supabase. Les plus ré
 - `creche_accueil_presence` : colonnes `transmissions.arrived_at` et `left_at` (arrivée et départ du jour, notées par
   le personnel, envoyées aux parents avec la journée ; `parent_transmission` les renvoie). Le groupe et les jours de
   présence d'un enfant sont dans `babies.profile` (`group`, `days` : 1 = lundi … 5 = vendredi).
+- `sauvegardes` : chaque nuit (pg_cron `sauvegarde-nuit`, 1 h 40 UTC), `backup.nuit()` copie les données de chaque famille
+  dans le schéma `backup` (invisible depuis l'app ; pas les espaces crèche), gardées 14 jours. Le journal est découpé par
+  mois et seul ce qui a changé est recopié. `backup_status(p_family)`, `deleted_items(p_family)` et `restore_items(p_family,
+  p_ids)` servent à l'écran « Notes effacées » ; `admin_backup()` à l'administration. Supprimer une famille efface ses copies.
+  Dépannage à la main : `select backup.etat(<famille>, '<jour>')` donne tout le contenu d'un jour. Ces copies sont dans la
+  même base : elles ne protègent pas de la perte du projet Supabase lui-même. Une nouvelle colonne obligatoire dans une
+  table copiée doit être prévue dans `backup.remettre`.

@@ -24,6 +24,13 @@ Il faut Node.js, Playwright et Python 3 (pour le petit serveur web local sur le 
 | fam | Membres de la famille, nouveau code |
 | res | Résumé pour le pédiatre (écran et PDF) |
 | onb | Premier lancement guidé |
-| bk | Rappel de sauvegarde |
+| bk | Rappel de garder une copie sur le téléphone |
+| popotes | Popotes avant 1 an, aliments goûtés, réactions |
+| sauvegardes | Retrouver une note effacée |
+
+`tests/base/sauvegardes.sh` teste la migration des sauvegardes sur une base PostgreSQL locale et temporaire.
+
+| Test | Vérifie |
+|---|---|
 | bulle | La bulle du repère d'Appert passe devant les boutons |
 | fonts | Polices locales, aucune requête vers un autre site |

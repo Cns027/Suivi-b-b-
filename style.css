@@ -1082,3 +1082,10 @@ body:has(#scrApp:not([hidden])) #sky{opacity:.55}body:has(#vHome:not([hidden])) 
 .gl button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:6px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.gl button b{flex:1;font-size:17px;overflow-wrap:anywhere}.gl small{color:var(--soft);font-size:14px;white-space:nowrap}.gl i{font-style:normal;color:var(--soft);font-weight:800}
 .gl .re{background:light-dark(#f3d2c8,#5a352c);border-radius:12px;padding:3px 10px;font-size:13px;font-weight:700;max-width:45%}
 .popt{align-items:center;font-size:16px;font-weight:700;color:var(--ink);min-height:44px}
+/* ---------- sauvegardes ---------- */
+.bks{display:flex;align-items:center;gap:12px}.bks svg{width:24px;height:24px;flex:none;padding:10px;box-sizing:content-box;border-radius:50%;background:var(--sage);color:var(--ink)}.bks b{display:block;font-size:17px}.bks small{color:var(--soft);font-size:15px}
+.dels{list-style:none;margin:0;padding:0}.dels li{border-bottom:1px solid var(--line)}.dels li:last-child{border:0}
+.dels label{display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 0;cursor:pointer}.dels input{width:24px!important;height:24px;flex:none;margin:0;accent-color:var(--deep)}
+.dels .lt{flex:1;min-width:0;overflow-wrap:anywhere}.dels .wh{display:block;color:var(--soft);font-size:14px}
+.delf{position:sticky;bottom:0;background:var(--bg);padding:10px 0}
+.dels .n{display:block;font-size:15px;color:var(--soft)}.delf .btn{white-space:nowrap;padding-left:8px;padding-right:8px}
