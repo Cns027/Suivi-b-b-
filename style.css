@@ -1066,3 +1066,19 @@ body:has(#scrApp:not([hidden])) #sky{opacity:.55}body:has(#vHome:not([hidden])) 
 @keyframes d-conf{0%{opacity:0;transform:translateY(-6px)}20%{opacity:.9}100%{opacity:0;transform:translateY(58px) rotate(120deg)}}
 @keyframes n-cligne{0%,93%,100%{transform:none}96.5%{transform:scaleY(.08)}}
 @keyframes n-vague{to{transform:translateX(-20px)}}
+/* ---------- popotes ---------- */
+.a-popo{background:var(--rep)}
+.pq{background:light-dark(#f6ebd2,#33301f);border-radius:24px;padding:16px;margin:14px 0 2px}.pq[hidden]{display:none}
+.pq .h{display:flex;gap:14px;align-items:center}.pq .nubi{width:76px;flex:none;overflow:visible}.pq b{font:700 20px/1.2 "Baloo 2",sans-serif;display:block}.pq p{margin:3px 0 0;font-size:15px;color:var(--soft);line-height:1.35}
+.pq .r{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.ali{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}.ali .chip{min-height:44px;width:auto;flex:none;max-width:100%;padding:0 14px;display:inline-flex;align-items:center;gap:7px}
+.ali .nw{font-size:12px;font-weight:800;border-radius:99px;padding:1px 8px;background:var(--rep);color:var(--ink);white-space:nowrap}
+.alo{background:var(--card);border-radius:18px;padding:12px 12px 2px;margin-bottom:12px}.alo[hidden]{display:none}.alo small{display:block;color:var(--soft);font-weight:700;font-size:14px;margin-top:10px}
+.alin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.alin input{margin:0}.alo .btn{white-space:nowrap;background:var(--deep);color:var(--onDeep)}
+.gsum{display:flex;align-items:center;gap:14px;background:var(--rep);border-radius:22px;padding:14px 16px;margin:12px 0 4px}.gsum svg{width:46px;height:46px;flex:none}.gsum b{font:700 23px/1.1 "Baloo 2",sans-serif;display:block}.gsum span{font-size:15px}
+:root[data-theme=dark] .gsum svg{background:#efe8da;color:#3a3b2f;border-radius:50%;padding:5px;box-sizing:content-box}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .gsum svg{background:#efe8da;color:#3a3b2f;border-radius:50%;padding:5px;box-sizing:content-box}}
+.gl h2{font:700 20px "Baloo 2",sans-serif;margin:20px 0 2px}.gl ul{list-style:none;margin:0;padding:0}.gl li{border-bottom:1px solid var(--line)}
+.gl button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:6px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.gl button b{flex:1;font-size:17px;overflow-wrap:anywhere}.gl small{color:var(--soft);font-size:14px;white-space:nowrap}.gl i{font-style:normal;color:var(--soft);font-weight:800}
+.gl .re{background:light-dark(#f3d2c8,#5a352c);border-radius:12px;padding:3px 10px;font-size:13px;font-weight:700;max-width:45%}
+.popt{align-items:center;font-size:16px;font-weight:700;color:var(--ink);min-height:44px}

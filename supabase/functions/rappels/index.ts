@@ -111,14 +111,14 @@ async function notifyTransmissions(mems: { user_id: string; family_id: number }[
 
 // Rappels d'un bébé : vitamines, biberon, rendez-vous. Avec plusieurs bébés, le prénom est ajouté au titre.
 async function remindBaby(b: { id: string; name: string; settings: Record<string, unknown>; profile: Record<string, string> }, tz: string, multi: boolean, users: string[]) {
-  const st = (b.settings ?? {}) as { reminders?: { id: string; name: string; time: string }[]; interval?: number; stage?: string; feeding?: string };
+  const st = (b.settings ?? {}) as { reminders?: { id: string; name: string; time: string }[]; interval?: number; stage?: string; feeding?: string; popo?: string };
   // Enfant de 1 à 3 ans (choisi, ou automatique à partir d'1 an) : pas de rappel biberon.
   const born = b.profile?.birthDate ? Date.parse(b.profile.birthDate + "T12:00") : NaN;
   const big = st.stage === "grand" || (st.stage !== "bebe" && Date.now() - born >= 365 * 864e5);
   const push = (p: Record<string, string>) => send(p, users);
   const who = (t: string) => multi && b.name ? `${b.name} · ${t}` : t;
   const now = new Date(), np = parts(now, tz);
-  const { data: evs } = await admin.from("events").select("id,type,t,t_end,rid,ml,kind").eq("baby_id", b.id)
+  const { data: evs } = await admin.from("events").select("id,type,t,t_end,rid,ml,kind,qty").eq("baby_id", b.id)
     .gte("t", new Date(now.getTime() - 36 * 3600e3).toISOString()).order("t");
   const list = evs ?? [];
   let sent = 0;
@@ -141,7 +141,9 @@ async function remindBaby(b: { id: string; name: string; settings: Record<string
   // Rappel de repas : dernier biberon, dernière tétée, ou les deux selon l'alimentation choisie.
   const fd = st.feeding || "bib";
   const types = fd === "sein" ? ["sei"] : fd === "mixte" ? ["sei", "bib"] : ["bib"];
-  const feeds = list.filter((e) => types.includes(e.type));
+  // Popotes commencées : une popote compte aussi comme un repas (sauf si rien n'a été mangé).
+  const popo = st.popo === "oui";
+  const feeds = list.filter((e) => types.includes(e.type) || (popo && e.type === "rep" && e.qty !== "rien"));
   const lb = feeds[feeds.length - 1];
   const nursingNow = list.some((e) => e.type === "sei" && !e.t_end && now.getTime() - new Date(e.t).getTime() < 3 * 3600e3);
   if (iv && lb && !nursingNow) {
@@ -149,10 +151,11 @@ async function remindBaby(b: { id: string; name: string; settings: Record<string
     if (ago > iv * 3600e3 && ago < (iv + 3) * 3600e3 && await claim(`bib:${lb.id}`)) {
       const mins = Math.round(ago / 60000), since = `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, "0")}`;
       const SIDE: Record<string, string> = { g: "sein gauche", d: "sein droit", gd: "les deux seins" };
-      const what = lb.type === "sei" ? `Dernière tétée il y a ${since} (${SIDE[lb.kind] ?? "sein"} à ${parts(new Date(lb.t), tz).hm})`
+      const what = lb.type === "rep" ? `Dernière popote il y a ${since} (à ${parts(new Date(lb.t), tz).hm})`
+        : lb.type === "sei" ? `Dernière tétée il y a ${since} (${SIDE[lb.kind] ?? "sein"} à ${parts(new Date(lb.t), tz).hm})`
         : `Dernier biberon il y a ${since} (${lb.ml} ml à ${parts(new Date(lb.t), tz).hm})`;
       const next = lb.type === "sei" && (lb.kind === "g" || lb.kind === "d") ? ` · prochain sein : ${lb.kind === "g" ? "droit" : "gauche"}` : "";
-      sent += await push({ title: who(fd === "sein" ? "Tétée" : fd === "mixte" ? "Repas" : "Biberon"), body: what + next, tag: `bib-${b.id}` });
+      sent += await push({ title: who(popo || fd === "mixte" ? "Repas" : fd === "sein" ? "Tétée" : "Biberon"), body: what + next, tag: `bib-${b.id}` });
     }
   }
   // Rendez-vous : la veille à partir de 19 h, puis 1 h avant.

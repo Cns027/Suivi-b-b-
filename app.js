@@ -5,7 +5,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const pad = n => String(n).padStart(2, '0');
 const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) };
-const COL = { bib: 'var(--coral)', cou: 'var(--sage)', vit: 'var(--vit)', tmp: 'var(--tmp)', med: 'var(--med)', rep: 'var(--rep)', slp: 'var(--slp)', pot: 'var(--pot)', sei: 'var(--sei)', tir: 'var(--tir)', bai: 'var(--bai)', eau: 'var(--eau)', col: 'var(--rep)' };
+const COL = { bib: 'var(--coral)', cou: 'var(--sage)', vit: 'var(--vit)', tmp: 'var(--tmp)', med: 'var(--med)', rep: 'var(--rep)', slp: 'var(--slp)', pot: 'var(--pot)', sei: 'var(--sei)', tir: 'var(--tir)', bai: 'var(--bai)', popo: 'var(--rep)', eau: 'var(--eau)', col: 'var(--rep)' };
 const SIDE = { g: 'Gauche', d: 'Droit', gd: 'Les deux' };
 const SIDE_TXT = { g: 'sein gauche', d: 'sein droit', gd: 'les deux seins' };
 const MEAL = { pdj: 'Petit-déjeuner', diner: 'Dîner', gouter: 'Goûter', souper: 'Souper', collation: 'Collation' };
@@ -164,7 +164,7 @@ function renderBabyBar() {
 function switchBaby(id) {
   if (id === S.bid || !S.babies.some(b => b.id === id)) return;
   S.bid = id; applyBaby();
-  S.list = []; S.week = []; S.rdv = []; S.vac = []; S.growth = []; S.q = []; S.ms = [];
+  S.list = []; S.week = []; S.rdv = []; S.vac = []; S.growth = []; S.q = []; S.ms = []; S.popos = [];
   const sp = S.tab === 'set' ? S.sp : '', fp = S.tab === 'fiche' ? S.fp : '';
   render(); setTab(S.tab); if (sp) setPage(sp); if (fp) setFp(fp); // dans les réglages et la fiche, on reste sur la même page
   loadEvents(); loadRdv(); loadVac(); loadGrowth(); loadQ(); loadMs();
@@ -317,7 +317,7 @@ async function loadEvents() {
   const from = startOf(Math.min(S.offset, 0) - 1), to = startOf(1);
   const { data, error } = await sb.from('events').select('*').eq('baby_id', S.bid).gte('t', from.toISOString()).lt('t', to.toISOString()).order('t');
   if (error) { setSync('Erreur de chargement : ' + frErr(error)); return }
-  S.list = data.map(rowToEv); setSync('Synchronisé ✓'); render(); loadLastBath();
+  S.list = data.map(rowToEv); setSync('Synchronisé ✓'); render(); loadLastBath(); loadPopos();
   if (S.tab === 'charts' && S.sub === 'week') loadWeek();
 }
 // Date du dernier bain (le journal ne charge que les derniers jours).
@@ -363,11 +363,13 @@ const feeding = () => { const f = S.settings.feeding || 'bib'; return f === 'rep
 const kidMilk = () => ['bib', 'mixte'].includes(feeding()), kidSein = () => ['sein', 'mixte'].includes(feeding());
 const FEED_OPTS = { bebe: [['bib', 'Biberon seul'], ['sein', 'Allaitement seul'], ['mixte', 'Allaitement et biberon']], grand: [['repas', 'Repas seulement'], ['bib', 'Repas et lait (biberon ou verre)'], ['sein', 'Repas et allaitement'], ['mixte', 'Repas, allaitement et lait']] };
 const nursing = () => S.list.filter(e => e.type === 'sei' && !e.t_end && Date.now() - e.t < 3 * 3600e3).pop();
-const feedTypes = () => feeding() === 'sein' ? ['sei'] : feeding() === 'mixte' ? ['sei', 'bib'] : ['bib'];
-const lastFeed = () => { const ty = feedTypes(); return [...evs(key(dayDate(-1))), ...evs(key(dayDate(0)))].filter(e => ty.includes(e.type)).pop() };
+const milkTypes = () => feeding() === 'sein' ? ['sei'] : feeding() === 'mixte' ? ['sei', 'bib'] : ['bib'];
+// Avec les popotes, un repas compte comme un biberon ou une tétée (sauf si bébé n'a rien mangé).
+const feedTypes = () => popo() ? [...milkTypes(), 'rep'] : milkTypes();
+const lastFeed = () => { const ty = feedTypes(); return [...evs(key(dayDate(-1))), ...evs(key(dayDate(0)))].filter(e => ty.includes(e.type) && e.qty !== 'rien').pop() };
 const seiMin = l => Math.round(l.filter(e => e.type === 'sei').reduce((s, e) => s + ((e.t_end || Date.now()) - e.t), 0) / 60000);
 const nextSide = () => { const l = lastOf('sei'); return l && l.kind === 'g' ? 'd' : l && l.kind === 'd' ? 'g' : null };
-const feedTxt = e => e.type === 'sei' ? 'tétée (' + (SIDE_TXT[e.kind] || 'sein') + (e.t_end ? ', ' + durM(Math.round((e.t_end - e.t) / 60000)) : '') + ' à ' + hm(e.t) + ')' : 'biberon (' + e.ml + ' ml à ' + hm(e.t) + ')';
+const feedTxt = e => e.type === 'rep' ? 'popote (' + hm(e.t) + ')' : e.type === 'sei' ? 'tétée (' + (SIDE_TXT[e.kind] || 'sein') + (e.t_end ? ', ' + durM(Math.round((e.t_end - e.t) / 60000)) : '') + ' à ' + hm(e.t) + ')' : 'biberon (' + e.ml + ' ml à ' + hm(e.t) + ')';
 const siesteMin = l => Math.round(l.filter(e => e.type === 'slp' && e.kind !== 'nuit').reduce((s, e) => s + ((e.t_end || Date.now()) - e.t), 0) / 60000);
 const durM = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + pad(m % 60) : '');
 // Un biberon, une tétée, un repas, un change ou un bain noté pendant un sommeil en cours : bébé est réveillé, le sommeil se termine à cette heure-là.
@@ -398,6 +400,7 @@ function nubiSays(ev) {
   if (ev.type === 'slp') return ev.t_end ? { t: 'Sommeil de ' + dur(ev.t_end - ev.t) + ' noté', mood: 'dort' } : { t: 'Sommeil noté', sub: 'Touchez « Réveil » quand bébé se réveille.', mood: 'dort' };
   if (ev.type === 'med') return { t: (ev.name || 'Médicament') + ' : c\'est noté', mood: 'joie' };
   if (ev.type === 'bai') { const pb = lastBath(); return { t: 'Bain noté', sub: pb && pb < ev.t ? 'Le précédent : ' + sinceDays(pb) + '.' : 'Tout propre !', mood: 'bain' } }
+  if (isPopo(ev)) { const d = tasted(), nw = foodList(ev.name).filter(n => !d[foodKey(n)]); return { t: 'Popote notée', sub: nw.length ? 'Première fois : ' + nw.join(', ').toLowerCase() + ' !' : sub('C\'est la ' + (L.length ? L.length + 1 + 'e' : '1re') + ' aujourd\'hui.'), mood: 'repu' } }
   return { t: 'C\'est noté', mood: 'joie' };
 }
 async function wake(id) {
@@ -410,7 +413,7 @@ async function wake(id) {
 // Modifier ou supprimer une entrée du journal.
 const EV_NAME = { bib: 'Biberon', cou: 'Change', tmp: 'Température', med: 'Médicament', vit: 'Vitamine', rep: 'Repas', slp: 'Sommeil', sei: 'Tétée', tir: 'Tire-lait', eau: 'Eau', bai: 'Bain', pot: 'Pot' };
 function openEv(ev) {
-  const T = ev.type, name = T === 'bib' && isBig() ? 'Lait' : EV_NAME[T] || 'Entrée', ent = o => Object.entries(o), cur = { kind: ev.kind || null, qty: ev.qty || null, color: ev.color || null, spit: ev.spit || null };
+  const pp = isPopo(ev), T = ev.type, name = T === 'bib' && isBig() ? 'Lait' : EV_NAME[T] || 'Entrée', ent = o => Object.entries(o), cur = { kind: ev.kind || null, qty: ev.qty || null, color: ev.color || null, spit: ev.spit || null };
   const chips = (k, L, cls, l) => `${l ? `<span class="evl">${l}</span>` : ''}<div class="chips ${cls}">${L.map(([v, t]) => `<button type="button" class="chip" data-ek="${k}" data-ev-v="${v}" aria-pressed="${cur[k] === v}">${t}</button>`).join('')}</div>`;
   const inp = (n, l, v, x = '') => `<label class="f">${l}<input name="${n}" value="${esc(v == null ? '' : v)}" ${x}></label>`;
   const fr = v => v == null ? '' : String(v).replace('.', ',');
@@ -418,14 +421,14 @@ function openEv(ev) {
   if (String(ev.rid || '').startsWith('creche:')) {
     sheet.innerHTML = `<h2>${name} à la crèche</h2><p style="margin:0">Noté par la crèche à ${hm(ev.t)}. Pour le corriger, demandez à l'équipe. Vous pouvez seulement le retirer de votre journal.</p>
     <div class="evfoot"><button class="btn ghost danger-t" value="del" formnovalidate>Supprimer</button><button class="btn" value="cancel" formnovalidate>Fermer</button></div>`;
-  } else sheet.innerHTML = `<h2>Modifier : ${name.toLowerCase()}</h2>
+  } else sheet.innerHTML = `<h2>Modifier : ${pp ? 'popote' : name.toLowerCase()}</h2>
   ${ml ? inp('ml', 'Quantité (ml)', ev.ml, 'inputmode="numeric" maxlength="4" required') : ''}
   ${T === 'bib' && !isBig() ? chips('spit', [['reg', 'A régurgité'], ['vom', 'A vomi']], 'two') : ''}
   ${T === 'cou' ? chips('kind', ent(DIAPER), '') + `<div id="evCol">${chips('color', ent(STOOL).map(([v, o]) => [v, o.l]), 'four', 'Couleur des selles (facultatif)')}</div>` : ''}
   ${T === 'tmp' ? inp('c', 'Température (°C)', fr(ev.c), 'inputmode="decimal" maxlength="4" required') : ''}
   ${T === 'med' ? inp('name', 'Médicament', ev.name, 'maxlength="100" required') + inp('dose', 'Dose', ev.dose, 'maxlength="60"') : ''}
   ${T === 'vit' && !ev.rid ? inp('name', 'Nom', ev.name, 'maxlength="100" required') : ''}
-  ${T === 'rep' ? chips('kind', ent(MEAL), 'flex') + chips('qty', ent(QTY), 'four', 'A mangé') + inp('name', 'Quoi (facultatif)', ev.name, 'maxlength="100"') : ''}
+  ${pp ? chips('kind', ent(POPM), 'four') + foodPicker() + chips('qty', ent(QTYP), 'four', 'A mangé (facultatif)') : T === 'rep' ? chips('kind', ent(MEAL), 'flex') + chips('qty', ent(QTY), 'four', 'A mangé') + inp('name', 'Quoi (facultatif)', ev.name, 'maxlength="100"') : ''}
   ${T === 'slp' ? chips('kind', ent(SLP), 'two') : ''}${T === 'sei' || T === 'tir' ? chips('kind', ent(SIDE), '') : ''}${T === 'pot' ? chips('kind', ent(POT), 'four') : ''}
   <div class="split"><label class="f">Jour<input type="date" name="day" required max="${key(new Date())}" value="${key(new Date(ev.t))}"></label><label class="f">${span ? 'Début' : 'Heure'}<input type="time" name="t" required value="${hm(ev.t)}"></label>${span ? `<label class="f">${T === 'slp' ? 'Réveil' : 'Fin'}<input type="time" name="tend" value="${ev.t_end ? hm(ev.t_end) : ''}"></label>` : ''}</div>
   <label class="f">Note (facultatif)<input name="note" maxlength="500" value="${esc(ev.note || '')}"></label>
@@ -436,7 +439,7 @@ function openEv(ev) {
     cur[k] = cur[k] === v && (k !== 'kind' || T === 'tir') ? null : v;
     sheet.querySelectorAll(`[data-ek="${k}"]`).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.evV === cur[k]))); sync();
   };
-  sheet.oninput = null; sheet.dataset.kind = 'ev'; sheet.get = () => ({ ev, cur }); sync(); showDlg();
+  sheet.oninput = null; sheet.dataset.kind = 'ev'; sheet.get = () => ({ ev, cur }); sync(); if (pp) startPicker(ev.name, ev.id); showDlg();
 }
 async function saveEv(rv) {
   const { ev, cur } = sheet.get(); if (rv === 'del') return delEvent(ev); if (rv !== 'ok') return;
@@ -470,7 +473,7 @@ async function delEvent(ev) {
 }
 let saving = Promise.resolve();
 function saveSettings() {
-  const bid = S.bid, b = babyRow(), name = S.settings.name || '', v = { interval: S.settings.interval, stage: S.settings.stage || 'auto', feeding: feeding(), reminders: JSON.parse(JSON.stringify(S.settings.reminders || [])), ...(S.settings.kidShow ? { kidShow: [...S.settings.kidShow] } : {}), ...(S.settings.pal ? { pal: S.settings.pal } : {}), ...(S.settings.animal ? { animal: S.settings.animal } : {}) };
+  const bid = S.bid, b = babyRow(), name = S.settings.name || '', v = { interval: S.settings.interval, stage: S.settings.stage || 'auto', feeding: feeding(), reminders: JSON.parse(JSON.stringify(S.settings.reminders || [])), ...(S.settings.kidShow ? { kidShow: [...S.settings.kidShow] } : {}), ...(S.settings.pal ? { pal: S.settings.pal } : {}), ...(S.settings.animal ? { animal: S.settings.animal } : {}), ...(S.settings.popo ? { popo: S.settings.popo } : {}), ...(S.settings.foodRx ? { foodRx: { ...S.settings.foodRx } } : {}) };
   if (b) { b.name = name; b.settings = { ...(b.settings || {}), ...v } }
   renderBabyBar();
   saving = saving.then(async () => { const { error } = await sb.from('babies').update({ name, settings: b ? b.settings : v }).eq('id', bid); if (error) toast('Réglages non enregistrés') });
@@ -589,7 +592,7 @@ const filters = () => {
   const f = { ...(isBig() ? FILTERS_GRAND : FILTERS_BEBE) }, has = t => S.list.some(e => e.type === t);
   if (showTir()) f.tir = 'Tire-lait';
   if (isBig()) { if (kidSein() || has('sei')) f.sei = 'Tétées'; if (!kidMilk() && !has('bib')) delete f.bib }
-  else { if (feeding() === 'bib') delete f.sei; if (feeding() === 'sein') delete f.bib }
+  else { if (popo() || has('rep')) f.rep = 'Popotes'; if (feeding() === 'bib') delete f.sei; if (feeding() === 'sein') delete f.bib }
   return f;
 };
 // Mode enfant : on choisit dans Réglages les boutons affichés sur l'accueil ; les autres sont derrière « Plus ».
@@ -614,6 +617,7 @@ function logItem(e) {
     return logRow(e, lbl, d, ini);
 }
 function logItem2(e) {
+  if (isPopo(e)) return logRow({ ...e, type: 'popo' }, 'Popote', [foodList(e.name).join(', ').toLowerCase(), e.qty ? QTY[e.qty].toLowerCase() : ''].filter(Boolean).map(esc).join(' · ') || esc((POPM[e.kind] || '').toLowerCase()), S.members[e.created_by]);
   if (e.type === 'rep' && e.kind === 'collation') e = { ...e, type: 'col', kind: null };
   const d = e.type === 'col' ? [e.qty ? QTY[e.qty] : '', e.name ? esc(e.name) : ''].filter(Boolean).join(' · ').replace(/^$/, 'notée')
     : e.type === 'rep' ? esc(MEAL[e.kind] || 'Repas') + (e.qty ? ' · ' + QTY[e.qty].toLowerCase() : '') + (e.name ? ' · ' + esc(e.name) : '')
@@ -640,23 +644,26 @@ function render() {
   const tb = today.filter(e => e.type === 'bib'), tc = today.filter(e => e.type === 'cou');
   const drunk = tb.reduce((s, e) => s + (+e.ml || 0), 0);
   const fd = feeding(), lb = lastFeed(), iv = +S.settings.interval, ns = nextSide(), nu = nursing();
-  const word = fd === 'sein' ? 'tétée' : fd === 'mixte' ? 'repas' : 'biberon';
+  const pop = popo(), word = pop || fd === 'mixte' ? 'repas' : fd === 'sein' ? 'tétée' : 'biberon';
   if (nu) { $('#since').textContent = dur(Date.now() - nu.t); $('#sinceTxt').textContent = 'de tétée en cours (' + (SIDE_TXT[nu.kind] || 'sein') + ', depuis ' + hm(nu.t) + ')' }
   else if (lb) {
     $('#since').textContent = dur(Date.now() - lb.t);
     const f = fd !== 'bib' && ns ? 'Prochain sein : ' + SIDE[ns].toLowerCase() : '';
     if (iv && !big) {
       // L'heure du prochain repas en grand : c'est ce qu'on vient chercher ici.
-      const at = lb.t + iv * 3600000, late = Date.now() > at, fem = fd === 'sein';
-      const last = lb.type === 'sei' ? (SIDE_TXT[lb.kind] || 'sein') + (lb.t_end ? ', ' + durM(Math.round((lb.t_end - lb.t) / 60000)) : '') : lb.ml + ' ml';
+      const at = lb.t + iv * 3600000, late = Date.now() > at, fem = word === 'tétée';
+      const last = lb.type === 'rep' ? 'popote' : lb.type === 'sei' ? (SIDE_TXT[lb.kind] || 'sein') + (lb.t_end ? ', ' + durM(Math.round((lb.t_end - lb.t) / 60000)) : '') : lb.ml + ' ml';
       $('#sinceTxt').innerHTML = `<span>${late ? (fem ? 'Tétée prévue' : word[0].toUpperCase() + word.slice(1) + ' prévu') : (fem ? 'Prochaine ' : 'Prochain ') + word} vers</span><b class="nxt">${hm(at)}</b><span>${fem ? 'Dernière' : 'Dernier'} : ${esc(last)} à\u00a0${hm(lb.t)}</span>${f ? `<span>${esc(f)}</span>` : ''}`;
-    } else $('#sinceTxt').textContent = 'depuis ' + (lb.type === 'sei' ? 'la dernière ' : 'le dernier ') + feedTxt(lb) + (f ? ' · ' + f.toLowerCase() : '');
+    } else $('#sinceTxt').textContent = 'depuis ' + (lb.type === 'bib' ? 'le dernier ' : 'la dernière ') + feedTxt(lb) + (f ? ' · ' + f.toLowerCase() : '');
   }
-  else { $('#since').textContent = '—'; $('#sinceTxt').textContent = fd === 'sein' ? 'Aucune tétée notée pour l\'instant' : fd === 'mixte' ? 'Aucune tétée ni biberon noté pour l\'instant' : 'Aucun biberon noté pour l\'instant' }
+  else { $('#since').textContent = '—'; $('#sinceTxt').textContent = pop ? 'Aucun repas noté pour l\'instant' : fd === 'sein' ? 'Aucune tétée notée pour l\'instant' : fd === 'mixte' ? 'Aucune tétée ni biberon noté pour l\'instant' : 'Aucun biberon noté pour l\'instant' }
+  renderPopoAsk();
   setRing(nu ? 'live' : lb && iv ? (Date.now() - lb.t) / (iv * 36e5) : null);
   renderHeadNubi();
   const ts = today.filter(e => e.type === 'sei'), pp = tc.filter(e => e.kind !== 'caca').length, cc = tc.filter(e => e.kind !== 'pipi').length;
-  const st0 = fd === 'sein' ? [[ts.length, 'tétée' + (ts.length > 1 ? 's' : '')], [durM(seiMin(today)), 'au sein'], [pp, 'pipis'], [cc, 'cacas']]
+  const np = today.filter(e => e.type === 'rep').length;
+  const st0 = pop ? [...(fd !== 'bib' ? [[ts.length, 'tétée' + (ts.length > 1 ? 's' : '')]] : []), ...(fd !== 'sein' ? [[drunk + ' ml', 'au biberon']] : []), [np, 'popote' + (np > 1 ? 's' : '')], ...(fd === 'mixte' ? [[tc.length, 'change' + (tc.length > 1 ? 's' : '')]] : [[pp, 'pipis'], [cc, 'cacas']])]
+    : fd === 'sein' ? [[ts.length, 'tétée' + (ts.length > 1 ? 's' : '')], [durM(seiMin(today)), 'au sein'], [pp, 'pipis'], [cc, 'cacas']]
     : fd === 'mixte' ? [[ts.length, 'tétée' + (ts.length > 1 ? 's' : '')], [drunk + ' ml', 'en ' + plural(tb.length, 'biberon')], [pp, 'pipis'], [cc, 'cacas']]
     : [[drunk + ' ml', 'au biberon'], [tb.length, 'biberon' + (tb.length > 1 ? 's' : '')], [pp, 'pipis'], [cc, 'cacas']];
   st0.forEach(r => { if (r[1] === 'pipis' || r[1] === 'cacas') r[1] = r[0] > 1 ? r[1] : r[1].slice(0, -1) });
@@ -668,6 +675,7 @@ function render() {
   const lay = fd === 'sein' ? [[['sei', 'Tétée'], ['cou', 'Couche']], [...few, ['tir', 'Tire-lait']]]
     : fd === 'mixte' ? [[['sei', 'Tétée'], ['bib', 'Biberon'], ['cou', 'Couche']], [...few, ['tir', 'Tire-lait']]]
     : [[['bib', 'Biberon'], ['cou', 'Couche']], [...few, ...(showTir() ? [['tir', 'Tire-lait']] : [])]];
+  if (pop) lay[0].splice(-1, 0, ['popo', 'Popote']);
   const la = lay[0].map(A).join('') + '|' + lay[1].map(R).join('');
   if ($('#babyActs').dataset.lay !== la) { $('#babyActs').dataset.lay = la; $('#babyActs').innerHTML = lay[0].map(A).join(''); $('#babyMinis').innerHTML = lay[1].map(R).join(''); $('#babyActs').classList.toggle('trio', lay[0].length === 3); $('#babyMinis').classList.toggle('five', lay[1].length > 4) }
   // Les 4 premiers boutons choisis en grand, les suivants en petit, puis « Plus » s'il reste des activités cachées.
@@ -714,7 +722,8 @@ function render() {
   $('#next').disabled = S.offset >= 0; $('#next').style.opacity = S.offset >= 0 ? .35 : 1;
   const bibs = list.filter(e => e.type === 'bib'), cou = list.filter(e => e.type === 'cou'), pots = list.filter(e => e.type === 'pot');
   const tsl = list.filter(e => e.type === 'sei'), tirMl = list.filter(e => e.type === 'tir').reduce((s, e) => s + (+e.ml || 0), 0);
-  $('#dStats').innerHTML = (!big && feeding() !== 'bib' ? [plural(tsl.length, 'tétée'), durM(seiMin(list)) + ' au sein', ...(feeding() === 'mixte' ? [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml en ' + plural(bibs.length, 'biberon')] : []), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')] : big ? [plural(list.filter(e => e.type === 'rep' && e.kind !== 'collation').length, 'repas').replace('repass', 'repas'), ...(list.some(e => e.kind === 'collation' && e.type === 'rep') ? [plural(list.filter(e => e.type === 'rep' && e.kind === 'collation').length, 'collation')] : []), ...(list.some(e => e.type === 'eau') ? [list.filter(e => e.type === 'eau').reduce((s, e) => s + (+e.ml || 0), 0) + ' ml d\'eau'] : []), durM(siesteMin(list)) + ' de sieste', pots.filter(e => e.kind !== 'acc').length + ' au pot', plural(pots.filter(e => e.kind === 'acc').length, 'accident')] : [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml', plural(bibs.length, 'biberon'), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')]).concat(tirMl ? [tirMl + ' ml tirés'] : []).map(x => {
+  const lp = list.filter(e => e.type === 'rep').length, lml = bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml', lpc = [plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')];
+  $('#dStats').innerHTML = (popo() ? [...(feeding() !== 'bib' ? [plural(tsl.length, 'tétée')] : []), ...(feeding() !== 'sein' ? [lml] : []), plural(lp, 'popote'), ...(feeding() === 'mixte' ? [plural(cou.length, 'change')] : lpc)] : !big && feeding() !== 'bib' ? [plural(tsl.length, 'tétée'), durM(seiMin(list)) + ' au sein', ...(feeding() === 'mixte' ? [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml en ' + plural(bibs.length, 'biberon')] : []), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')] : big ? [plural(list.filter(e => e.type === 'rep' && e.kind !== 'collation').length, 'repas').replace('repass', 'repas'), ...(list.some(e => e.kind === 'collation' && e.type === 'rep') ? [plural(list.filter(e => e.type === 'rep' && e.kind === 'collation').length, 'collation')] : []), ...(list.some(e => e.type === 'eau') ? [list.filter(e => e.type === 'eau').reduce((s, e) => s + (+e.ml || 0), 0) + ' ml d\'eau'] : []), durM(siesteMin(list)) + ' de sieste', pots.filter(e => e.kind !== 'acc').length + ' au pot', plural(pots.filter(e => e.kind === 'acc').length, 'accident')] : [bibs.reduce((s, e) => s + (+e.ml || 0), 0) + ' ml', plural(bibs.length, 'biberon'), plural(cou.filter(e => e.kind !== 'caca').length, 'pipi'), plural(cou.filter(e => e.kind !== 'pipi').length, 'caca')]).concat(tirMl ? [tirMl + ' ml tirés'] : []).map(x => {
     const [, v, l] = /^(\d+ h(?: \d+)?|\d+(?: ml| min)?)\s*(.*)$/.exec(x) || [, x, ''];
     return `<div class="stat"><b>${v}</b><small>${l || 'au biberon'}</small></div>`;
   }).join('');
@@ -728,7 +737,8 @@ function render() {
   renderRems(); checkAlerts();
   if (document.activeElement !== $('#name')) $('#name').value = S.settings.name || '';
   $('#interval').value = String(S.settings.interval);
-  $('#stage').value = S.settings.stage || 'auto';
+  $('#stage').value = S.settings.stage || 'auto'; $('#popoOn').checked = popoSet();
+  $('#ivT').textContent = popo() ? 'Repas' : 'Biberon'; $('#ivL').textContent = popo() ? 'Rappel du prochain repas (lait ou popote)' : 'Rappel du prochain biberon';
   const kidOn = kidShown().map(([k]) => k), kch = kidAll().map(([k, l]) => `<button class="chip" data-kidbtn="${k}" aria-pressed="${kidOn.includes(k)}"><svg><use href="#i-${k}"/></svg>${l}</button>`).join('');
   if ($('#kidBtns').innerHTML !== kch) $('#kidBtns').innerHTML = kch;
   const fo = FEED_OPTS[big ? 'grand' : 'bebe'], fs = $('#feeding');
@@ -749,7 +759,7 @@ function nightNow() {
   if (!L.length) return null;
   const slp = L.filter(e => e.type === 'slp').map(e => [Math.max(e.t, t0), Math.min(e.t_end || Date.now(), t1)]).filter(([x, y]) => y > x);
   const sleepMin = Math.round(slp.reduce((s, [x, y]) => s + y - x, 0) / 6e4), longest = slp.slice().sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]))[0];
-  const ty = feedTypes(), feeds = L.filter(e => ty.includes(e.type) && e.t >= t0), ml = feeds.filter(e => e.type === 'bib').reduce((s, e) => s + (+e.ml || 0), 0);
+  const ty = milkTypes(), feeds = L.filter(e => ty.includes(e.type) && e.t >= t0), ml = feeds.filter(e => e.type === 'bib').reduce((s, e) => s + (+e.ml || 0), 0);
   const cou = L.filter(e => e.type === 'cou' && e.t >= t0).length, fd = isBig() ? 'repas' : feeding();
   const word = fd === 'sein' ? 'tétée' : fd === 'bib' ? 'biberon' : 'repas', words = word === 'repas' ? word : word + 's';
   const stats = [...(sleepMin ? [[durM(sleepMin), 'de sommeil']] : []), [String(feeds.length), feeds.length > 1 ? words : word], ...(ml ? [[ml + ' ml', 'de lait']] : []), [String(cou), cou > 1 ? 'changes' : 'change']].slice(0, 3);
@@ -894,7 +904,7 @@ function checkAlerts() {
   const big = isBig(), lb0 = big || feeding() === 'sein' ? null : lastOf('bib');
   if (lb0 && Date.now() - lb0.t < 3600e3 && localStorage.getItem('binOk') !== lb0.id) out.push(`<div class="alert"><span>Biberon entamé à ${hm(lb0.t)} : s'il en reste, à jeter vers ${hm(lb0.t + 3600e3)}</span><button data-binok="${esc(lb0.id)}">OK</button></div>`);
   const lb = big || nu ? null : lastFeed(), iv = +S.settings.interval, fd = feeding();
-  if (lb && iv && Date.now() - lb.t > iv * 3600000) out.push(`<div class="alert"><span>${fd === 'sein' ? 'Tétée prévue' : fd === 'mixte' ? 'Repas prévu' : 'Biberon prévu'} vers ${hm(lb.t + iv * 3600000)}${fd !== 'bib' && nextSide() ? ' · sein ' + SIDE[nextSide()].toLowerCase() : ''}</span><button data-open="${fd === 'sein' ? 'sei' : fd === 'mixte' ? 'feed' : 'bib'}">Noter</button></div>`);
+  if (lb && iv && Date.now() - lb.t > iv * 3600000) out.push(`<div class="alert"><span>${popo() || fd === 'mixte' ? 'Repas prévu' : fd === 'sein' ? 'Tétée prévue' : 'Biberon prévu'} vers ${hm(lb.t + iv * 3600000)}${fd !== 'bib' && nextSide() ? ' · sein ' + SIDE[nextSide()].toLowerCase() : ''}</span><button data-open="${popo() || fd === 'mixte' ? 'feed' : fd === 'sein' ? 'sei' : 'bib'}">Noter</button></div>`);
   for (const r of S.rdv) {
     const d = key(new Date(r.at)), today = key(dayDate(0)), tom = key(dayDate(1));
     if ((d === today && r.at > Date.now()) || d === tom)
@@ -947,7 +957,8 @@ function renderWeek() {
     ...(full.some(d => d.eau) ? [[Math.round(avg(d => d.eau)) + ' ml', 'd\'eau par jour']] : []),
   ].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('') : n ? [
     ...(feeding() !== 'bib' ? [[avg(d => d.sei).toFixed(1).replace('.', ','), 'tétées par jour'], [durM(Math.round(avg(d => d.seim))), 'au sein par jour']] : []),
-    ...(feeding() !== 'sein' ? [[Math.round(a.ml) + ' ml', 'au biberon par jour'], [a.nb.toFixed(1).replace('.', ','), 'biberons par jour']] : []),
+    ...(feeding() !== 'sein' ? [[Math.round(a.ml) + ' ml', 'au biberon par jour'], ...(popo() ? [] : [[a.nb.toFixed(1).replace('.', ','), 'biberons par jour']])] : []),
+    ...(popo() ? [[avg(d => d.rep).toFixed(1).replace('.', ','), 'popotes par jour']] : []),
     [a.cou.toFixed(1).replace('.', ','), 'couches par jour'],
   ].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('') : '';
   if (!days.some(d => d.any)) { $('#wkCharts').innerHTML = '<div class="empty nb" style="margin-top:14px">' + NUBI() + '<span>Pas encore de données sur ces 7 jours.</span></div>'; return }
@@ -968,6 +979,7 @@ function renderWeek() {
   $('#wkCharts').innerHTML =
     (feeding() !== 'bib' ? bars('Tétées par jour', days, d => d.sei, d => d.sei ? `${d.sei} <small>· ${durM(d.seim)}</small>` : '—') : '') +
     (feeding() === 'sein' && !days.some(d => d.ml) ? '' : bars('Lait bu par jour', days, d => d.ml, d => d.ml ? `${d.ml} ml <small>· ${d.nb} bib.</small>` : '—', false, feeding() === 'bib' && appert() && appert().ml, feeding() === 'bib' && appert() ? `Trait gris : repère d'Appert, environ ${appert().ml} ml par jour pour ${esc(num(appert().w, 0))} g.${S.profile.birthDate && Date.now() - birthT() < 14 * 864e5 ? ' Les 2 premières semaines, les quantités augmentent progressivement : ce n\'est pas encore un objectif.' : ''}` : '')) +
+    (days.some(d => d.rep) ? bars('Popotes par jour', days, d => d.rep, d => d.rep ? plural(d.rep, 'popote') : '—') : '') +
     (days.some(d => d.tir) ? bars('Lait tiré par jour', days, d => d.tir, d => d.tir ? d.tir + ' ml' : '—') : '') +
     bars('Couches par jour', days, d => d.pipi + d.caca, d => d.pipi + d.caca ? `${d.pipi} pipi${d.pipi > 1 ? 's' : ''} · ${d.caca} caca${d.caca > 1 ? 's' : ''}` : '—', true) +
     `<div class="chart"><h3>Température</h3>${temps.length ? `<ul class="temps">${temps.map(d => `<li><span>${esc(d.lab)}</span><span class="${d.tmax >= FEVER ? 'hot' : ''}">${d.tn > 1 ? fmtT(d.tmin) + ' – ' : ''}${fmtT(d.tmax)}${d.tmax >= FEVER ? ' · fièvre' : ''} <small>(${d.tn} relevé${d.tn > 1 ? 's' : ''})</small></span></li>`).join('')}</ul>` : '<p class="note">Aucune température notée cette semaine.</p>'}</div>`;
@@ -1190,9 +1202,9 @@ function openAnimal() {
 document.addEventListener('click', e => { if (e.target.closest('[data-anipick]')) openAnimal() });
 
 /* Fiche : une carte et des entrées, puis une page par sujet (le bouton retour ramène à la carte). */
-const FP_TITLES = { sante: 'Santé et vaccins', creche: 'Crèche et proches', infos: 'Médecins et infos' };
+const FP_TITLES = { sante: 'Santé et vaccins', foods: 'Aliments goûtés', creche: 'Crèche et proches', infos: 'Médecins et infos' };
 function setFp(fp) {
-  S.fp = FP_TITLES[fp] ? fp : '';
+  S.fp = FP_TITLES[fp] && (fp !== 'foods' || popoSet()) ? fp : '';
   for (const x of document.querySelectorAll('#vFiche .fpage')) x.hidden = x.dataset.fpage !== S.fp;
   $('#fiTitle').textContent = FP_TITLES[S.fp] || 'Fiche'; $('#fiBack').hidden = !S.fp;
   $('#editFiche').hidden = !!S.fp; $('#addVac').hidden = S.tab !== 'fiche' || S.fp !== 'sante';
@@ -1204,7 +1216,7 @@ function renderFiche() {
   const p = S.profile, name = S.settings.name || 'Bébé', full = [p.middleName, p.lastName].filter(Boolean).join(' ');
   const nums = [[p.weight && num(p.weight, 0) + ' g', 'poids'], [p.length && num(String(p.length).replace(',', '.')) + ' cm', 'taille'], [p.head && num(String(p.head).replace(',', '.')) + ' cm', 'crâne'], [p.blood, 'groupe']].filter(([v]) => v);
   const facts = ficheFacts().filter(f => !/^(Poids|Taille) de naissance|^Périmètre/.test(f.l)), fact = f => `<div class="${f.wide ? 'wide' : ''}"><small>${esc(f.l)}</small><b class="${f.big ? 'big' : ''}">${esc(f.v)}</b>${f.tel ? `<br><a href="${esc(telHref(f.tel))}">Appeler</a>` : ''}</div>`;
-  renderCLink();
+  renderCLink(); renderFoods();
   const an = animalOf(babyRow());
   $('#ficheCard').innerHTML = `<div class="fhero"><span class="fnubi">${NUBI('joie')}</span><button class="fav" data-anipick aria-label="Changer l'animal (${ANIMALS[an][0]})">${animalSvg(an)}<svg class="fpen" aria-hidden="true"><use href="#i-edit"/></svg></button>
   <div class="fwho"><h3>${esc(name)}</h3>${full ? `<p class="ffull">${esc(full)}</p>` : ''}${p.birthDate ? `<p>${esc(ageText(p))}</p>${corrText(p) ? `<p class="fsub">Âge corrigé : ${esc(corrText(p))}</p>` : ''}<p class="fsub">Né${p.sex === 'F' ? 'e' : p.sex === 'M' ? '' : '·e'} le ${esc(longD(p.birthDate))}</p>` : '<p class="fsub">Touchez « Modifier » pour remplir la fiche.</p>'}</div>
@@ -1298,6 +1310,121 @@ async function delVac(id) {
   const { created_at, ...back } = v;
   toast('Vaccin supprimé', async () => { await sb.from('vaccines').insert(back); loadVac() });
 }
+/* ---------- popotes : avant 1 an, à côté du lait (activées par les parents) ---------- */
+// Une popote est un repas (type « rep ») dont le nom est la liste des aliments : « Carotte, Pomme de terre ». Après 1 an, elle reste un repas.
+const popoSet = () => S.settings.popo === 'oui', popo = () => popoSet() && !isBig();
+const isPopo = e => e.type === 'rep' && !isBig() && !/^(creche|menu):/.test(String(e.rid || ''));
+const POPM = { pdj: 'Matin', diner: 'Midi', gouter: 'Goûter', souper: 'Soir' };
+const QTYP = { tout: 'Tout', bien: 'Bien', peu: 'Un peu', rien: 'Rien' };
+const FOODS = [
+  ['Légumes', ['Carotte', 'Courgette', 'Potiron', 'Brocoli', 'Haricots verts', 'Petits pois', 'Panais', 'Chou-fleur', 'Poireau', 'Épinards']],
+  ['Fruits', ['Pomme', 'Poire', 'Banane', 'Pêche', 'Abricot', 'Prune', 'Fraise', 'Mangue', 'Avocat']],
+  ['Féculents', ['Pomme de terre', 'Patate douce', 'Riz', 'Pâtes', 'Semoule', 'Pain', 'Céréales']],
+  ['Viandes', ['Poulet', 'Dinde', 'Bœuf', 'Veau']],
+  ['Œuf, poisson, arachide…', ['Œuf cuit', 'Poisson', 'Purée d\'arachide', 'Purée de noix', 'Yaourt', 'Fromage']]];
+const FOOD_DEF = ['Carotte', 'Courgette', 'Potiron', 'Pomme de terre', 'Pomme', 'Poire', 'Banane'];
+const RX = ['Rougeurs', 'Boutons', 'Vomissements', 'Diarrhée', 'Mal au ventre'];
+const foodKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').trim();
+const FOOD_BY = {}; FOODS.forEach(([g, l]) => l.forEach(n => FOOD_BY[foodKey(n)] = [n, g]));
+const foodList = name => [...new Map(String(name || '').split(',').map(x => x.trim()).filter(Boolean).map(x => { const n = (FOOD_BY[foodKey(x)] || [x[0].toUpperCase() + x.slice(1)])[0]; return [foodKey(n), n] })).values()];
+S.popos = [];
+async function loadPopos() {
+  if (!popoSet()) { S.popos = []; return }
+  const bid = S.bid, { data, error } = await sb.from('events').select('id,t,name,rid,type').eq('baby_id', bid).eq('type', 'rep').order('t').limit(1000);
+  if (error || bid !== S.bid) return;
+  const end = S.profile.birthDate && S.settings.stage !== 'bebe' ? birthT() + 365 * 864e5 : Infinity;
+  S.popos = data.map(rowToEv).filter(e => e.name && e.t < end && !/^(creche|menu):/.test(String(e.rid || '')));
+  if (S.tab === 'fiche') renderFoods();
+}
+// Aliments goûtés : { clé : { n nom, g famille, t première fois, last, c combien de fois, rx réaction } }
+function tasted(but) {
+  const m = {}, rx = S.settings.foodRx || {};
+  for (const e of S.popos) if (e.id !== but) for (const n of foodList(e.name)) { const k = foodKey(n), f = m[k] ||= { k, n, g: (FOOD_BY[k] || [, 'Autres'])[1], t: e.t, last: e.t, c: 0, rx: rx[k] || '' }; f.c++; f.t = Math.min(f.t, e.t); f.last = Math.max(f.last, e.t) }
+  return m;
+}
+// Choix des aliments : on touche ceux de la popote ; « + Autre » montre toute la liste et permet d'en écrire un.
+const foodPicker = () => `<label class="f" style="margin-bottom:0" id="alT">Dans la popote (facultatif)</label><div class="ali" id="ali" role="group" aria-labelledby="alT"></div>
+  <div class="alo" id="alo" hidden><div class="alin"><input id="alIn" maxlength="30" placeholder="Écrire un aliment" aria-label="Écrire un aliment"><button type="button" class="btn ghost" data-aladd>Ajouter</button></div><div id="alAll"></div></div><p class="note" id="alNote" style="margin:0" hidden></p><input type="hidden" name="name">`;
+function startPicker(init, but) {
+  const done = tasted(but), sel = foodList(init), fav = Object.values(done).sort((a, b) => b.c - a.c || b.last - a.last).map(f => f.n).slice(0, 8);
+  const show = [...sel]; for (const n of [...fav, ...FOOD_DEF]) if (show.length < Math.max(8, sel.length) && !show.some(x => foodKey(x) === foodKey(n))) show.push(n);
+  const on = n => sel.some(x => foodKey(x) === foodKey(n)), hid = sheet.querySelector('[name=name]'), inp = $('#alIn');
+  const chip = n => `<button type="button" class="chip" data-al="${esc(n)}" aria-pressed="${on(n)}">${esc(n)}${on(n) && !done[foodKey(n)] ? ' <span class="nw">1re fois</span>' : ''}</button>`;
+  const typed = () => foodList(inp.value).filter(n => !on(n));
+  const sync = () => {
+    const all = [...sel, ...typed()]; hid.value = all.join(', ');
+    const honey = all.some(n => /\bmiel\b/.test(foodKey(n))), nt = $('#alNote');
+    nt.textContent = honey ? 'Pas de miel avant 1 an, même cuit : il peut contenir la bactérie du botulisme. Parlez-en au pédiatre s\'il en a mangé.' : ''; nt.hidden = !honey;
+  };
+  const draw = () => {
+    $('#ali').innerHTML = show.map(chip).join('') + `<button type="button" class="chip" data-almore aria-expanded="${!$('#alo').hidden}">${$('#alo').hidden ? '+ Autre' : 'Fermer la liste'}</button>`;
+    $('#alAll').innerHTML = $('#alo').hidden ? '' : FOODS.map(([g, l]) => { const r = l.filter(n => !show.some(x => foodKey(x) === foodKey(n))); return r.length ? `<small>${g}</small><div class="ali">${r.map(chip).join('')}</div>` : '' }).join('');
+    sync();
+  };
+  const add = n => { if ([...sel, n].join(', ').length > 100) return toast('La popote est déjà bien remplie : ajoutez le reste dans la note.'); sel.push(n); if (!show.some(x => foodKey(x) === foodKey(n))) show.push(n) };
+  const addTyped = () => { typed().forEach(add); inp.value = ''; draw() };
+  sheet.querySelector('#ali').parentNode.querySelectorAll('#ali,#alo').forEach(el => el.addEventListener('click', e => {
+    if (e.target.closest('[data-almore]')) { addTyped(); $('#alo').hidden = !$('#alo').hidden; draw(); return }
+    if (e.target.closest('[data-aladd]')) return addTyped();
+    const b = e.target.closest('[data-al]'); if (!b) return; const n = b.dataset.al;
+    if (on(n)) sel.splice(sel.findIndex(x => foodKey(x) === foodKey(n)), 1); else add(n); draw();
+  }));
+  inp.addEventListener('input', sync); inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addTyped() } });
+  draw();
+}
+function openPopo() {
+  const h = new Date().getHours() + new Date().getMinutes() / 60; let k = h < 10.5 ? 'pdj' : h < 14.5 ? 'diner' : h < 17.5 ? 'gouter' : 'souper', q = null;
+  sheet.innerHTML = `<h2>Popote</h2><div class="chips four">${Object.entries(POPM).map(([v, l]) => `<button type="button" class="chip" data-mk="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>
+  ${foodPicker()}
+  <label class="f" style="margin-bottom:4px">A mangé (facultatif)</label><div class="chips four">${Object.entries(QTYP).map(([v, l]) => `<button type="button" class="chip" data-q="${v}" aria-pressed="false">${l}</button>`).join('')}</div>
+  <div class="split">${timeField()}<label class="f">Note (facultatif)<input name="note" maxlength="500" placeholder="Ex. a adoré"></label></div>${foot}`;
+  sheet.onclick = e => {
+    const m = e.target.closest('[data-mk]'); if (m) { k = m.dataset.mk; sheet.querySelectorAll('[data-mk]').forEach(x => x.setAttribute('aria-pressed', x === m)) }
+    const b = e.target.closest('[data-q]'); if (b) { q = q === b.dataset.q ? null : b.dataset.q; sheet.querySelectorAll('[data-q]').forEach(x => x.setAttribute('aria-pressed', x.dataset.q === q)) }
+  };
+  startPicker(''); sheet.dataset.kind = 'rep'; sheet.get = () => ({ kind: k, qty: q, name: sheet.querySelector('[name=name]').value.slice(0, 100) || null });
+}
+// À partir de 4 mois, Nubi demande une seule fois si les popotes ont commencé (réglable ensuite dans Réglages › la page de l'enfant).
+function renderPopoAsk() {
+  const el = $('#popoAsk'), b = S.profile.birthDate && new Date(S.profile.birthDate + 'T00:00'); if (b) b.setMonth(b.getMonth() + 4);
+  const show = !!b && !isBig() && !S.settings.popo && Date.now() >= b && $('#moment').hidden && $('#night').hidden;
+  el.hidden = !show; const k = show ? S.bid + S.settings.name : ''; if (el.dataset.k === k) return; el.dataset.k = k;
+  el.innerHTML = show ? `<div class="h">${NUBI('joie')}<div><b>${esc(S.settings.name || 'Bébé')} a commencé les popotes ?</b><p>Un bouton « Popote » s'ajoutera ici. Le bon moment se choisit avec l'ONE ou le pédiatre.</p></div></div><div class="r"><button class="btn ghost" data-popo="non">Pas encore</button><button class="btn" data-popo="oui">Oui</button></div>` : '';
+}
+function setPopo(v) {
+  S.settings.popo = v; saveSettings(); loadPopos();
+  toast(v === 'oui' ? 'Le bouton Popote est sur l\'accueil' : 'D\'accord, pas de popotes pour l\'instant', null, { mood: 'joie', sub: v === 'oui' ? 'Les aliments goûtés seront dans la Fiche.' : 'Pour les activer : Réglages, puis la page de ' + (S.settings.name || 'bébé') + '.', long: 1 });
+}
+const foodDay = t => key(new Date(t)) === key(dayDate(0)) ? 'aujourd\'hui' : shortD(t);
+function renderFoods() {
+  const L = Object.values(tasted()).sort((a, b) => a.t - b.t || a.n.localeCompare(b.n)), n = L.length, last = L[n - 1], rx = L.filter(f => f.rx).length;
+  $('#fpFoods').hidden = !popoSet();
+  $('#fiFoods').textContent = n ? plural(n, 'aliment') + (rx ? ' · ' + plural(rx, 'réaction') + ' notée' + (rx > 1 ? 's' : '') : ' · le dernier : ' + last.n.toLowerCase()) : 'La liste se remplit avec les popotes';
+  $('#foodsPage').innerHTML = !n ? `<div class="empty nb" style="margin-top:14px">${NUBI()}<span>Rien de goûté pour l'instant. Notez une popote sur l'accueil et touchez ses aliments : la liste se remplit toute seule.</span></div>`
+    : `<div class="gsum"><svg aria-hidden="true"><use href="#i-popo"/></svg><div><b>${plural(n, 'aliment')} goûté${n > 1 ? 's' : ''}</b><span>Le dernier : ${esc(last.n.toLowerCase())}, ${foodDay(last.t)}</span></div></div>
+    ${[...FOODS.map(([g]) => g), 'Autres'].map(g => { const l = L.filter(f => f.g === g); return l.length ? `<div class="gl"><h2>${g}</h2><ul>${l.map(f => `<li><button data-food="${esc(f.k)}" aria-haspopup="dialog"><b>${esc(f.n)}</b>${f.rx ? `<span class="re">${esc(f.rx)}</span>` : ''}<small>${foodDay(f.t)}</small><i aria-hidden="true">›</i></button></li>`).join('')}</ul></div>` : '' }).join('')}
+    <p class="note">Touchez un aliment pour noter une réaction. La date est celle de la première fois.</p>`;
+}
+function openFood(k) {
+  const f = tasted()[k]; if (!f) return;
+  sheet.innerHTML = `<h2>${esc(f.n)}</h2><p style="margin:0">Goûté pour la première fois le ${esc(longD(key(new Date(f.t))))}. ${f.c > 1 ? 'Noté ' + f.c + ' fois.' : ''}</p>
+  <label class="f">Réaction (facultatif)<input name="rx" maxlength="60" value="${esc(f.rx)}" placeholder="Ex. rougeurs autour de la bouche"></label>
+  <div class="chips flex">${RX.map(r => `<button type="button" class="chip" data-rx="${r}">${r}</button>`).join('')}</div>
+  <p class="note" style="margin:0">En cas de réaction, parlez-en au pédiatre avant d'en redonner. Visage ou langue qui gonfle, difficulté à respirer, malaise : appelez le 112.</p>
+  <div class="evfoot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
+  sheet.onclick = e => { const b = e.target.closest('[data-rx]'); if (b) sheet.querySelector('[name=rx]').value = b.dataset.rx }; sheet.oninput = null;
+  sheet.dataset.kind = 'food'; sheet.get = () => ({ k, n: f.n }); showDlg();
+}
+function saveFood() {
+  const { k, n } = sheet.get(), v = String(new FormData(sheet).get('rx') || '').trim(), m = { ...(S.settings.foodRx || {}) };
+  if (v) m[k] = v; else delete m[k]; S.settings.foodRx = m; saveSettings(); renderFoods(); toast(v ? 'Réaction notée pour ' + n.toLowerCase() : 'C\'est enregistré');
+}
+document.addEventListener('click', e => {
+  const p = e.target.closest('[data-popo]'); if (p) return setPopo(p.dataset.popo);
+  const f = e.target.closest('[data-food]'); if (f) openFood(f.dataset.food);
+});
+$('#popoOn').onchange = () => setPopo($('#popoOn').checked ? 'oui' : 'non');
+
 /* ---------- premières fois ---------- */
 S.ms = [];
 // Les grandes étapes (pastilles). Aucun âge « attendu » : chaque bébé va à son rythme.
@@ -1469,14 +1596,14 @@ function resumeHtml(list, growth, vac, qs, from, to) {
   const sum = (a, f) => a.reduce((s, e) => s + (+f(e) || 0), 0);
   const slpMin = l => Math.round(sum(l.filter(e => e.type === 'slp'), e => Math.max(0, (e.t_end || Math.min(Date.now(), e.t + 16 * 3600e3)) - e.t)) / 60000);
   const per = days.map(k => { const l = list.filter(e => key(new Date(e.t)) === k), c = l.filter(e => e.type === 'cou');
-    return { k, ml: sum(l.filter(e => e.type === 'bib'), e => e.ml), bib: l.filter(e => e.type === 'bib').length, sei: l.filter(e => e.type === 'sei').length,
+    return { k, ml: sum(l.filter(e => e.type === 'bib'), e => e.ml), bib: l.filter(e => e.type === 'bib').length, sei: l.filter(e => e.type === 'sei').length, rep: l.filter(e => e.type === 'rep').length,
       slp: slpMin(l), pipi: c.filter(e => e.kind !== 'caca').length, caca: c.filter(e => e.kind !== 'pipi').length, n: l.length } });
   const used = per.filter(d => d.n), avg = f => used.length ? sum(used, f) / used.length : 0;
   const has = { bib: ofType('bib').length > 0, sei: ofType('sei').length > 0, slp: ofType('slp').length > 0 };
   const dlab = k => new Date(k + 'T12:00').toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'numeric' });
-  const cols = [['Jour', d => dlab(d.k)], ...(has.bib ? [['Lait', d => d.ml ? d.ml + ' ml' : '—'], ['Biberons', d => d.bib || '—']] : []), ...(has.sei ? [['Tétées', d => d.sei || '—']] : []),
+  const cols = [['Jour', d => dlab(d.k)], ...(has.bib ? [['Lait', d => d.ml ? d.ml + ' ml' : '—'], ['Biberons', d => d.bib || '—']] : []), ...(has.sei ? [['Tétées', d => d.sei || '—']] : []), ...(popo() ? [['Popotes', d => d.rep || '—']] : []),
     ...(has.slp ? [['Sommeil', d => d.slp ? durM(d.slp) : '—']] : []), ['Pipis', d => d.pipi || '—'], ['Cacas', d => d.caca || '—']];
-  const avgRow = { k: '', ml: Math.round(avg(d => d.ml)), bib: Math.round(avg(d => d.bib) * 10) / 10, sei: Math.round(avg(d => d.sei) * 10) / 10, slp: Math.round(avg(d => d.slp)), pipi: Math.round(avg(d => d.pipi) * 10) / 10, caca: Math.round(avg(d => d.caca) * 10) / 10 };
+  const avgRow = { k: '', ml: Math.round(avg(d => d.ml)), bib: Math.round(avg(d => d.bib) * 10) / 10, sei: Math.round(avg(d => d.sei) * 10) / 10, rep: Math.round(avg(d => d.rep) * 10) / 10, slp: Math.round(avg(d => d.slp)), pipi: Math.round(avg(d => d.pipi) * 10) / 10, caca: Math.round(avg(d => d.caca) * 10) / 10 };
   const fmtAvg = (l, f) => l === 'Jour' ? 'Moyenne' : String(f(avgRow)).replace('.', ',');
   const table = used.length ? `<table><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${[...per].reverse().map(d => `<tr${d.n ? '' : ' class="nodata"'}>${cols.map(c => `<td>${esc(String(c[1](d)))}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr>${cols.map(c => `<td>${esc(fmtAvg(c[0], c[1]))}</td>`).join('')}</tr></tfoot></table>` : '<p>Rien n\'a été noté pendant cette période.</p>';
   // Points d'attention
@@ -1501,12 +1628,15 @@ function resumeHtml(list, growth, vac, qs, from, to) {
   const vacIn = vac.filter(v => Date.parse(v.given_on + 'T12:00') >= from - 0 && Date.parse(v.given_on + 'T12:00') < to);
   const openQ = qs.filter(q => !q.done);
   const sec = (t, body) => body ? `<section><h3>${t}</h3>${body}</section>` : '';
+  const fl = popoSet() ? Object.values(tasted()).sort((a, b) => a.t - b.t) : [], frx = fl.filter(f => f.rx);
+  const foodSec = sec('Aliments goûtés', fl.length ? `${frx.length ? `<ul>${frx.map(f => `<li>Réaction notée : <b>${esc(f.n)}</b>, ${esc(f.rx.toLowerCase())}</li>`).join('')}</ul>` : ''}<p>${fl.map(f => esc(f.n)).join(', ')}</p>` : '');
   return `<header><div><h2>${esc(name)}</h2><p>${p.birthDate ? 'Né' + (p.sex === 'F' ? 'e' : '') + ' le ' + esc(longD(p.birthDate)) + ' · ' + esc(ageText(p)) : ''}${corrText(p) ? ' · âge corrigé : ' + esc(corrText(p)) : ''}</p></div>
     <p class="per">Résumé du ${esc(longD(days[0]))} au ${esc(longD(days[days.length - 1]))}<br><small>Préparé avec Nubi le ${esc(new Date().toLocaleDateString('fr-BE'))}</small></p></header>
   ${sec('À savoir', facts.length ? `<ul class="kv">${facts.map(f => `<li><small>${esc(f.l)}</small>${esc(f.v).replace(/\n/g, ' · ')}</li>`).join('')}</ul>` : '')}
   ${sec('Points d\'attention', att.length ? `<ul>${att.map(x => `<li>${x}</li>`).join('')}</ul>` : '<p>Pas de fièvre, de vomissement ni de selles pâles notés.</p>')}
   ${sec('Questions à poser', openQ.length ? `<ul class="qlist">${openQ.map(q => `<li>${esc(q.text)}</li>`).join('')}</ul>` : '')}
   ${sec('Jour par jour', table)}
+  ${foodSec}
   ${sec('Médicaments et vitamines', medL.length ? `<ul>${medL.join('')}</ul>` : '<p>Aucun noté pendant cette période.</p>')}
   ${sec('Croissance', g.length ? `<table><thead><tr><th>Date</th><th>Poids</th><th>Taille</th><th>Crâne</th></tr></thead><tbody>${g.join('')}</tbody></table>` : '<p>Aucune mesure notée.</p>')}
   ${sec('Vaccins', vac.length ? `<ul>${vac.map(v => `<li>${esc(longD(v.given_on))} : <b>${esc(v.name)}</b>${v.dose ? ' · ' + esc(v.dose) : ''}${vacIn.includes(v) ? ' <small>(pendant la période)</small>' : ''}</li>`).join('')}</ul>` : '<p>Aucun vaccin noté.</p>')}
@@ -1524,7 +1654,9 @@ document.addEventListener('click', e => {
 
 /* ---------- repère d'Appert ---------- */
 // Quantité de lait indicative par 24 h : 250 ml + poids (g) / 10, plafonnée à 1 litre. Poids : dernière mesure connue.
+// Le repère ne compte que le lait : il ne s'affiche plus une fois les popotes commencées.
 function appert() {
+  if (popo()) return null;
   const w = series('weight'); if (!w.length) return null;
   const last = w[w.length - 1], ml = Math.min(1000, Math.round(250 + last.v / 10));
   const iv = +S.settings.interval, n = iv ? Math.round(24 / iv) : 0;
@@ -1701,8 +1833,9 @@ function open(kind) {
   let preset = null; if (kind === 'col') { kind = 'rep'; preset = 'collation' }
   if (kind === 'rdv') return openRdv(null);
   if (kind === 'gro') return openGrowth(null);
+  if (kind === 'popo') { openPopo(); showDlg(); return }
   if (kind === 'pick') {
-    sheet.innerHTML = `<h2>Ajouter${S.stampOff ? ' · ' + esc(dayLabel(S.stampOff).toLowerCase()) : ''}</h2><div class="pick">${(isBig() ? [['rep', 'Repas'], ['col', 'Collation'], ['eau', 'Eau'], ['slp', 'Sommeil'], ['pot', 'Pot'], ['cou', 'Couche']] : [...(feeding() !== 'bib' ? [['sei', 'Tétée']] : []), ...(feeding() !== 'sein' ? [['bib', 'Biberon']] : []), ['cou', 'Couche'], ['slp', 'Sommeil'], ['vit', 'Vitamine'], ['tmp', 'Température'], ['med', 'Médicament'], ['tir', 'Tire-lait'], ['bai', 'Bain']]).map(([k, l]) => `<button type="button" class="act a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`).join('')}</div>${isBig() ? moreHtml(kidList().filter(([k]) => !['eau', 'col'].includes(k))) : ''}<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
+    sheet.innerHTML = `<h2>Ajouter${S.stampOff ? ' · ' + esc(dayLabel(S.stampOff).toLowerCase()) : ''}</h2><div class="pick">${(isBig() ? [['rep', 'Repas'], ['col', 'Collation'], ['eau', 'Eau'], ['slp', 'Sommeil'], ['pot', 'Pot'], ['cou', 'Couche']] : [...(feeding() !== 'bib' ? [['sei', 'Tétée']] : []), ...(feeding() !== 'sein' ? [['bib', 'Biberon']] : []), ...(popo() ? [['popo', 'Popote']] : []), ['cou', 'Couche'], ['slp', 'Sommeil'], ['vit', 'Vitamine'], ['tmp', 'Température'], ['med', 'Médicament'], ['tir', 'Tire-lait'], ['bai', 'Bain']]).map(([k, l]) => `<button type="button" class="act a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`).join('')}</div>${isBig() ? moreHtml(kidList().filter(([k]) => !['eau', 'col'].includes(k))) : ''}<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
     sheet.onclick = e => { const b = e.target.closest('[data-pick]'); if (b) open(b.dataset.pick) };
     sheet.dataset.kind = 'pick'; showDlg(); return;
   }
@@ -1712,7 +1845,7 @@ function open(kind) {
     sheet.dataset.kind = 'pick'; showDlg(); return;
   }
   if (kind === 'feed') {
-    sheet.innerHTML = `<h2>Noter un repas</h2><div class="pick">${[['sei', 'Tétée'], ['bib', 'Biberon']].map(([k, l]) => `<button type="button" class="act a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`).join('')}</div><div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
+    sheet.innerHTML = `<h2>Noter un repas</h2><div class="pick">${[...(kidSein() ? [['sei', 'Tétée']] : []), ...(kidMilk() ? [['bib', 'Biberon']] : []), ...(popo() ? [['popo', 'Popote']] : [])].map(([k, l]) => `<button type="button" class="act a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${l}</button>`).join('')}</div><div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button></div>`;
     sheet.onclick = e => { const b = e.target.closest('[data-pick]'); if (b) open(b.dataset.pick) };
     sheet.dataset.kind = 'pick'; showDlg(); return;
   }
@@ -1872,6 +2005,7 @@ dlg.addEventListener('close', () => {
   if (sheet.dataset.kind === 'baby') { if (dlg.returnValue === 'ok') saveBaby(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'fiche') { if (dlg.returnValue === 'ok') saveFiche(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'ev') { saveEv(dlg.returnValue); dlg.returnValue = ''; return }
+  if (sheet.dataset.kind === 'food') { if (dlg.returnValue === 'ok') saveFood(); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'gro') { saveGrowth(dlg.returnValue); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'vac') { saveVac(dlg.returnValue); dlg.returnValue = ''; return }
   if (sheet.dataset.kind === 'ms') { saveMs(dlg.returnValue); dlg.returnValue = ''; return }
@@ -1950,10 +2084,10 @@ function setPage(sp) {
 function renderSetMenu() {
   const big = isBig(), fo = FEED_OPTS[big ? 'grand' : 'bebe'].find(([v]) => v === feeding());
   $('#spBebeT').textContent = S.settings.name || 'Bébé';
-  $('#spBebe').textContent = [fo && fo[1], big ? 'Enfant de 1 à 3 ans' : 'Nourrisson'].filter(Boolean).join(' · ');
+  $('#spBebe').textContent = [fo && fo[1], big ? 'Enfant de 1 à 3 ans' : 'Nourrisson', popo() && 'popotes'].filter(Boolean).join(' · ');
   const rs = (S.settings.reminders || []).slice().sort((a, b) => a.time.localeCompare(b.time));
   $('#spRappels').textContent = [rs.length ? rs.map(r => r.name + ' ' + r.time).join(', ') : 'Aucun rappel vitamine',
-    !big && +S.settings.interval ? 'biberon toutes les ' + String(S.settings.interval).replace('.5', '\u00a0h\u00a030').replace(/^(\d)$/, '$1\u00a0h') : '',
+    !big && +S.settings.interval ? (popo() ? 'repas' : 'biberon') + ' toutes les ' + String(S.settings.interval).replace('.5', '\u00a0h\u00a030').replace(/^(\d)$/, '$1\u00a0h') : '',
     S.notifOn ? 'notifications activées' : 'notifications désactivées'].filter(Boolean).join(' · ');
   const cur = famCur(), n = (S.memberList || []).length;
   $('#spFamille').textContent = [cur ? famName(cur) : '', n ? n + (n > 1 ? ' membres' : ' membre') : '', S.code ? 'code ' + S.code : ''].filter(Boolean).join(' · ');
