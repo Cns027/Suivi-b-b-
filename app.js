@@ -295,6 +295,7 @@ async function checkConsent() {
 }
 async function loadMembers() {
   const { data } = await sb.from('members').select('user_id, family_id, initial, joined_at, last_seen');
+  if (!data) return;
   S.members = Object.fromEntries((data || []).map(m => [m.user_id, m.initial]));
   S.allMembers = (data || []).sort((a, b) => String(a.joined_at).localeCompare(String(b.joined_at)));
   setMemberList(); renderFams();
@@ -336,6 +337,7 @@ const reload = () => { clearTimeout(rt); rt = setTimeout(loadEvents, 250) };
 let started = false;
 function startApp() {
   if (started) { loadEvents(); return } started = true;
+  // N'écouter que des tables de la publication supabase_realtime : une seule table refusée coupe toute l'écoute.
   S.channel = sb.channel('bebe')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, reload)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, () => loadRdv())
@@ -343,7 +345,6 @@ function startApp() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'questions' }, () => loadQ())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'milestones' }, () => loadMs())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'growth' }, () => loadGrowth())
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => loadMembers().then(render))
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'family' }, p => { const f = S.fams.find(x => x.id === p.new.id); if (f) Object.assign(f, p.new); applyBaby(); render() })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'babies' }, () => { if (dlg.open && sheet.dataset.kind === 'fiche') return; const was = S.bid; loadBabies().then(() => { if (S.bid !== was) { const n = S.bid; S.bid = was; switchBaby(n) } render(); if (S.tab === 'fiche') renderFiche(); if (S.tab === 'charts') renderCharts() }).catch(() => { }) })
     .subscribe();
@@ -351,7 +352,9 @@ function startApp() {
   $('#who').textContent = 'Connecté avec ' + (S.user.email || '');
   setInterval(() => { const a = $('#age'), t = liveAge(S.profile || {}); if (a.textContent !== t) a.textContent = t }, 5000);
   setInterval(() => { render(); if (S.tab === 'charts' && S.sub === 'week') renderWeek() }, 30000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadFamily().then(render).catch(() => { }); loadEvents() } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadFamily().then(render).catch(() => { }); loadMembers().then(render).catch(() => { }); loadEvents() } });
+  // Secours si l'écoute en direct est coupée : l'app ouverte se remet à jour chaque minute.
+  setInterval(() => { if (!document.hidden && navigator.onLine && S.user) loadEvents() }, 60000);
 }
 const evs = k => S.list.filter(e => key(new Date(e.t)) === k).sort((a, b) => a.t - b.t);
 // Mode « enfant de 1 à 3 ans » : choisi dans les réglages, ou automatique à partir d'1 an.
@@ -1825,6 +1828,9 @@ const dlg = $('#dlg'), sheet = $('#sheet');
 const showDlg = () => { if (dlg.open) return; dlg.showModal(); if (document.activeElement && document.activeElement.matches('input[type=time],input[type=date],input[type=datetime-local]')) { sheet.tabIndex = -1; sheet.focus({ preventScroll: true }) } };
 const timeField = () => `<label class="f">Heure<input type="time" name="t" value="${hm(Date.now())}" required></label>`;
 function stampFrom(v) { const d = dayDate(S.stampOff); const [h, m] = v.split(':').map(Number); d.setHours(h, m, 0, 0); return d.getTime() }
+// Heure pas encore passée : après minuit, « 22:37 » veut dire hier soir. Sinon (plus de 12 h en arrière), c'est une erreur : null.
+const SOON = 5 * 6e4;
+function pastT(t) { if (t <= Date.now() + SOON) return t; const d = new Date(t); d.setDate(d.getDate() - 1); return S.stampOff === 0 && Date.now() - d <= 12 * 36e5 ? d.getTime() : null }
 const foot = `<div class="foot"><button class="btn ghost" value="cancel" formnovalidate>Annuler</button><button class="btn" value="ok">Enregistrer</button></div>`;
 const moreHtml = (l, big) => big ? `<div class="pick">${l.map(([k, n]) => `<button type="button" class="act a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${n}</button>`).join('')}</div>`
   : `<div class="more"><h3>Autres</h3><div class="minis${l.length === 3 || l.length > 4 ? ' three' : ''}">${l.map(([k, n]) => `<button type="button" class="mini a-${k}" data-pick="${k}"><svg><use href="#i-${k}"/></svg>${n}</button>`).join('')}</div></div>`;
@@ -2021,10 +2027,11 @@ dlg.addEventListener('close', () => {
     let t0 = t; if (t0 > Date.now() + 5 * 60000) t0 -= 864e5;
     let t1 = f.get('tend') ? stampFrom(f.get('tend')) : null; if (t1 !== null) { while (t1 < t0) t1 += 864e5 }
     addEvent({ type: 'slp', t: t0, t_end: t1, note, ...v });
+  } else if (pastT(t) === null) { toast('Cette heure n\'est pas encore passée : rien n\'a été noté.');
   } else if (k === 'vit') {
-    const other = (f.get('other') || '').trim(), r = (S.settings.reminders || []).find(x => x.id === v.rid);
-    if (other) addEvent({ type: 'vit', t, name: other }); else if (r) addEvent({ type: 'vit', t, name: r.name, rid: r.id });
-  } else addEvent({ type: k, t, note, ...v });
+    const t0 = pastT(t), other = (f.get('other') || '').trim(), r = (S.settings.reminders || []).find(x => x.id === v.rid);
+    if (other) addEvent({ type: 'vit', t: t0, name: other }); else if (r) addEvent({ type: 'vit', t: t0, name: r.name, rid: r.id });
+  } else addEvent({ type: k, t: pastT(t), note, ...v });
   dlg.returnValue = '';
 });
 
