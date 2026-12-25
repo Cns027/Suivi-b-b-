@@ -65,7 +65,7 @@ function q(table){let rows=db[table].slice(),op='select',payload=null,single=fal
   if(op==='update'){db[table].filter(m).forEach(r=>Object.assign(r,payload))}
   if(op==='delete'){db[table]=db[table].filter(r=>!m(r))}
   return Promise.resolve({data,error}).then(res,rej)}};return api}
-window.supabase={createClient(){return{
+window.supabase={createClient(u,k,o){window.__sbFetch=o&&o.global&&o.global.fetch;return{
  auth:{getSession:async()=>({data:{session:window.__nosession?null:{user:{id:me,email:'papa@example.com'},access_token:'x'}}}),onAuthStateChange(){},signOut:async()=>{}},
  from:q,rpc:async(n,a)=>{window.__rpc.push([n,a]);if(n==='create_family'){if(!db.family.length){db.family=FAM;return{data:'ABC'}}db.family.push({id:3,code:'ABC',name:null,settings:{tz:'Europe/Brussels'},profile:{}});db.members.push({user_id:me,family_id:3,initial:'P',joined_at:new Date().toISOString()});db.babies.push({id:'b3',family_id:3,name:a.p_name,sort:0,created_at:new Date().toISOString(),profile:a.p_birth?{birthDate:a.p_birth}:{},settings:{interval:3,reminders:[],feeding:'bib'}});return{data:'ABC'}}
  if(n==='create_creche'){if(!String(a.p_name||'').trim())return{data:null,error:{message:'Donnez un nom à la crèche'}};db.family.push({id:7,code:'CRECHE777',name:a.p_name,kind:'creche',settings:{},profile:{}});db.members.push({user_id:me,family_id:7,initial:'P',joined_at:new Date().toISOString()});return{data:'CRECHE777'}}

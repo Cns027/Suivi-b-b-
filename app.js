@@ -19,8 +19,16 @@ const fmtT = v => (+v).toFixed(1).replace('.', ',') + ' °C';
 const FEVER = 38;
 const FEVER_MSG = 'avant 3 mois, appelez votre médecin, le médecin de garde (1733) ou le 112 sans attendre.';
 
+// Numéro de version : toujours le même que CACHE dans sw.js (vérifié par tests/maj.js).
+const VERSION = 100;
 const cfg = window.BEBE_CONFIG;
-const sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+// Compte les envois en cours, pour ne jamais recharger l'app avant qu'une note soit enregistrée.
+let sending = 0;
+const countFetch = async (u, o) => {
+  if (!o || !o.method || o.method === 'GET') return fetch(u, o);
+  sending++; try { return await fetch(u, o) } finally { sending-- }
+};
+const sb = window.supabase.createClient(cfg.url, cfg.key, { global: { fetch: countFetch }, auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 const APP_URL = location.origin + location.pathname;
 // Politique de confidentialité et conditions : version en vigueur. Si le compte n'a pas accepté cette version, on la redemande.
 const POLICY_VERSION = '2026-12-06';
@@ -241,7 +249,7 @@ async function route() {
     await loadMembers(); openCreche(S.creches[0].id);
     sb.rpc('touch_seen').then(() => { }, () => { }); checkConsent(); checkAdmin(); loadAnnonce(); return;
   }
-  show('scrApp'); await loadMembers(); startApp();
+  show('scrApp'); await loadMembers(); startApp(); sayUpdated();
   sb.rpc('touch_seen').then(() => { }, () => { }); // dernière activité (durée de conservation des comptes)
   checkConsent(); checkAdmin(); loadAnnonce(); loadCLinks();
   if (S.justCreated) { S.justCreated = false; localStorage.setItem(tutoKey('fam'), 'createur'); openOnboarding() }
@@ -3278,6 +3286,33 @@ async function delAccount() {
     await sb.auth.signOut().catch(() => { });
     alert('Votre compte a été supprimé.'); location.reload();
   } catch (err) { toast('Suppression impossible : ' + frErr(err)) }
+}
+
+/* ---------- mise à jour automatique ---------- */
+// Un téléphone garde l'app en mémoire pendant des jours : on regarde si une version plus récente est en ligne et on recharge,
+// seulement sur l'accueil, sans fenêtre ouverte, sans envoi en cours et sans toucher depuis 15 secondes.
+let newer = 0, touched = Date.now(), checked = 0;
+for (const t of ['pointerdown', 'keydown', 'input']) document.addEventListener(t, () => touched = Date.now(), { capture: true, passive: true });
+const calmNow = () => !document.hidden && navigator.onLine && !sending && !dlg.open && $('#toast').hidden && !$('#scrApp').hidden && S.tab === 'home' && !S.offset && !S.stampOff && Date.now() - touched > 15000;
+const lastTry = () => { try { return JSON.parse(sessionStorage.getItem('maj')) || {} } catch { return {} } };
+function tryUpdate() {
+  if (newer <= VERSION || !calmNow()) return;
+  const l = lastTry(); if (l.v === newer && Date.now() - l.at < 10 * 6e4) return; // déjà essayé : la nouvelle version n'est pas encore servie partout
+  try { sessionStorage.setItem('maj', JSON.stringify({ v: newer, at: Date.now() })) } catch { return }
+  location.reload();
+}
+async function checkVersion() {
+  if (document.hidden || !navigator.onLine || Date.now() - checked < 5000) return; checked = Date.now();
+  try { const r = await fetch('sw.js', { cache: 'no-store' }), m = r.ok && (await r.text()).match(/bebe-v(\d+)/); if (m) newer = +m[1] } catch { }
+  tryUpdate();
+}
+document.addEventListener('visibilitychange', checkVersion);
+setInterval(checkVersion, 15 * 6e4);
+setInterval(tryUpdate, 5000);
+// Après une mise à jour réussie, Nubi le dit une fois.
+function sayUpdated() {
+  const l = lastTry(); if (!l.v || l.v > VERSION) return;
+  sessionStorage.removeItem('maj'); toast('Nubi est à jour', null, { mood: 'joie', sub: 'La nouvelle version vient d\'être installée.' });
 }
 
 /* ---------- démarrage ---------- */
