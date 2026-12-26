@@ -20,7 +20,7 @@ const FEVER = 38;
 const FEVER_MSG = 'avant 3 mois, appelez votre médecin, le médecin de garde (1733) ou le 112 sans attendre.';
 
 // Numéro de version : toujours le même que CACHE dans sw.js (vérifié par tests/maj.js).
-const VERSION = 100;
+const VERSION = 101;
 const cfg = window.BEBE_CONFIG;
 // Compte les envois en cours, pour ne jamais recharger l'app avant qu'une note soit enregistrée.
 let sending = 0;
