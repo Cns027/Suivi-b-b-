@@ -29,6 +29,7 @@ Il faut Node.js, Playwright et Python 3 (pour le petit serveur web local sur le 
 | sauvegardes | Retrouver une note effacée |
 | direct | Notes de l'autre parent en direct, heure d'hier soir notée après minuit |
 | maj | Mise à jour automatique : au calme seulement, sans boucle, et même numéro dans app.js et sw.js |
+| agenda | Liste « À venir » : 4 rendez-vous au plus, par mois |
 
 `tests/base/sauvegardes.sh` teste la migration des sauvegardes sur une base PostgreSQL locale et temporaire.
 

@@ -20,7 +20,7 @@ const FEVER = 38;
 const FEVER_MSG = 'avant 3 mois, appelez votre médecin, le médecin de garde (1733) ou le 112 sans attendre.';
 
 // Numéro de version : toujours le même que CACHE dans sw.js (vérifié par tests/maj.js).
-const VERSION = 101;
+const VERSION = 102;
 const cfg = window.BEBE_CONFIG;
 // Compte les envois en cours, pour ne jamais recharger l'app avant qu'une note soit enregistrée.
 let sending = 0;
@@ -1018,10 +1018,20 @@ function rdvItem(r) {
   return `<li class="${past ? 'past' : ''}"><button class="rl" data-rdv="${esc(r.id)}" aria-haspopup="dialog"><span class="when"><b>${d.getDate()} ${d.toLocaleDateString('fr-BE', { month: 'short' })}</b><small>${hm(r.at)}</small></span>
   <span class="what"><b><span class="kind">${KINDS[r.kind]}</span>${esc(r.title || '')}</b><span>${esc(d.toLocaleDateString('fr-BE', { weekday: 'long' }))}${r.place ? ' · ' + esc(r.place) : ''}${r.note ? ' · ' + esc(r.note) : ''}</span></span><i aria-hidden="true">›</i></button></li>`;
 }
+// « À venir » : les 4 rendez-vous qui suivent le prochain, rangés par mois. Les autres restent dans le calendrier.
+function renderUpRdv(nx) {
+  const box = $('#upRdv'), l = nx ? S.rdv.filter(r => r.at > Date.now() - 1800e3 && r.id !== nx.id).slice(0, 4) : [];
+  box.hidden = !l.length; let last = '';
+  box.innerHTML = l.length ? '<h2 class="calh" id="upRdvT">À venir</h2><div class="upc">' + l.map(r => {
+    const d = new Date(r.at), m = d.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric' }), h = m === last ? '' : `<h3>${m}</h3>`; last = m;
+    return h + `<button class="ur" data-rdv="${esc(r.id)}" aria-haspopup="dialog"><span class="d"><b>${d.getDate()}</b><small>${d.toLocaleDateString('fr-BE', { weekday: 'short' })}</small></span><span class="w"><b>${esc(r.title || KINDS[r.kind])}</b><span>${[hm(r.at), r.title && KINDS[r.kind], r.place].filter(Boolean).map(esc).join(' · ')}</span></span><i aria-hidden="true">›</i></button>`;
+  }).join('') + '</div>' : '';
+}
 function renderRdv() {
   const nx = S.rdv.find(r => r.at > Date.now() - 1800e3);
   $('#nextRdv').innerHTML = nx ? `<div class="next"><small>Prochain rendez-vous · ${relDay(nx.at)}</small><b>${esc(rdvName(nx))}</b><span>${esc(longDate(nx.at))} à ${hm(nx.at)}${nx.place ? ' · ' + esc(nx.place) : ''}</span></div>`
     : '<div class="empty nb" style="margin-top:14px">' + NUBI() + '<span>Aucun rendez-vous à venir.</span></div>';
+  renderUpRdv(nx);
   const m = S.cal, y = m.getFullYear(), mo = m.getMonth();
   $('#calMonth').textContent = m.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric' });
   const first = new Date(y, mo, 1, 12), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
